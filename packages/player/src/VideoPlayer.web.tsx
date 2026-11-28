@@ -110,8 +110,12 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   const setVolume = (value: number) => {
     setVolumeState(value);
     theiaStore.getState().updateSettings({ volume: value, muted: false });
-    if (videoRef.current) videoRef.current.muted = false;
+    if (videoRef.current) {
+      videoRef.current.volume = value / 100;
+      videoRef.current.muted = false;
+    }
   };
+  const [volumeToast, setVolumeToast] = useState({ value: 0, visible: false });
   const [showBrightness, setShowBrightness] = useState(false);
   const [showVolume, setShowVolume] = useState(false);
   const [scrubOffset, setScrubOffset] = useState<number | null>(null);
@@ -417,11 +421,14 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       if (!(target instanceof HTMLElement) || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
       const player = containerRef.current;
       if (!player || (target !== document.body && target !== document.documentElement && !player.contains(target))) return;
-      if (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="dialog"]')) return;
       if (isLocked || isSubModalOpen || isStreamSelectorOpen) return;
       const key = event.key.toLowerCase();
-      if (![' ', 'k', 'f', 'arrowleft', 'arrowright'].includes(key)) return;
-      if (key !== 'f' && !videoRef.current) return;
+      const volumeKey = key === 'arrowup' || key === 'arrowdown';
+      const control = target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="dialog"]');
+      if (control && !(volumeKey && control.matches('input.player-volume') && !control.closest('[role="dialog"]'))) return;
+      if (!volumeKey && ![' ', 'k', 'f', 'arrowleft', 'arrowright'].includes(key)) return;
+      const video = videoRef.current;
+      if (key !== 'f' && !video) return;
       event.preventDefault();
       event.stopPropagation();
       setIsHUDVisible(true);
@@ -430,8 +437,16 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         if (!event.repeat) void toggleFullscreen();
       } else if (key === ' ' || key === 'k') {
         if (!event.repeat) handleTogglePlay();
-      } else {
-        const video = videoRef.current!;
+      } else if (video && volumeKey) {
+        const current = video.muted ? 0 : video.volume * 100;
+        const next = Math.max(0, Math.min(100, Math.round(current) + (key === 'arrowup' ? 5 : -5)));
+        if (next !== current) {
+          if (next === 0) previousVolume.current = current;
+          setVolume(next);
+        }
+        setVolumeToast({ value: next, visible: true });
+        showTemporarily('volume-shortcut', () => setVolumeToast({ value: next, visible: false }), 1500);
+      } else if (video) {
         const end = Number.isFinite(video.duration) ? video.duration : Infinity;
         const time = Math.max(0, Math.min(end, video.currentTime + (key === 'arrowleft' ? -10 : 10)));
         video.currentTime = time;
@@ -694,6 +709,14 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         </div>
       )}
 
+      <div className="player-volume-toast" aria-hidden="true" data-visible={volumeToast.visible}>
+        <PlayerIcon name={volumeToast.value === 0 ? 'muted' : 'volume'} />
+        {volumeToast.value}%
+      </div>
+      <span className="player-volume-announcement" role="status">
+        {volumeToast.visible ? `Volume ${volumeToast.value}%` : ''}
+      </span>
+
       {/* Vertical Volume Gesture Overlay Badge */}
       {showVolume && (
         <div
@@ -724,10 +747,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
               height={130}
               width={10}
               fillColor={colors.accent.secondary}
-              onChange={(val) => {
-                setVolume(val);
-                if (videoRef.current) videoRef.current.volume = val / 100;
-              }}
+              onChange={setVolume}
             />
           </div>
           <span style={{ fontSize: '13px', fontWeight: 800, color: '#fff' }}>
@@ -1008,10 +1028,10 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
               <div className="player-toolbar-group">
                 <button type="button" className="player-icon" aria-label={volume === 0 ? 'Unmute' : 'Mute'} onClick={() => {
                   if (volume > 0) previousVolume.current = volume;
-                  const next = volume === 0 ? previousVolume.current : 0; setVolume(next); if (videoRef.current) videoRef.current.volume = next / 100;
+                  setVolume(volume === 0 ? previousVolume.current : 0);
                 }}><PlayerIcon name={volume === 0 ? 'muted' : 'volume'} /></button>
                 <input className="player-volume" type="range" aria-label="Volume" min={0} max={100} value={volume}
-                  onChange={(event) => { const value = Number(event.target.value); setVolume(value); if (videoRef.current) videoRef.current.volume = value / 100; }} />
+                  onChange={(event) => setVolume(Number(event.target.value))} />
                 {hasNextEpisode && onNextEpisode && <button type="button" className="player-text-button" onClick={onNextEpisode}><PlayerIcon name="next" /><span>Next episode</span></button>}
               </div>
               <div className="player-toolbar-group">

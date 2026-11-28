@@ -395,6 +395,63 @@ describe('watcher keyboard shortcuts', () => {
     expect(fireEvent.keyDown(document.body, { key: 'ArrowLeft', altKey: true })).toBe(true);
     expect(video.currentTime).toBe(40);
   });
+
+  it('adjusts volume in five-point steps and refreshes the overlay timeout', () => {
+    vi.useFakeTimers();
+    try {
+      theiaStore.getState().updateSettings({ volume: 65 });
+      const { container, getByRole } = render(<VideoPlayerWeb media={media} stream={stream} />);
+      const video = container.querySelector('video')!;
+      const slider = getByRole<HTMLInputElement>('slider', { name: 'Volume' });
+      const toast = container.querySelector('.player-volume-toast')!;
+
+      expect(fireEvent.keyDown(document.body, { key: 'ArrowUp' })).toBe(false);
+      expect(video.volume).toBe(0.7);
+      expect(slider.value).toBe('70');
+      expect(toast.textContent).toBe('70%');
+      expect(toast.getAttribute('data-visible')).toBe('true');
+
+      act(() => { vi.advanceTimersByTime(1000); });
+      slider.focus();
+      expect(fireEvent.keyDown(slider, { key: 'ArrowDown' })).toBe(false);
+      expect(video.volume).toBe(0.65);
+      expect(slider.value).toBe('65');
+      expect(toast.textContent).toBe('65%');
+      expect(theiaStore.getState().settings.volume).toBe(65);
+
+      act(() => { vi.advanceTimersByTime(1499); });
+      expect(toast.getAttribute('data-visible')).toBe('true');
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(toast.getAttribute('data-visible')).toBe('false');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clamps the volume, unmutes when raised, and preserves playback slider keys', () => {
+    theiaStore.getState().updateSettings({ volume: 98, muted: true });
+    const { container, getByRole } = render(<VideoPlayerWeb media={media} stream={stream} />);
+    const video = container.querySelector('video')!;
+    setupVideo(video);
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    expect(video.muted).toBe(true);
+    expect(video.volume).toBe(0.98);
+    fireEvent.keyDown(document.body, { key: 'ArrowUp' });
+    expect(video.muted).toBe(false);
+    expect(video.volume).toBe(0.05);
+
+    const volume = getByRole('slider', { name: 'Volume' });
+    fireEvent.change(volume, { target: { value: '3' } });
+    fireEvent.keyDown(volume, { key: 'ArrowDown' });
+    expect(video.volume).toBe(0);
+
+    fireEvent.change(volume, { target: { value: '98' } });
+    const timeline = getByRole('slider', { name: 'Playback position' });
+    expect(fireEvent.keyDown(timeline, { key: 'ArrowUp' })).toBe(true);
+    expect(video.volume).toBe(0.98);
+    fireEvent.keyDown(volume, { key: 'ArrowUp' });
+    expect(video.volume).toBe(1);
+  });
 });
 
 it('restores volume across titles, server changes and player remounts, including silence', () => {
