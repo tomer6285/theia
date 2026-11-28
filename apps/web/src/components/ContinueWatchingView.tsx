@@ -1,6 +1,6 @@
 import { useWatchState } from '@theia/ui';
 import React, { useEffect, useState } from 'react';
-import { theiaStore, MediaItem, getContinueWatching, CONTINUE_WATCHING_MAX_AGE_MS } from '@theia/core';
+import { MediaItem, getContinueWatching, CONTINUE_WATCHING_MAX_AGE_MS } from '@theia/core';
 import { colors } from '@theia/ui';
 
 import { ContinueWatchingActions } from './ContinueWatchingActions';
@@ -12,10 +12,9 @@ interface ContinueWatchingViewProps {
 }
 
 export const ContinueWatchingView: React.FC<ContinueWatchingViewProps> = ({ onSelectMedia, onQuickPlay }) => {
-  useWatchState();
-  const history = theiaStore.getState().history;
+  const { history, progress } = useWatchState();
   const [now, setNow] = useState(Date.now);
-  const inProgress = getContinueWatching(history, Math.max(now, Date.now()));
+  const inProgress = getContinueWatching(history, Math.max(now, Date.now()), progress);
 
   useEffect(() => {
     const refresh = () => setNow(Date.now());

@@ -88,3 +88,16 @@ it('applies dismissal and expiry to titles with newly started playback', () => {
   expect(getContinueWatching([{ ...entry, dismissedFromContinueWatching: true }], now)).toEqual([]);
   expect(getContinueWatching([entry], now + 1)).toEqual([]);
 });
+
+it('queues the next season even when the entire show was watched before', () => {
+  const rewatched = item('one', 2, true);
+  expect(getContinueWatching([item('two', 1, true), rewatched])).toEqual([
+    { ...rewatched, nextEpisode: media.episodes![1] },
+  ]);
+});
+
+it('uses the saved position when the next episode was previously started', () => {
+  const partial = item('two', 1);
+  const rewatched = item('one', 2, true);
+  expect(getContinueWatching([partial, rewatched])).toEqual([{ ...rewatched, progress: partial.progress }]);
+});

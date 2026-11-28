@@ -2,7 +2,7 @@
 import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { theiaStore } from '@theia/core';
+import { mergeWatchBackup, theiaStore } from '@theia/core';
 import type { MediaItem } from '@theia/core';
 import { ContinueWatchingView } from '../src/components/ContinueWatchingView';
 
@@ -96,4 +96,29 @@ it('opens details from the title without starting playback', () => {
   fireEvent.click(screen.getByRole('button', { name: 'View Example Show' }));
   expect(select).toHaveBeenCalledWith(media, 'ep1');
   expect(play).not.toHaveBeenCalled();
+});
+
+it('uses the episode picker’s completion record when history still has a partial checkpoint', () => {
+  const historyEntry = theiaStore.getState().history[0];
+  const watched = { ...progress, completed: true, percentage: 100, positionSeconds: 6000,
+    updatedAt: progress.updatedAt + 1 };
+  mergeWatchBackup({ progress: { ep1: watched }, favorites: [],
+    history: [{ ...historyEntry, progress: watched, lastWatchedAt: historyEntry.lastWatchedAt }] });
+  expect(theiaStore.getState().history[0].progress.completed).toBe(false);
+  expect(theiaStore.getState().getProgress(media.id, 'ep1')?.completed).toBe(true);
+  const play = vi.fn();
+  render(<ContinueWatchingView onSelectMedia={vi.fn()} onQuickPlay={play} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Play Example Show S1 E2' }));
+  expect(play).toHaveBeenCalledWith(media, 'ep2');
+});
+
+it('offers Play on the immediate successor during a rewatch', () => {
+  const show = { ...media, episodes: [...media.episodes!, { id: 'ep3', season: 1, episode: 3, title: 'Third' }] };
+  const store = theiaStore.getState();
+  store.updateProgress({ ...progress, episodeId: 'ep2', episode: 2, completed: true }, show);
+  store.updateProgress({ ...progress, completed: true }, show);
+  const play = vi.fn();
+  render(<ContinueWatchingView onSelectMedia={vi.fn()} onQuickPlay={play} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Play Example Show S1 E2' }));
+  expect(play).toHaveBeenCalledWith(show, 'ep2');
 });
