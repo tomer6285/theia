@@ -470,6 +470,8 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
 
   // Video object-fit mode
   const videoObjectFit = aspectRatio === 'fill' ? 'cover' : 'contain';
+  const hideCursor = stream.format !== 'embed' && isPlaying && !isHUDVisible
+    && !isLocked && !isSubModalOpen && !isStreamSelectorOpen && !playbackError;
 
   return (
     <div
@@ -503,6 +505,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         alignItems: 'center',
         justifyContent: 'center',
         touchAction: 'none',
+        cursor: hideCursor ? 'none' : undefined,
       }}
       onPointerDown={(e) => {
         setKeyboardFocus(false);
@@ -525,7 +528,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         }
       }}
       onPointerMove={(e) => {
-        if (e.pointerType === 'mouse' && !isLocked && Date.now() - lastMouseActivity.current > 250) {
+        if (e.pointerType === 'mouse' && !isLocked && (!isHUDVisible || Date.now() - lastMouseActivity.current > 250)) {
           lastMouseActivity.current = Date.now();
           setIsHUDVisible(true); setHudActivity((value) => value + 1);
         }
