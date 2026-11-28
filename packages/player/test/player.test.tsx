@@ -169,6 +169,39 @@ describe('surface playback gestures', () => {
 });
 
 describe('cinema controls', () => {
+  it('hides the cursor with idle controls and restores it on mouse movement, pause, or playback error', () => {
+    vi.useFakeTimers();
+    try {
+      const { container, getByRole } = render(<VideoPlayerWeb media={media} stream={stream} />);
+      const player = getByRole('region', { name: 'Example player' });
+      const video = container.querySelector('video')!;
+      fireEvent.play(video);
+      act(() => { vi.advanceTimersByTime(1999); });
+      expect(player.style.cursor).toBe('');
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(player.style.cursor).toBe('none');
+      expect(container.querySelector('.player-chrome')?.getAttribute('aria-hidden')).toBe('true');
+
+      const move = new MouseEvent('pointermove', { bubbles: true });
+      Object.defineProperty(move, 'pointerType', { value: 'mouse' });
+      fireEvent(video, move);
+      expect(player.style.cursor).toBe('');
+      expect(container.querySelector('.player-chrome')?.getAttribute('aria-hidden')).toBe('false');
+
+      act(() => { vi.advanceTimersByTime(2000); });
+      expect(player.style.cursor).toBe('none');
+      fireEvent.pause(video);
+      expect(player.style.cursor).toBe('');
+
+      fireEvent.play(video);
+      expect(player.style.cursor).toBe('none');
+      fireEvent.error(video);
+      expect(player.style.cursor).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('connects the timeline and volume controls to the video', () => {
     const { container, getByRole } = render(<VideoPlayerWeb media={media} stream={stream} />);
     const video = container.querySelector('video')!;
