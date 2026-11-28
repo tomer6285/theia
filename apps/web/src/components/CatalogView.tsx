@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { cinemeta, MediaItem, MediaType, theiaStore } from '@theia/core';
 import { MediaCard, SearchBar, TouchPill, useWatchState } from '@theia/ui';
 
@@ -6,6 +6,56 @@ interface CatalogViewProps {
   type: MediaType;
   onSelectMedia: (media: MediaItem) => void;
   onQuickPlay?: (media: MediaItem) => void;
+}
+
+function CatalogRail({ label, children }: { label: string; children: React.ReactNode[] }) {
+  const railRef = useRef<HTMLDivElement>(null);
+  const railId = useId();
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+
+    const updateArrows = () => {
+      setCanScrollLeft(rail.scrollLeft > 1);
+      setCanScrollRight(rail.scrollWidth - rail.clientWidth - rail.scrollLeft > 1);
+    };
+
+    updateArrows();
+    rail.addEventListener('scroll', updateArrows, { passive: true });
+    const observer = new ResizeObserver(updateArrows);
+    observer.observe(rail);
+    return () => {
+      rail.removeEventListener('scroll', updateArrows);
+      observer.disconnect();
+    };
+  }, [children.length]);
+
+  const scroll = (direction: -1 | 1) => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    rail.scrollBy({ left: direction * rail.clientWidth, behavior: reducedMotion ? 'auto' : 'smooth' });
+  };
+
+  return <section className="catalog-section">
+    <div className="catalog-rail-heading">
+      <h2>{label}</h2>
+      <div className="catalog-rail-controls">
+        <button type="button" aria-label={`Scroll ${label.toLowerCase()} left`} aria-controls={railId}
+          disabled={!canScrollLeft} onClick={() => scroll(-1)}>
+          <span className="catalog-rail-chevron left" aria-hidden="true" />
+        </button>
+        <button type="button" aria-label={`Scroll ${label.toLowerCase()} right`} aria-controls={railId}
+          disabled={!canScrollRight} onClick={() => scroll(1)}>
+          <span className="catalog-rail-chevron" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+    <div id={railId} ref={railRef} className="touch-scroll-row catalog-rail">{children}</div>
+  </section>;
 }
 
 export function CatalogView({ type, onSelectMedia, onQuickPlay }: CatalogViewProps) {
@@ -48,10 +98,8 @@ export function CatalogView({ type, onSelectMedia, onQuickPlay }: CatalogViewPro
     progress={theiaStore.getState().getProgress(item.id)}
     isFavorite={theiaStore.getState().isFavorite(item.id)}
     onToggleFavorite={() => theiaStore.getState().toggleFavorite(item)} />;
-  const rail = (label: string, items: MediaItem[]) => items.length > 0 && <section className="catalog-section">
-    <h2>{label}</h2>
-    <div className="touch-scroll-row catalog-rail">{items.map((item) => card(item, true))}</div>
-  </section>;
+  const rail = (label: string, items: MediaItem[]) => items.length > 0 &&
+    <CatalogRail label={label}>{items.map((item) => card(item, true))}</CatalogRail>;
   const loading = searching ? searchLoading : catalogLoading;
 
   return <div className="catalog-view">
