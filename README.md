@@ -1,22 +1,116 @@
 # Theia
 
-A touch-friendly media browser and player for web, Electron, and Android, built with TypeScript and React.
+Theia is a touch-friendly app for browsing and watching movies and shows on the web, desktop, and Android—complete with watch-progress tracking, custom lists, and Trakt sync.
 
-## Workspace
+## Download
 
-- `packages/core`: metadata, provider discovery, provider token compatibility, subtitles, and persisted watch state.
-- `packages/ui`: web components, dark theme, accessible controls, and dialogs.
-- `packages/player`: HLS/HTML video player for web; Expo AV and WebView player for React Native.
-- `apps/web`: Vite app with search, movie/show catalogs, favorites, history, and settings.
-- `apps/mobile`: Expo Router Android app with native playback and AsyncStorage persistence.
-- `apps/electron`: sandboxed desktop wrapper and application packaging.
-- `services/edge-proxy`: Cloudflare Worker for provider discovery and media routing. The development web server uses the same implementation.
+Grab ready-to-run desktop installers and Android APKs from the [Releases page](https://github.com/tomer6285/theia/releases).
 
-App source is included in version control; generated bundles, installers, native build folders, and dependencies are ignored.
+If you’d rather run the web app on your own hardware, you can self-host it in a couple of minutes with Docker Compose.
 
-## Development
+## Self-host with Docker Compose
 
-Use Node.js 22 and the pnpm version declared in `package.json`.
+Clone the repo and start Theia using the included [Docker Compose file](docker-compose.yml):
+
+```bash
+git clone https://github.com/tomer6285/theia.git
+cd theia
+docker compose up -d --build
+```
+
+Then open **http://localhost:3000** on the host machine. The built-in playback proxy works automatically as long as **Settings → Playback proxy address** is left blank.
+
+### Access from other devices on your network
+
+By default, Theia binds only to `127.0.0.1`. To watch from phones, tablets, or TVs on your home network, create a `.env` file next to `docker-compose.yml` with your host machine’s LAN IP:
+
+```dotenv
+THEIA_BIND_IP=192.168.1.50
+```
+
+Restart the container and open `http://<host-lan-ip>:3000` from any device on your network:
+
+```bash
+docker compose up -d
+```
+
+### Exposing Theia to the internet
+
+If you make your instance reachable outside your home network:
+
+- Put it behind an **HTTPS reverse proxy** with authentication and rate limiting.
+- Set `ALLOWED_HOSTS` in `.env` to a comma-separated list of trusted streaming provider and CDN hostnames (including any CDN domains your streams redirect to) so the built-in proxy only fetches from hosts you allow.
+
+### Using Trakt on a self-hosted instance
+
+Playback works fine over plain HTTP on your LAN, but Trakt sign-in from other devices requires **HTTPS**. (Opening the app directly at `http://localhost:3000` can also use the default local Trakt development setup.)
+
+To enable Trakt on your domain (for example, `https://theia.example.com`):
+
+1. Register that origin and callback URL in your Trakt API app.
+2. Add your Trakt client ID and callback URL to `.env`:
+
+   ```dotenv
+   VITE_TRAKT_CLIENT_ID=your-trakt-client-id
+   VITE_TRAKT_WEB_REDIRECT_URI=https://theia.example.com/
+   ```
+
+3. Rebuild and restart the container, then connect your account in **Settings**:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+## Tips for watching & syncing
+
+- **Switch servers anytime:** If a stream fails or buffers, pick another server from the player.
+- **Subtitles & audio:** Use the built-in player controls to switch audio tracks or adjust subtitles. External embedded players manage their own controls and won’t update your watch progress in Theia.
+- **Back up your library:** Go to **Settings → Watch backup** to export or import your watch history, resume positions, favorites, and custom lists as JSON (credentials and proxy settings are never included).
+- **Sync across devices:** Sign in to **Trakt** in **Settings** to keep your watch history, progress, and favorites in sync everywhere.
+
+## Build installers & APKs with `release.sh`
+
+You can package desktop installers or an Android APK yourself using [`release.sh`](release.sh). Make sure you have **Node.js 22**, the **pnpm** version specified in [`package.json`](package.json), and dependencies installed first:
+
+```bash
+pnpm install --frozen-lockfile
+```
+
+Run `./release.sh` with no flags to run the core unit tests and build desktop packages for your current OS and CPU architecture:
+
+```bash
+./release.sh
+```
+
+Desktop artifacts (Linux AppImage / `.deb` / `.rpm`, Windows installer, or macOS `.dmg`) are written to `apps/electron/release/`.
+
+### Common options
+
+| Flag | What it builds / does |
+| --- | --- |
+| `--linux-only` | Build Linux AppImage, `.deb`, and `.rpm` (if `rpmbuild` is installed) |
+| `--win-only` | Build Windows installers |
+| `--mac-only` | Build macOS `.dmg` (must be run on macOS) |
+| `--android-only` | Build a signed Android APK via Expo EAS |
+| `--x64` / `--arm64` / `--all-arch` | Target `x64`, `arm64`, or both architectures for desktop builds |
+| `--skip-rpm` / `--rpm-only` | Skip RPM packaging, or build only `.rpm` packages |
+| `--dir` | Output unpacked desktop app folders instead of installers |
+| `--skip-tests` | Skip the core unit tests before packaging |
+| `-h`, `--help` | Show all supported options |
+
+**Examples:**
+
+```bash
+# Build Linux packages for both x64 and ARM64
+./release.sh --linux-only --all-arch
+
+# Build a signed Android APK with Expo EAS (sign in first with: npx eas-cli@latest login)
+./release.sh --android-only
+```
+
+## Run from source
+
+For local development (Node.js 22 and pnpm as declared in [`package.json`](package.json)):
 
 ```bash
 pnpm install --frozen-lockfile
@@ -24,74 +118,6 @@ pnpm build
 pnpm --filter @theia/web dev
 ```
 
-The web app runs at `http://localhost:3000` and listens on all network interfaces, so other devices can use `http://<this-machine-lan-ip>:3000`. Shared packages build before their dependents. `pnpm build` compiles the shared packages, Worker, web app, and Electron wrapper; it does not create an Android APK or desktop installer.
-
-```bash
-pnpm test       # Core, proxy, player, UI, app-flow and dependency compatibility tests
-pnpm typecheck  # Checks all seven packages/apps, including mobile
-pnpm lint       # Currently runs type checks; no separate style linter is configured
-```
-
-CI runs these checks and exports the Android JavaScript bundle.
-
-## Playback proxy
-
-Browser requests to some providers and media CDNs need a proxy because of CORS. The local Vite app automatically uses its same-origin `/api/proxy`, including when opened over a LAN IP. Leaving **Settings → Playback proxy address** blank uses this automatic route; a custom endpoint overrides it. Static production builds use a direct connection until a proxy is configured.
-
-For a hosted web app, deploy `services/edge-proxy` and enter its full HTTPS address. Static Vite output does not include a proxy server. Electron bundles the same proxy implementation and starts a private loopback endpoint automatically; no separately hosted proxy is needed. Leave the playback proxy setting blank to use it, or enter a custom endpoint to override it. Desktop playback still requires internet access to metadata and streaming providers.
-
-The Worker handles GET/HEAD and byte ranges, preserves cancellation, follows validated redirects, and rewrites HLS playlist references, alternate tracks, initialization files, and encryption keys. Provider HTML can be fetched for discovery but is served as inert text. Application cookies and authorization headers are not forwarded upstream.
-
-Before exposing a proxy publicly, configure the Worker's `ALLOWED_HOSTS` binding with a comma-separated list of trusted provider/CDN hostnames. `*.example.com` allows subdomains. Configure deployment access and rate limits for your environment. The hostname checks reject local addresses and non-HTTP URLs, but do not independently resolve DNS; an allowlist should contain hosts you control or trust.
-
-## Desktop
-
-```bash
-pnpm build:electron
-pnpm start:electron
-pnpm dist:electron:linux
-```
-
-Other `dist:electron:*` scripts select Windows/macOS and architecture targets. The packaged app copies the web bundle into its resources and uses relative asset paths. Platform installers/signing require the corresponding build environment and credentials.
-
-## Android
-
-Native launcher/splash images derive from the web SVG mark. Run `pnpm assets:mobile` to regenerate them after updating the logo.
-
-```bash
-pnpm --filter @theia/mobile start
-pnpm --filter @theia/mobile exec expo export --platform android --output-dir dist --no-bytecode --max-workers 2
-```
-
-Run `./release.sh --android-only` from the repo root to build a signed APK in Expo EAS. Sign in first with `npx eas-cli@latest login`. The first build prompts you to link or create an EAS project and configure Android signing. Download the APK from the build link printed by EAS. The native entry points resolve shared source, so Metro does not require prebuilt shared `dist` folders.
-
-Direct streams use Expo AV with native controls, saved resume positions, request headers, and automatic next-episode resolution. Embeds use WebView. Keep-awake and landscape orientation are scoped to the player screen. AsyncStorage hydrates before the app mounts.
-
-## Watch backup and Trakt sync
-
-Use **Settings → Watch backup** to export progress, history, favorites, and custom lists as JSON or merge a backup from another device. Backups work offline and exclude credentials and playback settings.
-
-To enable Trakt in a build, register a Trakt API app and configure its redirect URIs. Use the public client ID with PKCE. The integration uses these environment variables at build time.
-
-| Client | Client ID | Redirect URI |
-| --- | --- | --- |
-| Web | `VITE_TRAKT_CLIENT_ID` | `VITE_TRAKT_WEB_REDIRECT_URI` |
-| Electron | `VITE_TRAKT_CLIENT_ID` | `VITE_TRAKT_DESKTOP_REDIRECT_URI` |
-| Android | `EXPO_PUBLIC_TRAKT_CLIENT_ID` | `EXPO_PUBLIC_TRAKT_REDIRECT_URI` |
-
-- **Web** needs its production HTTPS origin registered for Trakt CORS. The redirect URI must serve the Theia app, such as its root URL. The connection lasts for the browser tab's session.
-- **Local web** defaults to Theia's Trakt Development client ID and the `http://localhost:3000/` callback when opened at `http://localhost:3000`. To use your own Trakt Development app, override `VITE_TRAKT_CLIENT_ID` and register `http://localhost:3000/` as the redirect URI and `http://localhost:3000` as the allowed origin. Every other callback requires HTTPS.
-- **Electron** opens Trakt in the default browser. It defaults to Theia's Trakt Development registration and briefly listens on `http://localhost:3000/` to finish sign-in. If a local web server is using port 3000, stop it before connecting. For a Trakt Production registration, deploy the edge worker from `services/edge-proxy` with its `TRAKT_ATTEMPTS` Durable Object binding, register its HTTPS `/trakt/callback` URL with Trakt, and set `VITE_TRAKT_DESKTOP_REDIRECT_URI` and the matching `VITE_TRAKT_CLIENT_ID` before rebuilding. Electron saves credentials using the system keyring.
-- **Android** needs an HTTPS callback ending in `/settings` on a domain you control. Serve `/.well-known/assetlinks.json` for `com.theia.app` with the installed APK signing certificate's SHA-256 fingerprint. Use a callback distinct from the Web callback and rebuild the APK after configuring the domain.
-
-Connect the same account in Settings on each device. Connecting merges existing local watch history, progress, and favorites into Trakt. Trakt stores remote resume points on pause or exit and logs a completed viewing around its 80% threshold. Automatic scrobbling is available for direct playback. Unsynced changes retry when the connection is available again.
-
-## Playback behavior and limits
-
-Web playback supports timeline/keyboard seeking, brightness and volume gestures, a control lock, server switching, HLS audio language selection, and automatic subtitles with timing adjustments. The web player chooses full captions in your preferred language (English by default), discovers HLS/native-browser and external SRT/WebVTT tracks, and remembers explicit language/Off choices for subsequent episodes. VixSrc discovery consumes its short-lived embed token immediately and extracts a signed HLS playlist for the built-in player; it does not load a sandbox-incompatible iframe. Preferences control resume and automatic next-episode playback. Next episodes resolve fresh streams.
-
-Third-party embeds manage their own playback, captions, and progress. Theia cannot inspect their cross-origin playback state, so external embeds do not provide Theia watch-progress tracking or reliable automatic next-episode playback. Native external subtitle synchronization and the custom web gesture HUD are not implemented. Provider availability depends on external services and is not guaranteed by the local tests.
-
-The web manifest supports a standalone presentation; offline media and service-worker caching are not implemented.
-
-See [AUDIT.md](AUDIT.md) for audit findings, verification, dependency risks, and validation limits.
+- **Web:** Open `http://localhost:3000`
+- **Desktop:** Run `pnpm start:electron` after `pnpm build`
+- **Android:** Run `pnpm --filter @theia/mobile start`
