@@ -22,41 +22,6 @@
   pointer-events: auto;
 }
 
-.bottom-nav::before,
-.bottom-nav::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  width: 52px;
-  height: 9px;
-  background: repeating-linear-gradient(
-    103deg,
-    transparent 0 2px,
-    #f3f7ff 2px 3px,
-    transparent 3px 5px,
-    #f3f7ff72 5px 6px
-  );
-  clip-path: polygon(
-    0 50%, 9% 32%, 19% 44%, 26% 0, 32% 43%, 47% 23%, 53% 50%, 63% 28%,
-    72% 59%, 84% 49%, 100% 55%, 75% 76%, 67% 67%, 58% 100%, 50% 65%,
-    36% 87%, 27% 59%, 15% 75%
-  );
-  transform-origin: center bottom;
-  pointer-events: none;
-}
-
-.bottom-nav::before {
-  left: 10%;
-  transform: scale(-.52, .52);
-  opacity: .72;
-}
-
-.bottom-nav::after {
-  right: 9%;
-  transform: scale(.65);
-  opacity: .76;
-}
-
 .bottom-nav-tab {
   position: relative;
   display: grid;
