@@ -142,7 +142,7 @@ const ViewerApp: React.FC = () => {
   }
 
   return (
-    <main id="main-content" className="app-content">
+    <main id="main-content" className={`app-content${activeTab === 'home' ? ' app-home' : ''}`}>
       <BottomNav
         activeTab={activeTab}
         onChangeTab={navigate}
@@ -150,7 +150,6 @@ const ViewerApp: React.FC = () => {
 
       {activeTab === 'home' && (
         <HomeView
-          onNavigate={navigate}
           onSelectMedia={handleSelectMedia}
           onQuickPlay={handleSelectMedia}
         />

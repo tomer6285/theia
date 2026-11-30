@@ -21,6 +21,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const [query, setQuery] = useState(initialValue);
   const [isFocused, setIsFocused] = useState(false);
 
+  const inputRef = useRef<HTMLInputElement>(null);
   const onSearchRef = useRef(onSearch);
   onSearchRef.current = onSearch;
   useEffect(() => { setQuery(initialValue); }, [initialValue]);
@@ -72,6 +73,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       </span>
 
       <input
+        ref={inputRef}
         className="theia-search-input"
         type="search"
         aria-label={placeholder}
@@ -105,14 +107,16 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           onClick={() => {
             setQuery('');
             onSearch('');
+            inputRef.current?.focus();
           }}
           style={{
-            background: colors.border.subtle,
+            background: 'transparent',
             border: 'none',
             color: colors.text.primary,
-            width: 32,
-            height: 32,
-            borderRadius: 16,
+            width: 44,
+            height: 44,
+            flexShrink: 0,
+            borderRadius: 12,
             fontSize: '16px',
             cursor: 'pointer',
             display: 'flex',

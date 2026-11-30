@@ -67,34 +67,47 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.logoBadge}>
-          <Text style={styles.logoText}>▶</Text>
+      <View style={styles.masthead}>
+        <View style={styles.header}>
+          <View style={styles.tv} accessible={false}>
+            <View style={styles.tvScreen}>
+              {spectrum.map((color) => (
+                <View key={color} style={[styles.tvBar, { backgroundColor: color }]} />
+              ))}
+            </View>
+            <View style={styles.tvControls}>
+              <View style={styles.tvDial} />
+              <View style={styles.tvDial} />
+            </View>
+          </View>
+          <Text accessibilityRole="header" style={styles.headerTitle}>Theia</Text>
+          <View style={styles.headerActions}>
+            <TouchableOpacity style={styles.headerButton} onPress={() => router.push('/lists')} accessibilityRole="button">
+              <Text style={styles.headerLabel}>Lists</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.headerButton} onPress={() => router.push('/settings')} accessibilityRole="button">
+              <Text style={styles.headerLabel}>Settings</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-        <Text style={styles.headerTitle}>
-          Theia
-        </Text>
-        <TouchableOpacity style={{ marginLeft: 'auto', padding: 8 }} onPress={() => router.push('/lists')} accessibilityRole="button">
-          <Text style={{ color: '#ffe46d' }}>Lists</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => router.push("/settings")} accessibilityRole="button"><Text style={{ color: "#ffe46d" }}>Settings</Text></TouchableOpacity>
-      </View>
 
-      {/* Search Input */}
-      <View style={styles.searchContainer}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search movies, shows..."
-          placeholderTextColor="#aa9ab9"
-          value={query}
-          onChangeText={setQuery}
-        />
-        {query.length > 0 && (
-          <TouchableOpacity onPress={() => setQuery('')}>
-            <Text style={{ color: '#c8bbd6', fontSize: 16 }}>✕</Text>
-          </TouchableOpacity>
-        )}
+        <View style={styles.searchContainer}>
+          <TextInput
+            style={styles.searchInput}
+            accessibilityLabel="Search movies and shows"
+            placeholder="Search movies and shows"
+            placeholderTextColor={colors.text.muted}
+            value={query}
+            onChangeText={setQuery}
+            returnKeyType="search"
+          />
+          {query.length > 0 && (
+            <TouchableOpacity style={styles.clearSearch} accessibilityRole="button"
+              accessibilityLabel="Clear search" onPress={() => setQuery('')}>
+              <Text style={styles.clearSearchLabel}>✕</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {loading && (
@@ -103,31 +116,16 @@ export default function HomeScreen() {
         </View>
       )}
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {!query.trim() && (
-          <View style={styles.broadcast}>
-            <Text accessibilityRole="header" style={styles.broadcastTitle}>
-              Midnight{'\n'}Channel
-            </Text>
-            <View style={styles.tv} accessible={false}>
-              <View style={styles.tvScreen}>
-                {spectrum.map((color) => (
-                  <View key={color} style={[styles.tvBar, { backgroundColor: color }]} />
-                ))}
-              </View>
-              <View style={styles.tvControls}>
-                <View style={styles.tvDial} />
-                <View style={styles.tvDial} />
-              </View>
-            </View>
-          </View>
-        )}
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {/* Search Results */}
         {query.trim().length > 0 && !loading && (
           <View>
             <Text style={styles.sectionTitle}>
               Results ({searchResults.length})
             </Text>
+            {searchResults.length === 0 && (
+              <Text style={styles.searchHint}>No titles found. Try a different search.</Text>
+            )}
             <View style={styles.grid}>
               {searchResults.map((item) => (
                 <TouchableOpacity
@@ -228,58 +226,35 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#130e20',
   },
+  masthead: {
+    backgroundColor: colors.accent.primary,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 14,
+  },
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-  },
-  logoBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: colors.accent.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoText: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#000',
+    gap: 8,
+    marginBottom: 8,
   },
   headerTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#fff',
-  },
-  broadcast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 22,
-    padding: 17,
-    borderRadius: 18,
-    backgroundColor: colors.accent.primary,
-  },
-  broadcastTitle: {
-    flex: 1,
-    color: colors.text.inverse,
-    fontSize: 27,
-    lineHeight: 28,
+    fontSize: 24,
     fontWeight: '900',
-    letterSpacing: -1.25,
+    color: colors.text.inverse,
   },
+  headerActions: { marginLeft: 'auto', flexDirection: 'row', flexWrap: 'wrap' },
+  headerButton: { minWidth: 44, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  headerLabel: { color: colors.text.inverse, fontWeight: '700' },
   tv: {
-    width: 91,
-    height: 65,
+    width: 42,
+    height: 30,
     flexDirection: 'row',
-    borderRadius: 12,
-    backgroundColor: colors.bg.elevated,
-    padding: 6,
-    gap: 4,
-    transform: [{ rotate: '-8deg' }],
+    borderRadius: 7,
+    backgroundColor: colors.bg.surface,
+    padding: 4,
+    gap: 3,
   },
   tvScreen: {
     flex: 1,
@@ -288,20 +263,20 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   tvBar: { flex: 1 },
-  tvControls: { justifyContent: 'center', gap: 5 },
-  tvDial: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent.primary },
+  tvControls: { justifyContent: 'center', gap: 3 },
+  tvDial: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.accent.primary },
   searchContainer: {
-    marginHorizontal: 20,
-    marginVertical: 10,
-    backgroundColor: '#2d2042',
+    backgroundColor: colors.bg.surface,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#49375c',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    height: 46,
+    paddingLeft: 14,
+    minHeight: 48,
   },
+  clearSearch: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  clearSearchLabel: { color: colors.text.primary, fontSize: 16 },
   searchInput: {
     flex: 1,
     color: '#fff',
@@ -313,12 +288,14 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
+    paddingTop: 18,
     paddingBottom: 40,
   },
+  searchHint: { color: colors.text.secondary, marginBottom: 12 },
   sectionTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#fff',
+    color: colors.accent.primary,
     marginBottom: 12,
   },
   carousel: {
