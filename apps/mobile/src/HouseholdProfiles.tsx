@@ -44,7 +44,7 @@ export function HouseholdProfiles({ onSwitch }: { onSwitch: () => void }) {
       <TextInput
         accessibilityLabel={editingId ? 'New profile name' : 'Profile name'}
         placeholder={editingId ? 'New profile name' : 'Profile name'}
-        placeholderTextColor="#a1a1aa"
+        placeholderTextColor="#c8bbd6"
         style={styles.input}
         value={name}
         onChangeText={setName}
@@ -61,11 +61,11 @@ export function HouseholdProfiles({ onSwitch }: { onSwitch: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#09090b' },
+  screen: { flex: 1, backgroundColor: '#130e20' },
   picker: { flexGrow: 1, justifyContent: 'center', gap: 14, padding: 28, width: '100%', maxWidth: 440, alignSelf: 'center' },
   title: { color: '#fff', fontSize: 22, fontWeight: 'bold' },
   section: { gap: 10, marginBottom: 12 },
-  row: { gap: 6, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#27272a' },
-  label: { color: '#f4f4f5', fontSize: 16 },
-  input: { minHeight: 48, borderRadius: 10, paddingHorizontal: 12, color: '#fff', backgroundColor: '#1c1c22' },
+  row: { gap: 6, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#49375c' },
+  label: { color: '#fff7e8', fontSize: 16 },
+  input: { minHeight: 48, borderRadius: 10, paddingHorizontal: 12, color: '#fff', backgroundColor: '#2d2042' },
 });

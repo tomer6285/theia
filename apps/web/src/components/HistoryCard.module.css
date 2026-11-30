@@ -14,9 +14,9 @@
   max-height: 100%;
   overflow: auto;
   padding: 18px;
-  border: 1px solid #38383e;
+  border: 1px solid var(--line);
   border-radius: 20px;
-  background: #17171c;
+  background: var(--surface);
   color: #fafafa;
   box-shadow: 0 18px 60px #0009;
   overflow-wrap: anywhere;
@@ -52,9 +52,9 @@
 .actions button {
   min-height: 44px;
   padding: 0 15px;
-  border: 1px solid #42424b;
+  border: 1px solid #655276;
   border-radius: 10px;
-  background: #24242b;
+  background: #2d2042;
   color: #f3f3f5;
   font: inherit;
   font-size: 14px;
@@ -69,22 +69,16 @@
 }
 
 .library {
-  --history-accent: #68d8e9;
-  --history-muted: #a1a9b4;
-  --history-line: #2b3038;
+  --history-accent: var(--gold);
+  --history-muted: var(--muted);
+  --history-line: var(--line);
   width: min(100%, 820px);
   margin-inline: auto;
-  padding: 28px clamp(14px, 5vw, 42px) 110px;
+  padding: 32px var(--page-gutter) calc(40px + var(--dock-space));
+  --page-accent: #ffac79;
 }
 
-.library h1 {
-  margin: 0 0 15px;
-  color: #f2f4f7;
-  font-size: clamp(30px, 5vw, 36px);
-  font-weight: 760;
-  letter-spacing: -0.045em;
-  line-height: 1.08;
-}
+.library > header { margin-bottom: 16px; }
 
 .library button {
   font: inherit;
@@ -114,7 +108,7 @@
 }
 
 .listing, .empty {
-  background: #15181d;
+  background: var(--surface);
   border: 1px solid var(--history-line);
   border-radius: 14px;
 }
@@ -181,7 +175,7 @@
   place-items: center;
   border-radius: 6px;
   overflow: hidden;
-  background: #272e38;
+  background: #2d2042;
   color: #b6c3d5;
   font-weight: 700;
 }
@@ -200,11 +194,11 @@
   border: 0;
   border-radius: 4px;
   overflow: hidden;
-  background: #313640;
+  background: var(--line);
   accent-color: var(--history-accent);
 }
 
-.progress::-webkit-progress-bar { background: #313640; }
+.progress::-webkit-progress-bar { background: var(--line); }
 .progress::-webkit-progress-value { background: var(--history-accent); }
 .progress::-moz-progress-bar { background: var(--history-accent); }
 
@@ -221,7 +215,7 @@
   line-height: 1;
 }
 
-.library .icon:hover, .library .icon[aria-expanded='true'] { background: #292f37; color: #fff; }
+.library .icon:hover, .library .icon[aria-expanded='true'] { background: var(--line); color: #fff; }
 
 .chevron {
   width: 8px;
@@ -242,13 +236,13 @@
   min-height: 36px;
   padding: 0 9px;
   border-radius: 8px;
-  background: #20343a;
-  color: #91e7f1;
+  background: var(--line);
+  color: var(--gold);
   font-size: 12px;
   font-weight: 650;
 }
 
-.library .resume:hover { background: #2b4951; }
+.library .resume:hover { background: #59416e; }
 .options { position: relative; }
 
 .menu {
@@ -259,9 +253,9 @@
   width: max-content;
   min-width: 163px;
   padding: 4px;
-  border: 1px solid #373f49;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: #232830;
+  background: #2d2042;
   box-shadow: 0 8px 20px #0007;
 }
 
@@ -275,7 +269,7 @@
   font-size: 12px;
 }
 
-.menu button:hover { background: #343c46; }
+.menu button:hover { background: var(--line); }
 .menu .danger { color: #ff9b9b; }
 .episodes { padding: 0 13px 12px 70px; }
 .season h3 { margin: 6px 0; color: var(--history-muted); font-size: 12px; }
@@ -287,7 +281,7 @@
   gap: 10px;
   margin-bottom: 3px;
   padding: 0 4px 0 10px;
-  background: #1c2026;
+  background: #2d2042;
   border-radius: 8px;
 }
 

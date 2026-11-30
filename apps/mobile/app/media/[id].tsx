@@ -86,7 +86,7 @@ export default function MediaDetailScreen() {
           <TouchableOpacity
             style={[
               styles.playBtn,
-              isNoStreams && { backgroundColor: '#27272a' },
+              isNoStreams && { backgroundColor: '#49375c' },
             ]}
             disabled={resolving || loading || (media.type === 'series' && !media.episodes?.length)}
             onPress={() => handlePlay(selectedEpisode)}
@@ -94,7 +94,7 @@ export default function MediaDetailScreen() {
             {pendingPlay ? (
               <ActivityIndicator color="#000" />
             ) : isNoStreams ? (
-              <Text style={[styles.playText, { color: '#71717a' }]}>No servers found — retry</Text>
+              <Text style={[styles.playText, { color: '#aa9ab9' }]}>No servers found — retry</Text>
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={styles.playText}>{selectedEpisode ? `Play S${selectedEpisode.season} E${selectedEpisode.episode} ▶` : 'Watch Now ▶'}</Text>
@@ -152,7 +152,7 @@ export default function MediaDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#09090b',
+    backgroundColor: '#130e20',
   },
   scroll: {
     paddingBottom: 40,
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   backdrop: {
     width: '100%',
     height: 250,
-    backgroundColor: '#18181b',
+    backgroundColor: '#2d2042',
   },
   closeBtn: {
     position: 'absolute',
@@ -183,13 +183,13 @@ const styles = StyleSheet.create({
   },
   subtext: {
     fontSize: 14,
-    color: '#06b6d4',
+    color: '#ffd739',
     marginTop: 4,
     fontWeight: '600',
   },
   playBtn: {
     marginTop: 18,
-    backgroundColor: '#06b6d4',
+    backgroundColor: '#ffd739',
     height: 48,
     borderRadius: 12,
     alignItems: 'center',
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   description: {
-    color: '#a1a1aa',
+    color: '#c8bbd6',
     fontSize: 14,
     lineHeight: 20,
     marginTop: 16,
@@ -217,14 +217,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#27272a',
+    borderBottomColor: '#49375c',
   },
   epTitle: {
     color: '#e4e4e7',
     fontSize: 14,
   },
   epPlayIcon: {
-    color: '#06b6d4',
+    color: '#ffd739',
     fontSize: 14,
   },
 });

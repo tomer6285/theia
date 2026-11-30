@@ -33,8 +33,8 @@
   min-height: 44px;
   max-width: 100%;
   padding: 6px 12px;
-  background: #24242b;
-  border: 1px solid #42424b;
+  background: #2d2042;
+  border: 1px solid #655276;
   border-radius: 8px;
   color: #fafafa;
   font: inherit;
@@ -59,13 +59,13 @@
 }
 
 .items li {
-  border: 1px solid #42424b;
+  border: 1px solid #655276;
   border-radius: 12px;
   padding: 8px;
 }
 
 .items .dropTarget {
-  border-color: #68d8e9;
+  border-color: var(--gold);
 }
 
 .lists .items .title {
@@ -87,7 +87,7 @@
 
 .title small {
   display: block;
-  color: #a1a9b4;
+  color: var(--muted);
 }
 
 .handle {

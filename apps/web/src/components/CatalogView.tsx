@@ -102,8 +102,8 @@ export function CatalogView({ type, onSelectMedia, onQuickPlay }: CatalogViewPro
     <CatalogRail label={label}>{items.map((item) => card(item, true))}</CatalogRail>;
   const loading = searching ? searchLoading : catalogLoading;
 
-  return <div className="catalog-view">
-    <header><p className="eyebrow">EXPLORE THEIA</p><h1>{title}</h1>
+  return <div className={`catalog-view catalog-${type}`}>
+    <header className="page-heading"><h1>{title}</h1>
       <p className="view-description">{type === 'movie' ? 'A new favorite is waiting to be found.' : 'Discover your next great series.'}</p>
     </header>
     <SearchBar initialValue={query} onSearch={setQuery} placeholder={`Search ${title.toLowerCase()}…`} />

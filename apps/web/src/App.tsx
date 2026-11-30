@@ -30,6 +30,10 @@ const ViewerApp: React.FC = () => {
   const nextController = useRef<AbortController | null>(null);
   useEffect(() => () => nextController.current?.abort(), []);
   const [activeTab, setActiveTab] = useState<TabType>('home');
+  const navigate = (tab: TabType) => {
+    setActiveTab(tab);
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+  };
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
   const [selectedEpisodeId, setSelectedEpisodeId] = useState<string>();
   const [resumeImmediately, setResumeImmediately] = useState(false);
@@ -138,9 +142,15 @@ const ViewerApp: React.FC = () => {
   }
 
   return (
-    <main id="main-content" className="app-content" style={{ minHeight: '100%', flex: 1, backgroundColor: '#09090b', color: '#f4f4f5' }}>
+    <main id="main-content" className="app-content">
+      <BottomNav
+        activeTab={activeTab}
+        onChangeTab={navigate}
+      />
+
       {activeTab === 'home' && (
         <HomeView
+          onNavigate={navigate}
           onSelectMedia={handleSelectMedia}
           onQuickPlay={handleSelectMedia}
         />
@@ -175,11 +185,6 @@ const ViewerApp: React.FC = () => {
       )}
 
       {activeTab === 'settings' && <SettingsView />}
-
-      <BottomNav
-        activeTab={activeTab}
-        onChangeTab={(tab) => setActiveTab(tab)}
-      />
 
       {/* Media Detail & Stream Resolver Modal with Swipe-down Dismiss */}
       {selectedMedia && (

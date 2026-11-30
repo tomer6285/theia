@@ -69,7 +69,7 @@ export default function PlayerScreen() {
     <VideoPlayer key={session.episode?.id || session.media.id} {...session}
       onBack={() => router.back()} hasNextEpisode={Boolean(nextEpisode)} onNextEpisode={loadNext} />
     {(loadingNext || error) ? <View style={[StyleSheet.absoluteFill, styles.message]}>
-      {loadingNext ? <ActivityIndicator color="#06b6d4" /> : <Text style={styles.text}>{error}</Text>}
+      {loadingNext ? <ActivityIndicator color="#ffd739" /> : <Text style={styles.text}>{error}</Text>}
       {error ? <TouchableOpacity accessibilityRole="button" onPress={loadNext}><Text style={styles.action}>Try again</Text></TouchableOpacity> : null}
       <TouchableOpacity accessibilityRole="button" onPress={() => router.back()}><Text style={styles.action}>Back to details</Text></TouchableOpacity>
     </View> : null}
@@ -77,7 +77,7 @@ export default function PlayerScreen() {
 }
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
-  message: { flex: 1, backgroundColor: '#09090b', alignItems: 'center', justifyContent: 'center', gap: 20, padding: 24 },
+  message: { flex: 1, backgroundColor: '#130e20', alignItems: 'center', justifyContent: 'center', gap: 20, padding: 24 },
   text: { color: '#fff', fontSize: 16 },
-  action: { color: '#22d3ee', fontSize: 16, padding: 12 },
+  action: { color: '#ffd739', fontSize: 16, padding: 12 },
 });

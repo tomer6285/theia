@@ -33,7 +33,7 @@ export function ListNameField({ action, initialName = '', onSubmit }: {
   return (
     <View style={listStyles.controls}>
       <TextInput style={listStyles.input} accessibilityLabel="List name" placeholder="List name"
-        placeholderTextColor="#a1a1aa" value={name} onChangeText={setName} onSubmitEditing={submit} />
+        placeholderTextColor="#c8bbd6" value={name} onChangeText={setName} onSubmitEditing={submit} />
       <ListButton title={action} disabled={!name.trim()} onPress={submit} />
     </View>
   );
@@ -89,15 +89,15 @@ export const listStyles = StyleSheet.create({
   text: { color: '#d4d4d8' },
   button: {
     minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6,
-    backgroundColor: '#24242b', borderWidth: 1, borderColor: '#42424b', borderRadius: 8,
+    backgroundColor: '#2d2042', borderWidth: 1, borderColor: '#655276', borderRadius: 8,
   },
   buttonText: { color: '#fafafa', fontWeight: '600' },
-  selected: { borderColor: '#67e8f9' },
+  selected: { borderColor: '#ffe46d' },
   disabled: { opacity: 0.45 },
   input: {
-    flex: 1, minWidth: 135, minHeight: 48, paddingHorizontal: 12, backgroundColor: '#24242b',
-    color: '#fafafa', borderWidth: 1, borderColor: '#42424b', borderRadius: 8,
+    flex: 1, minWidth: 135, minHeight: 48, paddingHorizontal: 12, backgroundColor: '#2d2042',
+    color: '#fafafa', borderWidth: 1, borderColor: '#655276', borderRadius: 8,
   },
   backdrop: { flex: 1, justifyContent: 'center', padding: 16, backgroundColor: '#000a' },
-  dialog: { flexGrow: 0, maxHeight: '90%', backgroundColor: '#17171c', borderRadius: 16 },
+  dialog: { flexGrow: 0, maxHeight: '90%', backgroundColor: '#211731', borderRadius: 16 },
 });

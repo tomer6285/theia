@@ -10,7 +10,7 @@ import {
   StyleSheet,
   SafeAreaView,
 } from 'react-native';
-import { useWatchState } from '@theia/ui';
+import { colors, spectrum, useWatchState } from '@theia/ui';
 import { useRouter } from 'expo-router';
 import { MediaItem, cinemeta } from '@theia/core';
 
@@ -70,15 +70,15 @@ export default function HomeScreen() {
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.logoBadge}>
-          <Text style={styles.logoText}>T</Text>
+          <Text style={styles.logoText}>▶</Text>
         </View>
         <Text style={styles.headerTitle}>
-          The<Text style={{ color: '#06b6d4' }}>ia</Text>
+          Theia
         </Text>
         <TouchableOpacity style={{ marginLeft: 'auto', padding: 8 }} onPress={() => router.push('/lists')} accessibilityRole="button">
-          <Text style={{ color: '#67e8f9' }}>Lists</Text>
+          <Text style={{ color: '#ffe46d' }}>Lists</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => router.push("/settings")} accessibilityRole="button"><Text style={{ color: "#67e8f9" }}>Settings</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => router.push("/settings")} accessibilityRole="button"><Text style={{ color: "#ffe46d" }}>Settings</Text></TouchableOpacity>
       </View>
 
       {/* Search Input */}
@@ -86,24 +86,42 @@ export default function HomeScreen() {
         <TextInput
           style={styles.searchInput}
           placeholder="Search movies, shows..."
-          placeholderTextColor="#71717a"
+          placeholderTextColor="#aa9ab9"
           value={query}
           onChangeText={setQuery}
         />
         {query.length > 0 && (
           <TouchableOpacity onPress={() => setQuery('')}>
-            <Text style={{ color: '#a1a1aa', fontSize: 16 }}>✕</Text>
+            <Text style={{ color: '#c8bbd6', fontSize: 16 }}>✕</Text>
           </TouchableOpacity>
         )}
       </View>
 
       {loading && (
         <View style={styles.loader}>
-          <ActivityIndicator size="large" color="#06b6d4" />
+          <ActivityIndicator size="large" color="#ffd739" />
         </View>
       )}
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        {!query.trim() && (
+          <View style={styles.broadcast}>
+            <Text accessibilityRole="header" style={styles.broadcastTitle}>
+              Midnight{'\n'}Channel
+            </Text>
+            <View style={styles.tv} accessible={false}>
+              <View style={styles.tvScreen}>
+                {spectrum.map((color) => (
+                  <View key={color} style={[styles.tvBar, { backgroundColor: color }]} />
+                ))}
+              </View>
+              <View style={styles.tvControls}>
+                <View style={styles.tvDial} />
+                <View style={styles.tvDial} />
+              </View>
+            </View>
+          </View>
+        )}
         {/* Search Results */}
         {query.trim().length > 0 && !loading && (
           <View>
@@ -208,7 +226,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#09090b',
+    backgroundColor: '#130e20',
   },
   header: {
     flexDirection: 'row',
@@ -221,7 +239,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: '#06b6d4',
+    backgroundColor: colors.accent.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -235,13 +253,50 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#fff',
   },
+  broadcast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 22,
+    padding: 17,
+    borderRadius: 18,
+    backgroundColor: colors.accent.primary,
+  },
+  broadcastTitle: {
+    flex: 1,
+    color: colors.text.inverse,
+    fontSize: 27,
+    lineHeight: 28,
+    fontWeight: '900',
+    letterSpacing: -1.25,
+  },
+  tv: {
+    width: 91,
+    height: 65,
+    flexDirection: 'row',
+    borderRadius: 12,
+    backgroundColor: colors.bg.elevated,
+    padding: 6,
+    gap: 4,
+    transform: [{ rotate: '-8deg' }],
+  },
+  tvScreen: {
+    flex: 1,
+    flexDirection: 'row',
+    borderRadius: 7,
+    overflow: 'hidden',
+  },
+  tvBar: { flex: 1 },
+  tvControls: { justifyContent: 'center', gap: 5 },
+  tvDial: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent.primary },
   searchContainer: {
     marginHorizontal: 20,
     marginVertical: 10,
-    backgroundColor: '#18181b',
+    backgroundColor: '#2d2042',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#27272a',
+    borderColor: '#49375c',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
@@ -278,7 +333,7 @@ const styles = StyleSheet.create({
     width: 140,
     height: 210,
     borderRadius: 12,
-    backgroundColor: '#1c1c22',
+    backgroundColor: '#2d2042',
   },
   grid: {
     flexDirection: 'row',
@@ -294,7 +349,7 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 2 / 3,
     borderRadius: 12,
-    backgroundColor: '#1c1c22',
+    backgroundColor: '#2d2042',
   },
   cardTitle: {
     color: '#fff',

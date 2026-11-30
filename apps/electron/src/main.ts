@@ -39,7 +39,7 @@ function createWindow() {
     height: 800,
     minWidth: 800,
     minHeight: 500,
-    backgroundColor: '#09090b',
+    backgroundColor: '#130e20',
     title: 'Theia',
     autoHideMenuBar: true,
     webPreferences: {

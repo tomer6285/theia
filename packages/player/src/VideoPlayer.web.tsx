@@ -566,7 +566,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         }}
       />
 
-      {stream.format === 'embed' && <p role="status" style={{ position: 'absolute', bottom: 12, left: 16, right: 16, zIndex: 40, background: '#09090bdd', padding: 10, pointerEvents: 'none' }}>
+      {stream.format === 'embed' && <p role="status" style={{ position: 'absolute', bottom: 12, left: 16, right: 16, zIndex: 40, background: '#130e20dd', padding: 10, pointerEvents: 'none' }}>
         {supportsEmbedProgress(stream) ? 'Progress saves on this device. This server may prefer its own saved position; choose a direct server for precise resume and Start over.' : 'This server does not support progress saving. Choose a direct server to use Continue Watching.'}
       </p>}
       {/* Media Element: Video or Iframe Embed */}

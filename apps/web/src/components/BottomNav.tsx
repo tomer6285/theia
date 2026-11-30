@@ -83,6 +83,9 @@ const tabs: Array<{ id: TabType; label: string; icon: React.ReactNode }> = [
 
 export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) => (
   <div className="bottom-nav-container">
+    <button className="nav-brand" onClick={() => onChangeTab('home')} type="button" aria-label="Theia home">
+      <span aria-hidden="true">▶</span> Theia
+    </button>
     <nav className="bottom-nav" aria-label="Main navigation">
       {tabs.map((tab) => (
         <button

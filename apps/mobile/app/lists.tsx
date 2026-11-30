@@ -139,9 +139,9 @@ function ListScreenContents({ list, watchlists, onSelectList, onCreate, onSelect
 const styles = StyleSheet.create({
   row: {
     height: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8,
-    borderBottomWidth: 1, borderColor: '#42424b',
+    borderBottomWidth: 1, borderColor: '#655276',
   },
-  dropTarget: { backgroundColor: '#16404a' },
+  dropTarget: { backgroundColor: '#43325e' },
   handle: { width: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, minHeight: 48, justifyContent: 'center' },
 });

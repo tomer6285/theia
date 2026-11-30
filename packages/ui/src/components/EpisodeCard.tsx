@@ -83,7 +83,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = ({
         padding: 12,
         borderRadius: 16,
         backgroundColor: isSelected
-          ? 'rgba(6, 182, 212, 0.08)'
+          ? `${colors.accent.primary}16`
           : isHovered
           ? colors.bg.elevated
           : 'rgba(28, 28, 34, 0.6)',

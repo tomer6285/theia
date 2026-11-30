@@ -44,15 +44,13 @@ export const ContinueWatchingView: React.FC<ContinueWatchingViewProps> = ({ onSe
   };
 
   return (
-    <div style={{ padding: '20px 20px 110px 20px', display: 'flex', flexDirection: 'column', gap: 24 }}>
-      <div>
-        <h1 style={{ margin: '0 0 6px 0', fontSize: '26px', fontWeight: 900, color: '#fff', letterSpacing: '-0.5px' }}>
-          Continue Watching
-        </h1>
-        <p style={{ margin: 0, fontSize: '14px', color: colors.text.secondary }}>
+    <div className="catalog-view continue-view">
+      <header className="page-heading">
+        <h1>Continue Watching</h1>
+        <p className="view-description">
           Pick up where you left off on titles watched in the past 60 days.
         </p>
-      </div>
+      </header>
 
       {inProgress.length === 0 ? (
         <div

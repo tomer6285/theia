@@ -42,7 +42,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         height: 50,
         borderRadius: 16,
         backgroundColor: colors.bg.elevated,
-        border: `1px solid ${isFocused ? colors.border.default : colors.border.subtle}`,
+        border: `1px solid ${isFocused ? colors.border.focus : colors.border.subtle}`,
         boxShadow: 'none',
         padding: '0 16px',
         boxSizing: 'border-box',
@@ -50,18 +50,25 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         touchAction: 'manipulation',
       }}
     >
-      <span
-        style={{
-          fontSize: '18px',
-          color: colors.text.muted,
-          marginRight: 12,
-          userSelect: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          transition: 'color 0.2s ease',
-        }}
-      >
-        🔍
+      <span aria-hidden="true" style={{
+        position: 'relative',
+        width: 15,
+        height: 15,
+        flexShrink: 0,
+        borderRadius: '50%',
+        border: '2px solid currentColor',
+        color: colors.accent.primary,
+        marginRight: 14,
+      }}>
+        <span style={{
+          position: 'absolute',
+          width: 6,
+          height: 2,
+          right: -5,
+          bottom: -2,
+          backgroundColor: 'currentColor',
+          transform: 'rotate(45deg)',
+        }} />
       </span>
 
       <input

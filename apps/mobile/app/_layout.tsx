@@ -12,7 +12,7 @@ export default function RootLayout() {
   const [ready, setReady] = useState(false);
   useEffect(() => { void setStorageAdapter(AsyncStorage).then(() => setReady(true)); }, []);
   useEffect(() => { if (ready) return initializeTrakt(); }, [ready]);
-  if (!ready) return <View style={{ flex: 1, backgroundColor: '#09090b', justifyContent: 'center' }}><ActivityIndicator color="#06b6d4" /></View>;
+  if (!ready) return <View style={{ flex: 1, backgroundColor: '#130e20', justifyContent: 'center' }}><ActivityIndicator color="#ffd739" /></View>;
   return <ViewerLaunch />;
 }
 
@@ -27,13 +27,13 @@ function ViewerLaunch() {
       }} /> : <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: '#09090b' },
+          contentStyle: { backgroundColor: '#130e20' },
           animation: 'fade',
         }}
       >
         <Stack.Screen name="index" />
-        <Stack.Screen name="settings" options={{ headerShown: true, title: "Settings", headerStyle: { backgroundColor: "#09090b" }, headerTintColor: "#fff" }} />
-        <Stack.Screen name="lists" options={{ headerShown: true, title: "Lists", headerStyle: { backgroundColor: "#09090b" }, headerTintColor: "#fff" }} />
+        <Stack.Screen name="settings" options={{ headerShown: true, title: "Settings", headerStyle: { backgroundColor: "#130e20" }, headerTintColor: "#fff" }} />
+        <Stack.Screen name="lists" options={{ headerShown: true, title: "Lists", headerStyle: { backgroundColor: "#130e20" }, headerTintColor: "#fff" }} />
         <Stack.Screen name="media/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen
           name="player"

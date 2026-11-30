@@ -174,7 +174,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
               width: 46,
               height: 46,
               borderRadius: 23,
-              backgroundColor: 'rgba(6, 182, 212, 0.9)',
+              backgroundColor: `${colors.accent.primary}ed`,
               border: '2px solid #ffffff',
               color: '#000000',
               fontSize: '18px',

@@ -22,7 +22,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectMedia, onQuick
 
   return (
     <div className={styles.library}>
-      <h1>Library</h1>
+      <header className="page-heading"><h1>Library</h1></header>
       <div className={styles.tabs} role="group" aria-label="Library sections">
         <button type="button" aria-pressed={activeTab === 'favorites'}
           onClick={() => setActiveTab('favorites')}>Favorites</button>

@@ -37,15 +37,11 @@ export const SettingsView: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '20px 20px 110px 20px', display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 640 }}>
-      <div>
-        <h1 style={{ margin: '0 0 6px 0', fontSize: '26px', fontWeight: 900, color: '#fff', letterSpacing: '-0.5px' }}>
-          ⚙️ Settings
-        </h1>
-        <p style={{ margin: 0, fontSize: '14px', color: colors.text.muted }}>
-          Configure stream routing, proxy endpoints, and touch playback
-        </p>
-      </div>
+    <div className="settings-view">
+      <header className="page-heading">
+        <h1>Settings</h1>
+        <p className="view-description">Manage profiles, watch sync, and playback.</p>
+      </header>
 
       <HouseholdProfiles />
       <WatchBackupSettings />

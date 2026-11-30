@@ -101,11 +101,11 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
           onPlaybackStatusUpdate={status => save(status)} onError={() => setError('This stream could not be played. Try again or choose another server.')} />
       )}
       {onBack && <Pressable accessibilityRole="button" accessibilityLabel="Back to details"
-        style={styles.back} onPress={onBack}><Text style={styles.text}>‹ Back</Text></Pressable>}
+        style={styles.back} onPress={onBack}><Text style={styles.backText}>‹ Back</Text></Pressable>}
       {error ? <View style={styles.error} accessibilityRole="alert">
         <Text style={styles.text}>{error}</Text>
         <Pressable accessibilityRole="button" style={styles.retry} onPress={() => { setError(''); setAttempt(attempt + 1); }}>
-          <Text style={styles.text}>Retry</Text>
+          <Text style={styles.retryText}>Retry</Text>
         </Pressable>
       </View> : null}
     </View>
@@ -117,8 +117,10 @@ export default VideoPlayerNative;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
   video: { flex: 1, width: '100%', height: '100%', backgroundColor: '#000' },
-  back: { position: 'absolute', top: 16, left: 16, padding: 14, borderRadius: 14, backgroundColor: '#18181bcc' },
-  text: { color: '#fff', fontSize: 16 },
-  error: { position: 'absolute', top: '30%', left: '15%', right: '15%', padding: 24, borderRadius: 16, backgroundColor: '#18181b', gap: 16 },
-  retry: { padding: 12, backgroundColor: '#0e7490', borderRadius: 12, alignItems: 'center' },
+  back: { position: 'absolute', top: 16, left: 16, padding: 14, borderRadius: 14, backgroundColor: '#211731ed' },
+  text: { color: '#fff7e8', fontSize: 16 },
+  backText: { color: '#ffd739', fontSize: 16 },
+  retryText: { color: '#130e20', fontSize: 16, fontWeight: '700' },
+  error: { position: 'absolute', top: '30%', left: '15%', right: '15%', padding: 24, borderRadius: 16, backgroundColor: '#211731', gap: 16 },
+  retry: { padding: 12, backgroundColor: '#ffd739', borderRadius: 12, alignItems: 'center' },
 });
