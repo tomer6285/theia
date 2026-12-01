@@ -30,6 +30,13 @@ const ViewerApp: React.FC = () => {
   const nextController = useRef<AbortController | null>(null);
   useEffect(() => () => nextController.current?.abort(), []);
   const [activeTab, setActiveTab] = useState<TabType>('home');
+  const [homeResetKey, setHomeResetKey] = useState(0);
+  const handleChangeTab = (tab: TabType) => {
+    if (tab === 'home' && activeTab === 'home') {
+      setHomeResetKey((key) => key + 1);
+    }
+    setActiveTab(tab);
+  };
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
   const [selectedEpisodeId, setSelectedEpisodeId] = useState<string>();
   const [resumeImmediately, setResumeImmediately] = useState(false);
@@ -141,6 +148,7 @@ const ViewerApp: React.FC = () => {
     <main id="main-content" className="app-content" style={{ minHeight: '100%', flex: 1, backgroundColor: '#09090b', color: '#f4f4f5' }}>
       {activeTab === 'home' && (
         <HomeView
+          key={homeResetKey}
           onSelectMedia={handleSelectMedia}
           onQuickPlay={handleSelectMedia}
         />
@@ -178,7 +186,7 @@ const ViewerApp: React.FC = () => {
 
       <BottomNav
         activeTab={activeTab}
-        onChangeTab={(tab) => setActiveTab(tab)}
+        onChangeTab={handleChangeTab}
       />
 
       {/* Media Detail & Stream Resolver Modal with Swipe-down Dismiss */}
