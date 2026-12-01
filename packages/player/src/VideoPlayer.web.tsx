@@ -336,13 +336,13 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   };
 
   // Keep delayed single taps in sync without resetting an active gesture on render.
-  const surfaceTapRef = useRef(() => {});
+  const surfaceTapRef = useRef<(togglePlayback: boolean) => void>(() => {});
 
   // Gesture Coordinator
   const coordinatorRef = useRef<GestureCoordinator | null>(null);
   useEffect(() => {
     coordinatorRef.current = new GestureCoordinator({
-      onToggleHUD: () => surfaceTapRef.current(),
+      onSingleTap: (togglePlayback) => surfaceTapRef.current(togglePlayback),
       onSeekDelta: (deltaSeconds) => {
         if (videoRef.current && !isLocked) {
           const target = Math.max(0, Math.min(duration, videoRef.current.currentTime + deltaSeconds));
@@ -407,11 +407,11 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     }
   };
 
-  surfaceTapRef.current = () => {
+  surfaceTapRef.current = (togglePlayback) => {
     if (isLocked || isSubModalOpen || isStreamSelectorOpen || !videoRef.current) return;
     setIsHUDVisible(true);
     setHudActivity((value) => value + 1);
-    handleTogglePlay();
+    if (togglePlayback) handleTogglePlay();
   };
 
   // Capture shortcuts before focused buttons can turn Space into another click.

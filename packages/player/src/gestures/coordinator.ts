@@ -14,7 +14,7 @@ export class GestureCoordinator {
   private tapTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private options: {
-    onToggleHUD: () => void;
+    onSingleTap: (togglePlayback: boolean) => void;
     onSeekDelta: (deltaSeconds: number) => void;
     onBrightnessChange: (brightness: number) => void;
     onVolumeChange: (volume: number) => void;
@@ -80,9 +80,10 @@ export class GestureCoordinator {
         clearTimeout(this.tapTimer);
         this.lastTapTime = now;
         this.lastTapX = x;
+        const togglePlayback = e.pointerType !== 'touch' || this.dragMode === 'center-scrub';
         this.tapTimer = setTimeout(() => {
           this.lastTapTime = 0;
-          this.options.onToggleHUD();
+          this.options.onSingleTap(togglePlayback);
         }, 320);
       }
     }

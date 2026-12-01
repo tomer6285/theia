@@ -136,19 +136,32 @@ describe('surface playback gestures', () => {
       vi.spyOn(player, 'getBoundingClientRect').mockReturnValue({
         left: 0, top: 0, width: 1000, height: 500,
       } as DOMRect);
-      const tap = (target: Element) => {
-        const down = new MouseEvent('pointerdown', { bubbles: true, clientX: 500, clientY: 250 });
+      const tap = (target: Element, x = 500, pointerType = 'touch') => {
+        const down = new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: 250 });
         Object.defineProperty(down, 'isPrimary', { value: true });
+        const up = new MouseEvent('pointerup', { bubbles: true, clientX: x, clientY: 250 });
+        Object.defineProperty(up, 'pointerType', { value: pointerType });
         fireEvent(target, down);
-        fireEvent.pointerUp(target, { clientX: 500, clientY: 250 });
+        fireEvent(target, up);
         act(() => { vi.advanceTimersByTime(321); });
       };
+      const chrome = container.querySelector('.player-chrome')!;
       fireEvent.play(video);
       vi.mocked(video.pause).mockClear();
       vi.mocked(video.play).mockClear();
+      act(() => { vi.advanceTimersByTime(2000); });
+      for (const x of [100, 900]) {
+        expect(chrome.getAttribute('aria-hidden')).toBe('true');
+        tap(video, x);
+        expect(video.pause).not.toHaveBeenCalled();
+        expect(video.play).not.toHaveBeenCalled();
+        expect(chrome.getAttribute('aria-hidden')).toBe('false');
+        act(() => { vi.advanceTimersByTime(2000); });
+      }
+      expect(chrome.getAttribute('aria-hidden')).toBe('true');
       tap(video);
       expect(video.pause).toHaveBeenCalledTimes(1);
-      expect(container.querySelector('.player-chrome')?.classList.contains('is-hidden')).toBe(false);
+      expect(chrome.getAttribute('aria-hidden')).toBe('false');
       tap(container.querySelector('.player-footer')!);
       expect(video.play).toHaveBeenCalledTimes(1);
       fireEvent.play(video);
@@ -159,9 +172,11 @@ describe('surface playback gestures', () => {
       tap(video);
       expect(video.pause).toHaveBeenCalledTimes(1);
       fireEvent.click(getByRole('button', { name: 'Close server selector' }));
+      tap(video, 100, 'mouse');
+      expect(video.pause).toHaveBeenCalledTimes(2);
       fireEvent.click(getByRole('button', { name: 'Lock controls' }));
       tap(video);
-      expect(video.pause).toHaveBeenCalledTimes(1);
+      expect(video.pause).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }
