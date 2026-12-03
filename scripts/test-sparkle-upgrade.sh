@@ -64,14 +64,25 @@ import sys
 
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
 with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
-    pathlib.Path(sys.argv[2]).write_text(str(server.server_port))
+    port_file = pathlib.Path(sys.argv[2])
+    temporary_port_file = port_file.with_suffix(".tmp")
+    temporary_port_file.write_text(str(server.server_port))
+    temporary_port_file.replace(port_file)
     server.serve_forever()
 PY
 server_pid=$!
-for attempt in {1..50}; do
-  [[ -s "$root/port" ]] && break
-  sleep 0.1
+for attempt in {1..60}; do
+  if [[ -s "$root/port" ]]; then break; fi
+  if ! kill -0 "$server_pid" 2>/dev/null; then
+    echo "The loopback update server exited before publishing its port." >&2
+    exit 1
+  fi
+  sleep 1
 done
+if [[ ! -s "$root/port" ]]; then
+  echo "The loopback update server did not start within 60 seconds." >&2
+  exit 1
+fi
 url="http://127.0.0.1:$(cat "$root/port")"
 node - "$root" "$url" <<'JS'
 const fs = require('node:fs');
