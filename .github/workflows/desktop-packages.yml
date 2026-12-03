@@ -1,0 +1,101 @@
+name: Desktop package validation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/desktop-packages.yml
+      - scripts/test-sparkle-upgrade.sh
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.platform }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            arch: x64
+            runner: ubuntu-24.04
+            target: AppImage
+            artifacts: '*.AppImage'
+          - platform: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            target: AppImage
+            artifacts: '*.AppImage'
+          - platform: win
+            arch: x64
+            runner: windows-2025
+            target: nsis
+            artifacts: '*.exe'
+          - platform: win
+            arch: arm64
+            runner: windows-11-arm
+            target: nsis
+            artifacts: '*.exe'
+          - platform: mac
+            arch: x64
+            runner: macos-15-intel
+            target: dmg
+            artifacts: '*.dmg'
+          - platform: mac
+            arch: arm64
+            runner: macos-15
+            target: dmg
+            artifacts: '*.dmg'
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter=@theia/web --filter=@theia/electron
+      - name: Package desktop app
+        working-directory: apps/electron
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          flags=()
+          if [[ "$PLATFORM" == win ]]; then
+            flags+=(-c.win.signAndEditExecutable=false)
+          fi
+          pnpm exec electron-builder "--$PLATFORM" "$TARGET" "--$ARCH" --publish never "${flags[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: theia-${{ matrix.platform }}-${{ matrix.arch }}
+          path: apps/electron/release/${{ matrix.artifacts }}
+          if-no-files-found: error
+
+  sparkle:
+    name: Sparkle upgrade on ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: macos-15-intel
+          - arch: arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter=@theia/web --filter=@theia/electron
+      - name: Verify signed Sparkle update without Developer ID
+        run: bash scripts/test-sparkle-upgrade.sh
