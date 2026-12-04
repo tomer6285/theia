@@ -26,6 +26,10 @@ if ($AppProcessId) {
     if ($previous -and -not $previous.WaitForExit(30000)) {
         throw 'Theia did not close before installation.'
     }
+    if ($HandoffFile) {
+        Remove-Item -LiteralPath $HandoffFile, $PSCommandPath -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath (Split-Path -Parent $HandoffFile) -ErrorAction SilentlyContinue
+    }
 }
 
 function Start-Theia {
