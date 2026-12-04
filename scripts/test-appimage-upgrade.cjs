@@ -28,7 +28,7 @@ function packageImage(version) {
   execFileSync('pnpm', ['--dir', 'apps/electron', 'exec', 'electron-builder', '--linux', 'AppImage',
     '--' + arch, '--publish', 'never', '-c.directories.output=' + output, '-c.extraMetadata.version=' + version],
     { stdio: 'inherit' });
-  return path.join(output, 'Theia-' + version + '.AppImage');
+  return path.join(output, 'Theia-' + version + '-' + arch + '.AppImage');
 }
 async function runImage(image, phase, feed) {
   const log = fs.openSync(path.join(root, phase + '.log'), 'w');
