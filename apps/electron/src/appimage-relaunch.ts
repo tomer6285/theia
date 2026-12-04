@@ -1,23 +1,30 @@
 import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const readyDirectoryVariable = 'THEIA_UPDATE_READY_DIRECTORY';
+const macReadyArgument = '--theia-update-ready-dir=';
+const macReadyDirectory = process.platform === 'darwin'
+  ? process.argv.find(argument => argument.startsWith(macReadyArgument))?.slice(macReadyArgument.length)
+  : undefined;
+let readyDirectory = macReadyDirectory && isAbsolute(macReadyDirectory) &&
+  basename(macReadyDirectory).startsWith('sparkle-ready-') ? macReadyDirectory : process.env[readyDirectoryVariable];
 
 export function isDesktopUpdateRelaunch(): boolean {
-  return Boolean(process.env[readyDirectoryVariable]);
+  return Boolean(readyDirectory);
 }
 
-export async function signalDesktopUpdateStarted(): Promise<void> {
-  const directory = process.env[readyDirectoryVariable];
-  if (directory) await writeFile(join(directory, 'started'), String(process.pid), { flag: 'wx', mode: 0o600 });
+export function signalDesktopUpdateStarted(): void {
+  if (readyDirectory) writeFileSync(join(readyDirectory, 'started'), String(process.pid), { flag: 'wx', mode: 0o600 });
 }
 
 export async function signalDesktopUpdateReady(version: string): Promise<void> {
-  const directory = process.env[readyDirectoryVariable];
+  const directory = readyDirectory;
   if (!directory) return;
+  readyDirectory = undefined;
   delete process.env[readyDirectoryVariable];
   const ready = join(directory, 'ready');
   await writeFile(`${ready}.tmp`, version, { flag: 'wx', mode: 0o600 });

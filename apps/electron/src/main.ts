@@ -8,6 +8,14 @@ import { allowPlayerPermission } from './permissions';
 import { signalDesktopUpdateReady, signalDesktopUpdateStarted } from './appimage-relaunch';
 import { startDesktopUpdates } from './desktop-update-ipc';
 
+if (app.isPackaged && process.platform === 'darwin') {
+  try {
+    signalDesktopUpdateStarted();
+  } catch (error) {
+    console.error('Could not report update launch:', error);
+  }
+}
+
 // Chromium does not automatically select Secret Service on Hyprland.
 if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store')
   && process.env.XDG_CURRENT_DESKTOP?.toLowerCase().split(':').includes('hyprland')) {
@@ -120,9 +128,6 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
-  if (app.isPackaged && process.platform === 'darwin') {
-    await signalDesktopUpdateStarted().catch(error => console.error('Could not report update launch:', error));
-  }
   ipcMain.handle('desktop-update:request', () => null);
   const installed = await startDesktopUpdates(() => mainWindow, pathToFileURL(resolveWebIndexPath()).href)
     .catch(error => {

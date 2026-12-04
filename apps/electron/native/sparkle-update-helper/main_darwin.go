@@ -49,11 +49,15 @@ func verifyArchive(cfg config) error {
 func startTheia(cfg config, readyDir string) (*exec.Cmd, error) {
 	args := []string{"-n", "-a", cfg.AppBundle}
 	if readyDir != "" {
-		args = append(args, "-W", "--env", "THEIA_UPDATE_READY_DIRECTORY="+readyDir)
+		log := filepath.Join(readyDir, "application.log")
+		args = append(args, "-W", "--stdout", log, "--stderr", log)
 	}
 	args = append(args, "--args")
 	args = append(args, cfg.AppArgs...)
 	args = append(args, "--user-data-dir="+cfg.ProfileDir)
+	if readyDir != "" {
+		args = append(args, "--theia-update-ready-dir="+readyDir)
+	}
 	app := exec.Command("/usr/bin/open", args...)
 	app.Stdout = os.Stdout
 	app.Stderr = os.Stderr
@@ -91,14 +95,23 @@ func confirmLaunch(cfg config, readyDir string) error {
 	defer ticker.Stop()
 	timer := time.NewTimer(45 * time.Second)
 	defer timer.Stop()
+	reportLaunchFailure := func() {
+		started, _ := os.ReadFile(filepath.Join(readyDir, "started"))
+		fmt.Fprintf(os.Stderr, "Updated Theia startup PID marker: %q\n", string(started))
+		if output, err := os.ReadFile(filepath.Join(readyDir, "application.log")); err == nil {
+			fmt.Fprintf(os.Stderr, "Updated Theia application log:\n%s\n", output)
+		}
+	}
 	for {
 		select {
 		case err := <-exit:
+			reportLaunchFailure()
 			return fmt.Errorf("updated Theia exited before readiness: %v", err)
 		case <-timer.C:
 			stopTheia(readyDir)
 			_ = app.Process.Kill()
 			<-exit
+			reportLaunchFailure()
 			return errors.New("updated Theia did not open within 45 seconds")
 		case <-ticker.C:
 			marker, err := os.ReadFile(filepath.Join(readyDir, "ready"))
@@ -118,6 +131,7 @@ func confirmLaunch(cfg config, readyDir string) error {
 			stopTheia(readyDir)
 			_ = app.Process.Kill()
 			<-exit
+			reportLaunchFailure()
 			return errors.New("updated Theia reported the wrong version")
 		}
 	}

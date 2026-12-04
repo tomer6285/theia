@@ -26,7 +26,7 @@ export function sparkleUpdates(options: SparkleUpdateOptions) {
         SparkleSignature: manifest.sparkleSignature,
         Sparkle: join(sparkle, 'Contents/MacOS/sparkle'),
         AppBundle: dirname(dirname(dirname(options.appPath))),
-        AppArgs: process.argv.slice(1),
+        AppArgs: process.argv.slice(1).filter(argument => !argument.startsWith('--theia-update-ready-dir=')),
         AppProcessID: process.pid,
         ProfileDir: options.profileDirectory,
         HandoffFile: handoff,
