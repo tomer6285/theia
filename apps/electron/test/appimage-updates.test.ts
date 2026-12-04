@@ -40,6 +40,10 @@ describe('AppImage updates', () => {
     await updates.check();
     expect(request).toHaveBeenCalledTimes(1);
     await updates.download();
+    expect(request).toHaveBeenLastCalledWith(
+      'https://github.com/tomer6285/theia/releases/download/v1.0.1/Theia-1.0.1-x86_64.AppImage',
+      expect.anything(),
+    );
     expect(await readFile(appImage, 'utf8')).toBe('old image');
     expect(relaunch).not.toHaveBeenCalled();
 

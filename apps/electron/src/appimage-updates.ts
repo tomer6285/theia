@@ -122,7 +122,8 @@ export function appImageUpdates(options: AppImageUpdateOptions): DesktopUpdateBa
       if (offered?.manifest.version !== update.version) throw new Error('AppImage offer changed');
       const { manifest, envelope } = offered;
       await mkdir(options.cache, { recursive: true, mode: 0o700 });
-      const url = `${releaseBase}/download/v${manifest.version}/Theia-${manifest.version}-${manifest.arch}.AppImage`;
+      const artifactArch = manifest.arch === 'x64' ? 'x86_64' : manifest.arch;
+      const url = `${releaseBase}/download/v${manifest.version}/Theia-${manifest.version}-${artifactArch}.AppImage`;
       const result = await response(url, 20 * 60_000);
       const temporary = `${archivePath}.${randomUUID()}.tmp`;
       const temporaryManifest = `${manifestPath}.${randomUUID()}.tmp`;

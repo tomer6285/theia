@@ -6,6 +6,7 @@ const { generateKeyPairSync, createHash, sign } = require('node:crypto');
 const assert = require('node:assert/strict');
 const arch = process.arch;
 assert.ok(process.platform === 'linux' && ['x64', 'arm64'].includes(arch), 'Linux x64 or ARM64 is required');
+const artifactArch = arch === 'x64' ? 'x86_64' : arch;
 const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'theia-update-smoke-'));
 const dist = path.resolve('apps/electron/dist');
 const compiled = path.join(dist, 'apps/electron/src');
@@ -28,7 +29,7 @@ function packageImage(version) {
   execFileSync('pnpm', ['--dir', 'apps/electron', 'exec', 'electron-builder', '--linux', 'AppImage',
     '--' + arch, '--publish', 'never', '-c.directories.output=' + output, '-c.extraMetadata.version=' + version],
     { stdio: 'inherit' });
-  return path.join(output, 'Theia-' + version + '-' + arch + '.AppImage');
+  return path.join(output, 'Theia-' + version + '-' + artifactArch + '.AppImage');
 }
 async function runImage(image, phase, feed) {
   const log = fs.openSync(path.join(root, phase + '.log'), 'w');
@@ -86,7 +87,7 @@ async function runImage(image, phase, feed) {
       signature: sign(null, payload, privateKey).toString('base64') });
     const server = http.createServer((req, res) => {
       if (req.url === '/latest/download/theia-appimage-' + arch + '.json') res.end(manifest);
-      else if (req.url === '/download/v0.1.1/Theia-0.1.1-' + arch + '.AppImage') res.end(asset);
+      else if (req.url === '/download/v0.1.1/Theia-0.1.1-' + artifactArch + '.AppImage') res.end(asset);
       else { res.statusCode = 404; res.end(); }
     }).listen(0, '127.0.0.1');
     try {
