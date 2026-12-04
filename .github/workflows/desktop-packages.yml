@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/desktop-packages.yml
+      - .github/workflows/desktop-release.yml
+      - scripts/desktop-release*.cjs
       - scripts/test-sparkle-upgrade.sh
       - scripts/build-sparkle-update-helper.sh
       - scripts/test-desktop-upgrade.cjs
@@ -85,6 +87,19 @@ jobs:
             flags+=(-c.win.signAndEditExecutable=false)
           fi
           pnpm exec electron-builder "--$PLATFORM" "$TARGET" "--$ARCH" --publish never "${flags[@]}"
+      - name: Verify release manifests and draft inputs
+        if: matrix.platform == 'linux' && matrix.arch == 'x64'
+        run: node --test scripts/desktop-release.test.cjs
+      - name: Verify updater-enabled release packaging
+        if: matrix.platform != 'mac'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.platform == 'win' && 'nsis' || 'appimage' }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          export THEIA_UPDATE_PUBLIC_KEY="$(node -e 'process.stdout.write(require("node:crypto").generateKeyPairSync("ed25519").publicKey.export({ type: "spki", format: "pem" }))')"
+          tag="v$(node -p 'require("./apps/electron/package.json").version')"
+          node scripts/desktop-release.cjs build "$tag" "$TARGET" "$ARCH" desktop-package
       - uses: actions/upload-artifact@v4
         with:
           name: theia-${{ matrix.platform }}-${{ matrix.arch }}
@@ -129,6 +144,13 @@ jobs:
           cache: false
       - name: Build Sparkle update helper
         run: bash scripts/build-sparkle-update-helper.sh
+      - name: Verify updater-enabled macOS release packaging
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          export THEIA_UPDATE_PUBLIC_KEY="$(node -e 'process.stdout.write(require("node:crypto").generateKeyPairSync("ed25519").publicKey.export({ type: "spki", format: "pem" }))')"
+          tag="v$(node -p 'require("./apps/electron/package.json").version')"
+          node scripts/desktop-release.cjs build "$tag" mac "$ARCH" desktop-package
       - name: Verify signed Sparkle update without Developer ID
         run: bash scripts/test-sparkle-upgrade.sh
       - name: Upgrade macOS from Theia on next launch
