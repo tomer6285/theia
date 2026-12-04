@@ -5,7 +5,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { startDesktopProxy } from './proxy';
 import { allowPlayerPermission } from './permissions';
-import { signalAppImageReady } from './appimage-relaunch';
+import { signalDesktopUpdateReady } from './appimage-relaunch';
 import { startDesktopUpdates } from './desktop-update-ipc';
 
 // Chromium does not automatically select Secret Service on Hyprland.
@@ -104,8 +104,8 @@ function createWindow() {
 
   if (app.isPackaged || process.env.NODE_ENV === 'production') {
     void mainWindow.loadFile(indexPath).then(() => {
-      if (process.platform === 'linux' && app.isPackaged) {
-        return signalAppImageReady(app.getVersion());
+      if (app.isPackaged) {
+        return signalDesktopUpdateReady(app.getVersion());
       }
     }).catch(error => console.error('Could not load the desktop window:', error));
   } else {

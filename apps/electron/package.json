@@ -95,8 +95,9 @@
     "win": {
       "extraResources": [
         {
-          "from": "resources/install-nsis-update.ps1",
-          "to": "install-nsis-update.ps1"
+          "from": "native/nsis-update-helper",
+          "to": ".",
+          "filter": ["nsis-update-helper.exe"]
         }
       ],
       "target": [

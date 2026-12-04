@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { copyFile, mkdtemp, open, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdtemp, open, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { signedUpdate, type SignedUpdateOptions } from './signed-update';
@@ -17,24 +17,24 @@ export function nsisUpdates(options: NsisUpdateOptions) {
     const handoff = join(directory, 'ready');
     let handedOff = false;
     try {
-      const helper = join(directory, 'install-nsis-update.ps1');
+      const helper = join(directory, 'nsis-update-helper.exe');
       await copyFile(options.helper, helper);
-      const args = [
-        '-NoProfile', '-NonInteractive', '-File', helper,
-        '-Installer', installer,
-        '-InstallerSha256', manifest.sha256,
-        '-AppPath', options.appPath,
-        '-BundleSha256', manifest.bundleSha256!,
-        '-AppProcessId', String(process.pid),
-        '-ProfileDir', options.profileDirectory,
-        '-HandoffFile', handoff,
-        '-PendingFile', options.pendingFile,
-      ];
-      const powerShell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+      const request = join(directory, 'install.json');
+      await writeFile(request, JSON.stringify({
+        Installer: installer,
+        InstallerSha256: manifest.sha256,
+        AppPath: options.appPath,
+        BundleSha256: manifest.bundleSha256,
+        AppProcessID: process.pid,
+        ProfileDir: options.profileDirectory,
+        HandoffFile: handoff,
+        PendingFile: options.pendingFile,
+        Version: manifest.version,
+      }), { flag: 'wx', mode: 0o600 });
       const log = await open(join(options.cache, 'nsis-helper.log'), 'w', 0o600);
       const child = (() => {
         try {
-          return spawn(powerShell, args, {
+          return spawn(helper, [request], {
             detached: true,
             stdio: ['ignore', log.fd, log.fd],
             windowsHide: true,

@@ -14,7 +14,7 @@ async function fixture(script: string) {
 
 describe.skipIf(process.platform !== 'linux')('AppImage relaunch', () => {
   it('waits for the expected version to report readiness', async () => {
-    const image = await fixture('printf %s 1.2.3 > "$THEIA_APPIMAGE_READY_DIRECTORY/ready"; sleep 1');
+    const image = await fixture('printf %s 1.2.3 > "$THEIA_UPDATE_READY_DIRECTORY/ready"; sleep 1');
     await expect(relaunchAppImage(image, '1.2.3')).resolves.toBeUndefined();
   });
 
@@ -24,7 +24,7 @@ describe.skipIf(process.platform !== 'linux')('AppImage relaunch', () => {
   });
 
   it('rejects an app that launches the wrong version', async () => {
-    const image = await fixture('printf %s 1.2.2 > "$THEIA_APPIMAGE_READY_DIRECTORY/ready"; sleep 1');
+    const image = await fixture('printf %s 1.2.2 > "$THEIA_UPDATE_READY_DIRECTORY/ready"; sleep 1');
     await expect(relaunchAppImage(image, '1.2.3')).rejects.toThrow('wrong version');
   });
 });

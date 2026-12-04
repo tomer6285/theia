@@ -1,7 +1,7 @@
 import { app, ipcMain, type BrowserWindow } from 'electron';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import { isAppImageRelaunch } from './appimage-relaunch';
+import { isDesktopUpdateRelaunch } from './appimage-relaunch';
 import { appImageUpdates } from './appimage-updates';
 import { nsisUpdates } from './nsis-updates';
 import { pendingUpdateFile } from './pending-update';
@@ -37,7 +37,7 @@ export async function startDesktopUpdates(window: () => BrowserWindow | null, ap
   const backend = linuxImage ? appImageUpdates({ ...options, appImage: linuxImage }) : nsisUpdates({
     ...options,
     appPath: process.execPath,
-    helper: join(process.resourcesPath, 'install-nsis-update.ps1'),
+    helper: join(process.resourcesPath, 'nsis-update-helper.exe'),
     pendingFile,
     profileDirectory: app.getPath('userData'),
   });
@@ -74,7 +74,5 @@ export async function startDesktopUpdates(window: () => BrowserWindow | null, ap
     }
   });
   // The previous process still owns the install attempt until this window reports ready.
-  const windowsRelaunch = windows && process.env.THEIA_NSIS_UPDATE_RELAUNCH === '1';
-  if (windowsRelaunch) delete process.env.THEIA_NSIS_UPDATE_RELAUNCH;
-  return isAppImageRelaunch() || windowsRelaunch ? false : updates.startup(checkAutomatically);
+  return isDesktopUpdateRelaunch() ? false : updates.startup(checkAutomatically);
 }

@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const readyDirectoryVariable = 'THEIA_APPIMAGE_READY_DIRECTORY';
+const readyDirectoryVariable = 'THEIA_UPDATE_READY_DIRECTORY';
 
-export function isAppImageRelaunch(): boolean {
+export function isDesktopUpdateRelaunch(): boolean {
   return Boolean(process.env[readyDirectoryVariable]);
 }
 
-export async function signalAppImageReady(version: string): Promise<void> {
+export async function signalDesktopUpdateReady(version: string): Promise<void> {
   const directory = process.env[readyDirectoryVariable];
   if (!directory) return;
   delete process.env[readyDirectoryVariable];
