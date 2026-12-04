@@ -3,16 +3,20 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { isAppImageRelaunch } from './appimage-relaunch';
 import { appImageUpdates } from './appimage-updates';
+import { nsisUpdates } from './nsis-updates';
 import { pendingUpdateFile } from './pending-update';
 import { DesktopUpdates } from './updates';
 
 export async function startDesktopUpdates(window: () => BrowserWindow | null, appDocument: string) {
   const appImage = process.env.APPIMAGE;
   const arch = process.arch;
-  if (!app.isPackaged || process.platform !== 'linux' || !appImage ||
-    !isAbsolute(appImage) || (arch !== 'x64' && arch !== 'arm64')) return false;
+  if (!app.isPackaged || (arch !== 'x64' && arch !== 'arm64')) return false;
+  const linuxImage = process.platform === 'linux' && appImage && isAbsolute(appImage) ? appImage : null;
+  const windows = process.platform === 'win32';
+  if (!linuxImage && !windows) return false;
 
-  const publicKey = await readFile(join(app.getAppPath(), 'dist', 'appimage-update-public.pem'), 'utf8').catch(error => {
+  const keyFile = windows ? 'nsis-update-public.pem' : 'appimage-update-public.pem';
+  const publicKey = await readFile(join(app.getAppPath(), 'dist', keyFile), 'utf8').catch(error => {
     if (error.code === 'ENOENT') return null;
     throw error;
   });
@@ -28,9 +32,16 @@ export async function startDesktopUpdates(window: () => BrowserWindow | null, ap
 
   const version = app.getVersion();
   const notify = () => window()?.webContents.send('desktop-update:changed');
-  const updates = new DesktopUpdates(appImageUpdates({
-    appImage, arch, installedVersion: version, publicKey, cache: join(directory, 'cache'),
-  }), pendingUpdateFile(join(directory, 'pending.json')), version, notify);
+  const pendingFile = join(directory, 'pending.json');
+  const options = { arch, installedVersion: version, publicKey, cache: join(directory, 'cache') } as const;
+  const backend = linuxImage ? appImageUpdates({ ...options, appImage: linuxImage }) : nsisUpdates({
+    ...options,
+    appPath: process.execPath,
+    helper: join(process.resourcesPath, 'install-nsis-update.ps1'),
+    pendingFile,
+    profileDirectory: app.getPath('userData'),
+  });
+  const updates = new DesktopUpdates(backend, pendingUpdateFile(pendingFile), version, notify);
 
   ipcMain.removeHandler('desktop-update:request');
   ipcMain.handle('desktop-update:request', async (event, action: unknown, enabled?: unknown) => {
@@ -61,5 +72,7 @@ export async function startDesktopUpdates(window: () => BrowserWindow | null, ap
     }
   });
   // The previous process still owns the install attempt until this window reports ready.
-  return isAppImageRelaunch() ? false : updates.startup(checkAutomatically);
+  const windowsRelaunch = windows && process.env.THEIA_NSIS_UPDATE_RELAUNCH === '1';
+  if (windowsRelaunch) delete process.env.THEIA_NSIS_UPDATE_RELAUNCH;
+  return isAppImageRelaunch() || windowsRelaunch ? false : updates.startup(checkAutomatically);
 }

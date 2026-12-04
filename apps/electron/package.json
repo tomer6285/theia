@@ -93,6 +93,12 @@
       "category": "public.app-category.entertainment"
     },
     "win": {
+      "extraResources": [
+        {
+          "from": "resources/install-nsis-update.ps1",
+          "to": "install-nsis-update.ps1"
+        }
+      ],
       "target": [
         {
           "target": "nsis",
@@ -102,6 +108,9 @@
           ]
         }
       ]
+    },
+    "nsis": {
+      "artifactName": "Theia-${version}-${arch}.${ext}"
     },
     "extraResources": [
       {

@@ -15,7 +15,7 @@ function setup() {
   const backend = {
     check: vi.fn().mockResolvedValue(offer),
     downloadAndVerify: vi.fn().mockResolvedValue(undefined),
-    installPendingUpdate: vi.fn().mockResolvedValue(undefined),
+    installPendingUpdate: vi.fn().mockResolvedValue('confirmed'),
   };
   const launch = (version = '1.2.2') => new DesktopUpdates(backend, pending, version, vi.fn());
   return { backend, pending, launch, updates: launch() };
@@ -82,5 +82,18 @@ describe('desktop updates', () => {
     expect(backend.installPendingUpdate).toHaveBeenCalledTimes(1);
     await expect(restarted.install()).resolves.toBe(true);
     expect(backend.installPendingUpdate).toHaveBeenLastCalledWith(offer, 'user');
+  });
+
+  it('keeps the attempt on disk when an external installer takes over', async () => {
+    const { backend, pending, launch } = setup();
+    await pending.write({ ...offer, state: 'ready' });
+    backend.installPendingUpdate.mockResolvedValueOnce('handed-off');
+    await expect(launch().startup(false)).resolves.toBe(true);
+    await expect(pending.read()).resolves.toEqual({ ...offer, state: 'attempted' });
+
+    const restarted = launch();
+    await expect(restarted.startup(false)).resolves.toBe(false);
+    expect(restarted.status).toEqual({ state: 'failed', operation: 'install' });
+    expect(backend.installPendingUpdate).toHaveBeenCalledTimes(1);
   });
 });

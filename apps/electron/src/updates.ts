@@ -8,7 +8,7 @@ export interface DesktopUpdateBackend {
   check(): Promise<UpdateOffer | null>;
   downloadAndVerify(update: UpdateOffer): Promise<void>;
   // Reverify the staged artifact and hand off to the platform installer.
-  installPendingUpdate(update: UpdateOffer, trigger: 'startup' | 'user'): Promise<void>;
+  installPendingUpdate(update: UpdateOffer, trigger: 'startup' | 'user'): Promise<'confirmed' | 'handed-off'>;
 }
 
 export type DesktopUpdateStatus =
@@ -93,9 +93,9 @@ export class DesktopUpdates {
       }
       // Persist before handing off. A crash or failed relaunch must not cause a loop.
       await this.pending.write({ version: update.version, state: 'attempted' });
-      await this.backend.installPendingUpdate({ version: update.version }, trigger);
+      const result = await this.backend.installPendingUpdate({ version: update.version }, trigger);
       // If cleanup fails, the new version will recognize itself on a normal launch.
-      await this.pending.clear().catch(() => {});
+      if (result === 'confirmed') await this.pending.clear().catch(() => {});
       return true;
     } catch {
       this.#setStatus({ state: 'failed', operation: 'install' });

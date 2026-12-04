@@ -4,16 +4,24 @@ const http = require('node:http');
 const { execFileSync, spawn } = require('node:child_process');
 const { generateKeyPairSync, createHash, sign } = require('node:crypto');
 const assert = require('node:assert/strict');
+const { setTimeout: delay } = require('node:timers/promises');
 const arch = process.arch;
-assert.ok(process.platform === 'linux' && ['x64', 'arm64'].includes(arch), 'Linux x64 or ARM64 is required');
-const artifactArch = arch === 'x64' ? 'x86_64' : arch;
+const windows = process.platform === 'win32';
+assert.ok((windows || process.platform === 'linux') && ['x64', 'arm64'].includes(arch), 'Windows or Linux x64 or ARM64 is required');
+const target = windows ? 'nsis' : 'appimage';
+const artifactArch = !windows && arch === 'x64' ? 'x86_64' : arch;
+const appPath = version => 'Theia-' + version + '-' + artifactArch + (windows ? '.exe' : '.AppImage');
 // Two build trees plus extracted AppImages may exceed a system RAM-backed /tmp.
 const scratch = process.env.RUNNER_TEMP || path.resolve('apps/electron/release');
 fs.mkdirSync(scratch, { recursive: true });
 const root = fs.mkdtempSync(path.join(scratch, 'theia-update-smoke-'));
-const dist = path.resolve('apps/electron/dist');
+const project = path.resolve('apps/electron');
+const dist = path.join(project, 'dist');
 const compiled = path.join(dist, 'apps/electron/src');
-const keyFile = path.join(dist, 'appimage-update-public.pem');
+const keyFile = path.join(dist, target + '-update-public.pem');
+const installDir = path.join(root, 'installed');
+const profile = path.join(root, 'profile');
+const digest = data => createHash('sha256').update(data).digest('hex');
 const originals = new Map();
 let createdKey = false;
 
@@ -27,19 +35,23 @@ function change(name, edit) {
   fs.writeFileSync(file, changed);
 }
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-function packageImage(version) {
+function packageApp(version) {
   const output = path.join(root, version);
-  execFileSync('pnpm', ['--dir', 'apps/electron', 'exec', 'electron-builder', '--linux', 'AppImage',
-    '--' + arch, '--publish', 'never', '-c.directories.output=' + output, '-c.extraMetadata.version=' + version],
-    { stdio: 'inherit' });
-  return path.join(output, 'Theia-' + version + '-' + artifactArch + '.AppImage');
+  const platformArgs = windows
+    ? ['--win', 'nsis', '-c.appId=com.theia.update-smoke', '-c.win.signAndEditExecutable=false', '-c.nsis.runAfterFinish=false']
+    : ['--linux', 'AppImage'];
+  const builder = require.resolve('electron-builder/cli.js', { paths: [project] });
+  execFileSync(process.execPath, [builder, ...platformArgs, '--' + arch, '--publish', 'never',
+    '-c.directories.output=' + output, '-c.extraMetadata.version=' + version], { cwd: project, stdio: 'inherit' });
+  const unpacked = fs.readdirSync(output).find(name => name.endsWith('-unpacked'));
+  return { artifact: path.join(output, appPath(version)), bundle: path.join(output, unpacked, 'resources/app.asar') };
 }
-async function runImage(image, phase, feed) {
+async function runApp(image, phase, feed) {
   const log = fs.openSync(path.join(root, phase + '.log'), 'w');
   try {
-    const child = spawn(image, ['--no-sandbox'], {
+    const child = spawn(image, windows ? ['--user-data-dir=' + profile] : ['--no-sandbox'], {
       env: { ...process.env, TMPDIR: root, APPIMAGE_EXTRACT_AND_RUN: '1', THEIA_FIXTURE_PHASE: phase,
-        THEIA_FIXTURE_FEED: feed, THEIA_FIXTURE_ROOT: root, XDG_CONFIG_HOME: path.join(root, 'profile') },
+        THEIA_FIXTURE_FEED: feed, THEIA_FIXTURE_ROOT: root, XDG_CONFIG_HOME: profile },
       stdio: ['ignore', log, log],
       signal: AbortSignal.timeout(90_000),
     });
@@ -53,8 +65,8 @@ async function runImage(image, phase, feed) {
   try {
     fs.writeFileSync(keyFile, publicKey.export({ type: 'spki', format: 'pem' }), { flag: 'wx' });
     createdKey = true;
-    change('appimage-updates.js', source => source.replace(/const releaseBase = .*?;/, 'const releaseBase = process.env.THEIA_FIXTURE_FEED;'));
-    change('appimage-relaunch.js', source => source.replace('args = []', "args = ['--no-sandbox']"));
+    change('signed-update.js', source => source.replace(/const releaseBase = .*?;/, 'const releaseBase = process.env.THEIA_FIXTURE_FEED;'));
+    if (!windows) change('appimage-relaunch.js', source => source.replace('args = []', "args = ['--no-sandbox']"));
     change('main.js', source => source.replace('mainWindow.loadFile(indexPath).then(() => {',
       `mainWindow.loadFile(indexPath).then(async () => {
         const version = electron_1.app.getVersion();
@@ -79,30 +91,39 @@ async function runImage(image, phase, feed) {
           fs.appendFileSync(path.join(process.env.THEIA_FIXTURE_ROOT, 'opened'), version + '\\n');
           setTimeout(() => electron_1.app.quit(), 2000);
         }`));
-    const image = packageImage('0.1.0');
-    const replacement = packageImage('0.1.1');
-    const asset = fs.readFileSync(replacement);
-    const digest = createHash('sha256').update(asset).digest('hex');
+    const initial = packageApp('0.1.0');
+    const replacement = packageApp('0.1.1');
+    const asset = fs.readFileSync(replacement.artifact);
+    const bundleSha256 = digest(fs.readFileSync(replacement.bundle));
+    const image = windows ? path.join(installDir, 'Theia.exe') : initial.artifact;
+    if (windows) execFileSync(initial.artifact, ['/S', '/D=' + installDir], { stdio: 'inherit', timeout: 60_000 });
     const payload = Buffer.from(JSON.stringify({
-      format: 'theia-appimage-v1', arch, version: '0.1.1', size: asset.length, sha256: digest,
+      format: 'theia-' + target + '-v1', arch, version: '0.1.1', size: asset.length, sha256: digest(asset), bundleSha256,
     }));
     const manifest = JSON.stringify({ payload: payload.toString('base64'),
       signature: sign(null, payload, privateKey).toString('base64') });
     const server = http.createServer((req, res) => {
-      if (req.url === '/latest/download/theia-appimage-' + arch + '.json') res.end(manifest);
-      else if (req.url === '/download/v0.1.1/Theia-0.1.1-' + artifactArch + '.AppImage') res.end(asset);
+      if (req.url === '/latest/download/theia-' + target + '-' + arch + '.json') res.end(manifest);
+      else if (req.url === '/download/v0.1.1/' + appPath('0.1.1')) res.end(asset);
       else { res.statusCode = 404; res.end(); }
     }).listen(0, '127.0.0.1');
     try {
       await new Promise(resolve => server.once('listening', resolve));
       const feed = 'http://127.0.0.1:' + server.address().port;
-      await runImage(image, 'download', feed);
+      await runApp(image, 'download', feed);
       assert.equal(fs.readFileSync(path.join(root, 'downloaded'), 'utf8'), '0.1.0');
       // Close the feed before launching again. The staged update must install offline.
       await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-      await runImage(image, 'install', feed);
-      assert.equal(fs.readFileSync(path.join(root, 'opened'), 'utf8'), '0.1.1\n');
-      assert.equal(createHash('sha256').update(fs.readFileSync(image)).digest('hex'), digest);
+      await runApp(image, 'install', feed);
+      const opened = path.join(root, 'opened');
+      for (let attempt = 0; !fs.existsSync(opened) && attempt < 240; attempt += 1) await delay(250);
+      assert.equal(fs.readFileSync(opened, 'utf8'), '0.1.1\n');
+      if (windows) {
+        assert.equal(digest(fs.readFileSync(path.join(installDir, 'resources/app.asar'))), bundleSha256);
+        await delay(2500); // The fixture closes the new Windows app two seconds after opening.
+      } else {
+        assert.equal(digest(fs.readFileSync(image)), digest(asset));
+      }
       console.log('PASS: packaged Theia banner accepted the update, then next launch opened only 0.1.1');
     } finally { if (server.listening) server.close(); }
   } finally {
@@ -120,4 +141,4 @@ async function runImage(image, phase, feed) {
     }
   }
   process.exitCode = 1;
-}).finally(() => fs.rmSync(root, { recursive: true, force: true }));
+}).finally(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
