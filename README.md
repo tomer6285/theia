@@ -108,6 +108,16 @@ Desktop artifacts (Linux AppImage / `.deb` / `.rpm`, Windows installer, or macOS
 ./release.sh --android-only
 ```
 
+### Publish desktop updates
+
+Set the GitHub Actions repository variable `THEIA_UPDATE_PUBLIC_KEY` to an Ed25519 public key in PEM format and the Actions secret `THEIA_UPDATE_SIGNING_KEY` to the matching PEM private key. Keep a secure backup of the private key. An installed app trusts the public key from its build, so changing keys requires a planned transition.
+
+Set the desktop version in [the Electron package](apps/electron/package.json) and push the matching stable tag, for example `v0.2.0`. The desktop release workflow builds x64 and ARM64 AppImages, Windows NSIS installers, and macOS DMGs and update ZIPs. It verifies the signed update assets before creating a GitHub release draft.
+
+Run the packaged upgrade checks before publishing the draft. After publishing, check that GitHub Releases offers the right update on each desktop platform. Older versions without the updater need a one-time manual install. Linux `.deb` and `.rpm` packages can still be built with `release.sh` for manual distribution.
+
+If a release has a serious upgrade problem, stop offering it to other users and publish a corrected release with a higher version. The updater only offers newer versions.
+
 ## Run from source
 
 For local development (Node.js 22 and pnpm as declared in [`package.json`](package.json)):

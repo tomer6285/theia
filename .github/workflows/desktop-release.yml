@@ -1,0 +1,120 @@
+name: Desktop release draft
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref_name }}
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify desktop version and public key
+        env:
+          THEIA_UPDATE_PUBLIC_KEY: ${{ vars.THEIA_UPDATE_PUBLIC_KEY }}
+        run: node scripts/desktop-release.cjs preflight "${GITHUB_REF_NAME}"
+
+  build:
+    needs: preflight
+    name: Package ${{ matrix.target }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: appimage, arch: x64, runner: ubuntu-24.04 }
+          - { target: appimage, arch: arm64, runner: ubuntu-24.04-arm }
+          - { target: nsis, arch: x64, runner: windows-2025 }
+          - { target: nsis, arch: arm64, runner: windows-11-arm }
+          - { target: mac, arch: x64, runner: macos-15-intel }
+          - { target: mac, arch: arm64, runner: macos-15 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter=@theia/web --filter=@theia/electron
+      - uses: actions/setup-go@v5
+        if: matrix.target != 'appimage'
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Build native Windows update helper
+        if: matrix.target == 'nsis'
+        env:
+          GOARCH: ${{ matrix.arch == 'x64' && 'amd64' || 'arm64' }}
+          CGO_ENABLED: '0'
+        run: go build -trimpath -ldflags '-H windowsgui' -o apps/electron/native/nsis-update-helper/nsis-update-helper.exe apps/electron/native/nsis-update-helper/main_windows.go
+      - name: Build Sparkle update helper
+        if: matrix.target == 'mac'
+        run: bash scripts/build-sparkle-update-helper.sh
+      - name: Build updater-enabled packages
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          ARCH: ${{ matrix.arch }}
+          THEIA_UPDATE_PUBLIC_KEY: ${{ vars.THEIA_UPDATE_PUBLIC_KEY }}
+        run: node scripts/desktop-release.cjs build "${GITHUB_REF_NAME}" "$TARGET" "$ARCH" desktop-package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-package-${{ matrix.target }}-${{ matrix.arch }}
+          path: desktop-package/Theia-*
+          if-no-files-found: error
+
+  assemble:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-package-*
+          path: desktop-packages
+          merge-multiple: true
+      - name: Sign and verify all update assets
+        env:
+          THEIA_UPDATE_PUBLIC_KEY: ${{ vars.THEIA_UPDATE_PUBLIC_KEY }}
+          THEIA_UPDATE_SIGNING_KEY: ${{ secrets.THEIA_UPDATE_SIGNING_KEY }}
+        run: node scripts/desktop-release.cjs sign "${GITHUB_REF_NAME}" desktop-packages desktop-release
+      - name: Verify the release independently of the signing key
+        env:
+          THEIA_UPDATE_PUBLIC_KEY: ${{ vars.THEIA_UPDATE_PUBLIC_KEY }}
+        run: node scripts/desktop-release.cjs verify "${GITHUB_REF_NAME}" desktop-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-desktop-release
+          path: desktop-release/*
+          if-no-files-found: error
+
+  draft:
+    needs: assemble
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-desktop-release
+          path: desktop-release
+      - name: Create a draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" desktop-release/* --repo "$GITHUB_REPOSITORY" --draft \
+            --verify-tag --title "Theia ${GITHUB_REF_NAME}" --generate-notes

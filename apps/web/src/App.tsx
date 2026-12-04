@@ -11,17 +11,20 @@ import { LibraryView } from './components/LibraryView';
 import { SettingsView } from './components/SettingsView';
 import { MediaDetailModal } from './components/MediaDetailModal';
 import { ProfilePicker } from './components/HouseholdProfiles';
+import { DesktopUpdateBanner } from './components/DesktopUpdates';
 
 const getActiveProfileId = () => theiaStore.getState().activeProfileId;
 
 export const App: React.FC = () => {
   const [showPicker, setShowPicker] = useState(() => theiaStore.getState().profiles.length > 1);
   const activeProfileId = useSyncExternalStore(theiaStore.subscribe, getActiveProfileId);
-  if (showPicker) return <ProfilePicker onSelect={(id) => {
-    selectProfile(id);
-    setShowPicker(false);
-  }} />;
-  return <ViewerApp key={activeProfileId} />;
+  return <>
+    <DesktopUpdateBanner />
+    {showPicker ? <ProfilePicker onSelect={(id) => {
+      selectProfile(id);
+      setShowPicker(false);
+    }} /> : <ViewerApp key={activeProfileId} />}
+  </>;
 };
 
 const ViewerApp: React.FC = () => {

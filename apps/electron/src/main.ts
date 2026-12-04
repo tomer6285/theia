@@ -1,10 +1,20 @@
 import { installTraktHandlers } from './trakt';
 import { pathToFileURL } from 'url';
-import { app, BrowserWindow, dialog, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import { startDesktopProxy } from './proxy';
 import { allowPlayerPermission } from './permissions';
+import { signalDesktopUpdateReady, signalDesktopUpdateStarted } from './appimage-relaunch';
+import { startDesktopUpdates } from './desktop-update-ipc';
+
+if (app.isPackaged && process.platform === 'darwin') {
+  try {
+    signalDesktopUpdateStarted();
+  } catch (error) {
+    console.error('Could not report update launch:', error);
+  }
+}
 
 // Chromium does not automatically select Secret Service on Hyprland.
 if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store')
@@ -13,6 +23,7 @@ if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store')
 }
 
 let mainWindow: BrowserWindow | null = null;
+let windowLoaded = Promise.resolve();
 let desktopProxy: Awaited<ReturnType<typeof startDesktopProxy>>;
 
 function resolveWebIndexPath(): string {
@@ -101,10 +112,14 @@ function createWindow() {
   });
 
   if (app.isPackaged || process.env.NODE_ENV === 'production') {
-    mainWindow.loadFile(indexPath);
+    windowLoaded = mainWindow.loadFile(indexPath).then(() => {
+      if (app.isPackaged) {
+        return signalDesktopUpdateReady(app.getVersion());
+      }
+    }).catch(error => console.error('Could not load the desktop window:', error));
   } else {
-    mainWindow.loadURL('http://localhost:3000').catch(() => {
-      mainWindow?.loadFile(indexPath);
+    windowLoaded = mainWindow.loadURL('http://localhost:3000').catch(async () => {
+      await mainWindow?.loadFile(indexPath);
     });
   }
 
@@ -114,8 +129,18 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  ipcMain.handle('desktop-update:request', () => null);
+  const installed = await startDesktopUpdates(() => mainWindow, pathToFileURL(resolveWebIndexPath()).href)
+    .catch(error => {
+      console.error('Could not initialize desktop updates:', error);
+      return false;
+    });
+  if (installed) {
+    app.quit();
+    return;
+  }
   desktopProxy = await startDesktopProxy();
-  installTraktHandlers(() => mainWindow, () => pathToFileURL(resolveWebIndexPath()).href);
+  installTraktHandlers(() => mainWindow, () => pathToFileURL(resolveWebIndexPath()).href, () => windowLoaded);
   createWindow();
 
   app.on('activate', () => {
