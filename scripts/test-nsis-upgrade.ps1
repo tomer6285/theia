@@ -10,6 +10,9 @@ $root = Join-Path $scratch ('theia-nsis-smoke-' + [Guid]::NewGuid())
 $installDir = Join-Path $root 'installed'
 $profileDir = Join-Path $root 'profile'
 $app = $null
+$appPath = Join-Path $installDir 'Theia.exe'
+$installedBundle = Join-Path $installDir 'resources/app.asar'
+$helper = Join-Path $PSScriptRoot '../apps/electron/resources/install-nsis-update.ps1'
 
 New-Item -ItemType Directory -Path $root | Out-Null
 try {
@@ -28,26 +31,37 @@ try {
         $bundle = @(Get-ChildItem -LiteralPath $output -File -Recurse -Filter 'app.asar')
         if ($bundle.Count -ne 1) { throw "Expected exactly one packaged app bundle for Theia $version." }
 
-        # NSIS takes the unquoted install path from the final /D argument.
-        $setup = Start-Process -FilePath $installer[0].FullName -ArgumentList "/S /D=$installDir" -Wait -PassThru
-        if ($setup.ExitCode -ne 0) { throw "Theia $version setup exited with code $($setup.ExitCode)." }
+        $expectedBundleHash = (Get-FileHash -LiteralPath $bundle[0].FullName).Hash
+        if ($version -eq '0.1.0') {
+            $setup = Start-Process -FilePath $installer[0].FullName -ArgumentList "/S /D=$installDir" -Wait -PassThru
+            if ($setup.ExitCode -ne 0) { throw "Theia $version setup exited with code $($setup.ExitCode)." }
+            $originalBundleHash = $expectedBundleHash
+        } else {
+            $updateArgs = @{
+                Installer = $installer[0].FullName
+                InstallerSha256 = (Get-FileHash -LiteralPath $installer[0].FullName).Hash
+                AppPath = $appPath
+                ProfileDir = $profileDir
+            }
+            $failed = & $helper @updateArgs -BundleSha256 ('0' * 64)
+            $app = Get-Process -Id $failed.ProcessId
+            if ($failed.Installed -or (Get-FileHash -LiteralPath $installedBundle).Hash -ne $originalBundleHash) {
+                throw 'The installer did not restore the previous version after the failed update.'
+            }
+            Stop-Process -Id $app.Id -Force
+            $app.WaitForExit()
+            $app = $null
+            $result = & $helper @updateArgs -BundleSha256 $expectedBundleHash
+            $app = Get-Process -Id $result.ProcessId
+            if (-not $result.Installed) { throw "The upgrade was rolled back: $($result.Error)" }
+        }
 
-        $installedBundle = Join-Path $installDir 'resources/app.asar'
-        if ((Get-FileHash -LiteralPath $installedBundle).Hash -ne (Get-FileHash -LiteralPath $bundle[0].FullName).Hash) {
+        if ((Get-FileHash -LiteralPath $installedBundle).Hash -ne $expectedBundleHash) {
             throw "The installed bundle does not match Theia $version."
         }
     }
 
-    $profileArg = '--user-data-dir="{0}"' -f $profileDir
-    $app = Start-Process -FilePath (Join-Path $installDir 'Theia.exe') -ArgumentList $profileArg -PassThru
-    $deadline = [DateTime]::UtcNow.AddSeconds(45)
-    do {
-        Start-Sleep -Milliseconds 250
-        $app.Refresh()
-        if ($app.HasExited) { throw "The upgraded Theia exited with code $($app.ExitCode)." }
-    } until ($app.MainWindowHandle -ne [IntPtr]::Zero -or [DateTime]::UtcNow -ge $deadline)
-    if ($app.MainWindowHandle -eq [IntPtr]::Zero) { throw 'The upgraded Theia did not open a window.' }
-    Write-Output "PASS: unsigned NSIS upgraded Theia from 0.1.0 to 0.1.1 and opened the updated app on $Architecture"
+    Write-Output "PASS: unsigned NSIS rolled back a failed update, then upgraded and opened Theia 0.1.1 on $Architecture"
 }
 finally {
     if ($app -and -not $app.HasExited) {

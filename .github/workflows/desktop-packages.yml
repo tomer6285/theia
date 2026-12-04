@@ -8,6 +8,7 @@ on:
       - scripts/test-sparkle-upgrade.sh
       - scripts/test-appimage-upgrade.cjs
       - scripts/test-nsis-upgrade.ps1
+      - apps/electron/resources/install-nsis-update.ps1
 
 permissions:
   contents: read
