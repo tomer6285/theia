@@ -140,5 +140,14 @@ async function runApp(image, phase, feed) {
       console.error(`--- ${phase} app log ---\n${diagnostics.slice(-35).join('\n')}`);
     }
   }
+  if (windows && fs.existsSync(profile)) {
+    for (const entry of fs.readdirSync(profile, { recursive: true })) {
+      if (path.basename(entry) !== 'nsis-helper.log') continue;
+      const log = fs.readFileSync(path.join(profile, entry));
+      const output = log.includes(0) ? log.toString('utf16le') : log.toString('utf8');
+      // Encoded PowerShell commands emit XML formatting alongside their diagnostics.
+      console.error('--- NSIS installer helper ---\n' + output.slice(-6000));
+    }
+  }
   process.exitCode = 1;
 }).finally(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));

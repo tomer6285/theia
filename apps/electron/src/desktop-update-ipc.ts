@@ -41,7 +41,9 @@ export async function startDesktopUpdates(window: () => BrowserWindow | null, ap
     pendingFile,
     profileDirectory: app.getPath('userData'),
   });
-  const updates = new DesktopUpdates(backend, pendingUpdateFile(pendingFile), version, notify);
+  const updates = new DesktopUpdates(backend, pendingUpdateFile(pendingFile), version, notify, error => {
+    console.error('Could not install the desktop update:', error);
+  });
 
   ipcMain.removeHandler('desktop-update:request');
   ipcMain.handle('desktop-update:request', async (event, action: unknown, enabled?: unknown) => {

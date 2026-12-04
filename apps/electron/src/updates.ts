@@ -24,6 +24,7 @@ export class DesktopUpdates {
     private readonly pending: PendingUpdateStore,
     private readonly installedVersion: string,
     private readonly onStatus: (status: DesktopUpdateStatus) => void,
+    private readonly onInstallError?: (error: unknown) => void,
   ) {}
 
   get status(): DesktopUpdateStatus {
@@ -97,7 +98,8 @@ export class DesktopUpdates {
       // If cleanup fails, the new version will recognize itself on a normal launch.
       if (result === 'confirmed') await this.pending.clear().catch(() => {});
       return true;
-    } catch {
+    } catch (error) {
+      this.onInstallError?.(error);
       this.#setStatus({ state: 'failed', operation: 'install' });
       return false;
     }
