@@ -16,6 +16,7 @@ export interface Manifest {
   size: number;
   sha256: string;
   bundleSha256?: string;
+  sparkleSignature?: string;
 }
 
 export interface SignedUpdateOptions {
@@ -48,7 +49,7 @@ async function* responseChunks(result: Response) {
 
 export function signedUpdate(
   options: SignedUpdateOptions,
-  target: 'appimage' | 'nsis',
+  target: 'appimage' | 'nsis' | 'mac',
   install: (archive: string, manifest: Manifest) => Promise<'confirmed' | 'handed-off'>,
 ): DesktopUpdateBackend {
   const request = options.fetch ?? fetch;
@@ -57,7 +58,8 @@ export function signedUpdate(
     throw new Error('Invalid desktop update configuration');
   }
 
-  const archivePath = join(options.cache, target === 'appimage' ? 'update.AppImage' : 'update.exe');
+  const extension = { appimage: 'AppImage', nsis: 'exe', mac: 'zip' }[target];
+  const archivePath = join(options.cache, `update.${extension}`);
   const manifestPath = join(options.cache, 'update.json');
   let offered: { manifest: Manifest; envelope: string } | undefined;
 
@@ -75,6 +77,8 @@ export function signedUpdate(
       typeof manifest.version !== 'string' || !stableVersion.test(manifest.version) ||
       typeof manifest.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(manifest.sha256) ||
       (target === 'nsis' && (typeof manifest.bundleSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(manifest.bundleSha256))) ||
+      (target === 'mac' && (typeof manifest.sparkleSignature !== 'string' ||
+        !/^[A-Za-z0-9+/]{86}==$/.test(manifest.sparkleSignature))) ||
       !Number.isSafeInteger(manifest.size) || manifest.size <= 0 || manifest.size > maxArtifactSize) {
       throw new Error('Invalid desktop update contents');
     }
@@ -106,7 +110,6 @@ export function signedUpdate(
       const { manifest, envelope } = offered;
       await mkdir(options.cache, { recursive: true, mode: 0o700 });
       const artifactArch = target === 'appimage' && manifest.arch === 'x64' ? 'x86_64' : manifest.arch;
-      const extension = target === 'appimage' ? 'AppImage' : 'exe';
       const url = `${releaseBase}/download/v${manifest.version}/Theia-${manifest.version}-${artifactArch}.${extension}`;
       const result = await response(url, 20 * 60_000);
       const temporary = `${archivePath}.${randomUUID()}.tmp`;

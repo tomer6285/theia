@@ -7,10 +7,13 @@ const assert = require('node:assert/strict');
 const { setTimeout: delay } = require('node:timers/promises');
 const arch = process.arch;
 const windows = process.platform === 'win32';
-assert.ok((windows || process.platform === 'linux') && ['x64', 'arm64'].includes(arch), 'Windows or Linux x64 or ARM64 is required');
-const target = windows ? 'nsis' : 'appimage';
-const artifactArch = !windows && arch === 'x64' ? 'x86_64' : arch;
-const appPath = version => 'Theia-' + version + '-' + artifactArch + (windows ? '.exe' : '.AppImage');
+const mac = process.platform === 'darwin';
+const linux = process.platform === 'linux';
+assert.ok((windows || mac || linux) && ['x64', 'arm64'].includes(arch), 'A desktop x64 or ARM64 runner is required');
+const target = windows ? 'nsis' : mac ? 'mac' : 'appimage';
+const artifactArch = linux && arch === 'x64' ? 'x86_64' : arch;
+const extension = windows ? '.exe' : mac ? '.zip' : '.AppImage';
+const appPath = version => 'Theia-' + version + '-' + artifactArch + extension;
 // Two build trees plus extracted AppImages may exceed a system RAM-backed /tmp.
 const scratch = process.env.RUNNER_TEMP || path.resolve('apps/electron/release');
 fs.mkdirSync(scratch, { recursive: true });
@@ -39,17 +42,31 @@ function packageApp(version) {
   const output = path.join(root, version);
   const platformArgs = windows
     ? ['--win', 'nsis', '-c.appId=com.theia.update-smoke', '-c.win.signAndEditExecutable=false', '-c.nsis.runAfterFinish=false']
-    : ['--linux', 'AppImage'];
+    : mac ? ['--mac', 'dir', '-c.appId=com.theia.update-smoke'] : ['--linux', 'AppImage'];
   const builder = require.resolve('electron-builder/cli.js', { paths: [project] });
   execFileSync(process.execPath, [builder, ...platformArgs, '--' + arch, '--publish', 'never',
-    '-c.directories.output=' + output, '-c.extraMetadata.version=' + version], { cwd: project, stdio: 'inherit' });
+    '-c.directories.output=' + output, '-c.extraMetadata.version=' + version], {
+    cwd: project, stdio: 'inherit', env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: 'false' },
+  });
+  if (mac) {
+    const packaged = fs.readdirSync(output).find(name => name === 'mac' || name.startsWith('mac-'));
+    const app = path.join(output, packaged, 'Theia.app');
+    const plist = path.join(app, 'Contents/Info.plist');
+    const rawKey = Buffer.from(publicKey.export({ format: 'jwk' }).x, 'base64url').toString('base64');
+    execFileSync('/usr/libexec/PlistBuddy', ['-c', 'Set :CFBundleVersion ' + version, plist]);
+    execFileSync('/usr/libexec/PlistBuddy', ['-c', 'Add :SUPublicEDKey string ' + rawKey, plist]);
+    execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' });
+    const artifact = path.join(output, appPath(version));
+    execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', app, artifact]);
+    return { artifact, app, bundle: path.join(app, 'Contents/Resources/app.asar') };
+  }
   const unpacked = fs.readdirSync(output).find(name => name.endsWith('-unpacked'));
   return { artifact: path.join(output, appPath(version)), bundle: path.join(output, unpacked, 'resources/app.asar') };
 }
 async function runApp(image, phase, feed) {
   const log = fs.openSync(path.join(root, phase + '.log'), 'w');
   try {
-    const child = spawn(image, windows ? ['--user-data-dir=' + profile] : ['--no-sandbox'], {
+    const child = spawn(image, linux ? ['--no-sandbox'] : ['--user-data-dir=' + profile], {
       env: { ...process.env, TMPDIR: root, APPIMAGE_EXTRACT_AND_RUN: '1', THEIA_FIXTURE_PHASE: phase,
         THEIA_FIXTURE_FEED: feed, THEIA_FIXTURE_ROOT: root, XDG_CONFIG_HOME: profile },
       stdio: ['ignore', log, log],
@@ -66,7 +83,7 @@ async function runApp(image, phase, feed) {
     fs.writeFileSync(keyFile, publicKey.export({ type: 'spki', format: 'pem' }), { flag: 'wx' });
     createdKey = true;
     change('signed-update.js', source => source.replace(/const releaseBase = .*?;/, 'const releaseBase = process.env.THEIA_FIXTURE_FEED;'));
-    if (!windows) change('appimage-relaunch.js', source => source.replace('args = []', "args = ['--no-sandbox']"));
+    if (linux) change('appimage-relaunch.js', source => source.replace('args = []', "args = ['--no-sandbox']"));
     change('main.js', source => source.replace('mainWindow.loadFile(indexPath).then(() => {',
       `mainWindow.loadFile(indexPath).then(async () => {
         const version = electron_1.app.getVersion();
@@ -111,14 +128,17 @@ async function runApp(image, phase, feed) {
     const replacement = packageApp('0.1.1');
     const asset = fs.readFileSync(replacement.artifact);
     const bundleSha256 = digest(fs.readFileSync(replacement.bundle));
-    const image = windows ? path.join(installDir, 'Theia.exe') : initial.artifact;
+    const image = windows ? path.join(installDir, 'Theia.exe') : mac ? path.join(initial.app, 'Contents/MacOS/Theia') : initial.artifact;
+    const installedBundle = windows ? path.join(installDir, 'resources/app.asar') : initial.bundle;
+    const initialBundleSha256 = digest(fs.readFileSync(initial.bundle));
     if (windows) execFileSync(initial.artifact, ['/S', '/D=' + installDir], { stdio: 'inherit', timeout: 60_000 });
+    const sparkleSignature = mac ? sign(null, asset, privateKey).toString('base64') : undefined;
     const payload = Buffer.from(JSON.stringify({
-      format: 'theia-' + target + '-v1', arch, version: '0.1.1', size: asset.length, sha256: digest(asset), bundleSha256,
+      format: 'theia-' + target + '-v1', arch, version: '0.1.1', size: asset.length, sha256: digest(asset), bundleSha256, sparkleSignature,
     }));
     const manifest = JSON.stringify({ payload: payload.toString('base64'),
       signature: sign(null, payload, privateKey).toString('base64') });
-    for (const phase of windows ? ['rollback', 'install'] : ['install']) {
+    for (const phase of linux ? ['install'] : ['rollback', 'install']) {
       const server = http.createServer((req, res) => {
         if (req.url === '/latest/download/theia-' + target + '-' + arch + '.json') res.end(manifest);
         else if (req.url === '/download/v0.1.1/' + appPath('0.1.1')) res.end(asset);
@@ -138,10 +158,10 @@ async function runApp(image, phase, feed) {
       const opened = path.join(root, 'opened');
       for (let attempt = 0; !fs.existsSync(opened) && attempt < 240; attempt += 1) await delay(250);
       assert.equal(fs.readFileSync(opened, 'utf8'), phase === 'rollback' ? '0.1.0\n' : '0.1.1\n');
-      if (windows) {
-        const expected = phase === 'rollback' ? digest(fs.readFileSync(initial.bundle)) : bundleSha256;
-        assert.equal(digest(fs.readFileSync(path.join(installDir, 'resources/app.asar'))), expected);
-        await delay(2500); // The fixture closes the reopened Windows app after two seconds.
+      if (!linux) {
+        const expected = phase === 'rollback' ? initialBundleSha256 : bundleSha256;
+        assert.equal(digest(fs.readFileSync(installedBundle)), expected);
+        await delay(2500); // The fixture closes the reopened app after two seconds.
       } else {
         assert.equal(digest(fs.readFileSync(image)), digest(asset));
       }
@@ -168,11 +188,11 @@ async function runApp(image, phase, feed) {
       console.error(`--- ${phase} app log ---\n${diagnostics.slice(-35).join('\n')}`);
     }
   }
-  if (windows && fs.existsSync(profile)) {
+  if (!linux && fs.existsSync(profile)) {
     for (const entry of fs.readdirSync(profile, { recursive: true })) {
-      if (path.basename(entry) !== 'nsis-helper.log') continue;
+      if (path.basename(entry) !== (windows ? 'nsis-helper.log' : 'sparkle-helper.log')) continue;
       const output = fs.readFileSync(path.join(profile, entry), 'utf8');
-      console.error('--- NSIS installer helper ---\n' + output.slice(-6000));
+      console.error('--- installer helper ---\n' + output.slice(-6000));
     }
   }
   process.exitCode = 1;

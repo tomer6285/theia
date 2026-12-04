@@ -80,6 +80,13 @@
       "artifactName": "theia_${version}_${arch}.${ext}"
     },
     "mac": {
+      "extraResources": [
+        {
+          "from": "native/sparkle-update-helper/build",
+          "to": ".",
+          "filter": ["sparkle-update-helper", "sparkle.app/**/*", "Sparkle-LICENSE.txt"]
+        }
+      ],
       "target": [
         {
           "target": "dmg",

@@ -15,12 +15,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Build Sparkle's standalone test client. This does not embed it in Theia.
-git clone --quiet --branch 2.10.1 --depth 1 https://github.com/sparkle-project/Sparkle.git "$root/sparkle"
-test "$(git -C "$root/sparkle" rev-parse HEAD)" = ab7d71291238df6e0492143b120c9b696a35f603
-xcodebuild -project "$root/sparkle/Sparkle.xcodeproj" -scheme sparkle-cli -configuration Release \
-  -derivedDataPath "$root/build" CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build -quiet
-sparkle="$root/build/Build/Products/Release/sparkle.app/Contents/MacOS/sparkle"
+sparkle="$PWD/apps/electron/native/sparkle-update-helper/build/sparkle.app/Contents/MacOS/sparkle"
+if [[ ! -x "$sparkle" ]]; then bash scripts/build-sparkle-update-helper.sh; fi
 test -x "$sparkle"
 
 mkdir "$root/feed"

@@ -6,8 +6,10 @@ on:
     paths:
       - .github/workflows/desktop-packages.yml
       - scripts/test-sparkle-upgrade.sh
+      - scripts/build-sparkle-update-helper.sh
       - scripts/test-desktop-upgrade.cjs
       - apps/electron/native/nsis-update-helper/**
+      - apps/electron/native/sparkle-update-helper/**
 
 permissions:
   contents: read
@@ -121,5 +123,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run build --filter=@theia/web --filter=@theia/electron
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Build Sparkle update helper
+        run: bash scripts/build-sparkle-update-helper.sh
       - name: Verify signed Sparkle update without Developer ID
         run: bash scripts/test-sparkle-upgrade.sh
+      - name: Upgrade macOS from Theia on next launch
+        run: node scripts/test-desktop-upgrade.cjs

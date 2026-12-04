@@ -4,6 +4,7 @@ import { isAbsolute, join } from 'node:path';
 import { isDesktopUpdateRelaunch } from './appimage-relaunch';
 import { appImageUpdates } from './appimage-updates';
 import { nsisUpdates } from './nsis-updates';
+import { sparkleUpdates } from './sparkle-updates';
 import { pendingUpdateFile } from './pending-update';
 import { DesktopUpdates } from './updates';
 
@@ -13,9 +14,11 @@ export async function startDesktopUpdates(window: () => BrowserWindow | null, ap
   if (!app.isPackaged || (arch !== 'x64' && arch !== 'arm64')) return false;
   const linuxImage = process.platform === 'linux' && appImage && isAbsolute(appImage) ? appImage : null;
   const windows = process.platform === 'win32';
-  if (!linuxImage && !windows) return false;
+  const mac = process.platform === 'darwin';
+  if (!linuxImage && !windows && !mac) return false;
 
-  const keyFile = windows ? 'nsis-update-public.pem' : 'appimage-update-public.pem';
+  const target = windows ? 'nsis' : mac ? 'mac' : 'appimage';
+  const keyFile = `${target}-update-public.pem`;
   const publicKey = await readFile(join(app.getAppPath(), 'dist', keyFile), 'utf8').catch(error => {
     if (error.code === 'ENOENT') return null;
     throw error;
@@ -34,12 +37,19 @@ export async function startDesktopUpdates(window: () => BrowserWindow | null, ap
   const notify = () => window()?.webContents.send('desktop-update:changed');
   const pendingFile = join(directory, 'pending.json');
   const options = { arch, installedVersion: version, publicKey, cache: join(directory, 'cache') } as const;
-  const backend = linuxImage ? appImageUpdates({ ...options, appImage: linuxImage }) : nsisUpdates({
+  const external = {
     ...options,
     appPath: process.execPath,
-    helper: join(process.resourcesPath, 'nsis-update-helper.exe'),
     pendingFile,
     profileDirectory: app.getPath('userData'),
+  };
+  const backend = linuxImage ? appImageUpdates({ ...options, appImage: linuxImage }) : windows ? nsisUpdates({
+    ...external,
+    helper: join(process.resourcesPath, 'nsis-update-helper.exe'),
+  }) : sparkleUpdates({
+    ...external,
+    helper: join(process.resourcesPath, 'sparkle-update-helper'),
+    sparkle: join(process.resourcesPath, 'sparkle.app'),
   });
   const updates = new DesktopUpdates(backend, pendingUpdateFile(pendingFile), version, notify, error => {
     console.error('Could not install the desktop update:', error);
