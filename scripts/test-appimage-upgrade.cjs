@@ -7,7 +7,10 @@ const assert = require('node:assert/strict');
 const arch = process.arch;
 assert.ok(process.platform === 'linux' && ['x64', 'arm64'].includes(arch), 'Linux x64 or ARM64 is required');
 const artifactArch = arch === 'x64' ? 'x86_64' : arch;
-const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'theia-update-smoke-'));
+// Two build trees plus extracted AppImages may exceed a system RAM-backed /tmp.
+const scratch = process.env.RUNNER_TEMP || path.resolve('apps/electron/release');
+fs.mkdirSync(scratch, { recursive: true });
+const root = fs.mkdtempSync(path.join(scratch, 'theia-update-smoke-'));
 const dist = path.resolve('apps/electron/dist');
 const compiled = path.join(dist, 'apps/electron/src');
 const keyFile = path.join(dist, 'appimage-update-public.pem');
@@ -35,7 +38,7 @@ async function runImage(image, phase, feed) {
   const log = fs.openSync(path.join(root, phase + '.log'), 'w');
   try {
     const child = spawn(image, ['--no-sandbox'], {
-      env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: '1', THEIA_FIXTURE_PHASE: phase,
+      env: { ...process.env, TMPDIR: root, APPIMAGE_EXTRACT_AND_RUN: '1', THEIA_FIXTURE_PHASE: phase,
         THEIA_FIXTURE_FEED: feed, THEIA_FIXTURE_ROOT: root, XDG_CONFIG_HOME: path.join(root, 'profile') },
       stdio: ['ignore', log, log],
       signal: AbortSignal.timeout(90_000),
@@ -110,7 +113,11 @@ async function runImage(image, phase, feed) {
   console.error(error);
   for (const phase of ['download', 'install']) {
     const log = path.join(root, phase + '.log');
-    if (fs.existsSync(log)) console.error(fs.readFileSync(log, 'utf8').split('\n').slice(-16).join('\n'));
+    if (fs.existsSync(log)) {
+      const lines = fs.readFileSync(log, 'utf8').split('\n');
+      const diagnostics = lines.filter(line => !/^\/[\w/.-]*\/appimage_extracted_[\w/@.-]+$/.test(line));
+      console.error(`--- ${phase} app log ---\n${diagnostics.slice(-35).join('\n')}`);
+    }
   }
   process.exitCode = 1;
 }).finally(() => fs.rmSync(root, { recursive: true, force: true }));
