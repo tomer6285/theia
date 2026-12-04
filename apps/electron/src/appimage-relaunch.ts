@@ -10,6 +10,11 @@ export function isDesktopUpdateRelaunch(): boolean {
   return Boolean(process.env[readyDirectoryVariable]);
 }
 
+export async function signalDesktopUpdateStarted(): Promise<void> {
+  const directory = process.env[readyDirectoryVariable];
+  if (directory) await writeFile(join(directory, 'started'), String(process.pid), { flag: 'wx', mode: 0o600 });
+}
+
 export async function signalDesktopUpdateReady(version: string): Promise<void> {
   const directory = process.env[readyDirectoryVariable];
   if (!directory) return;

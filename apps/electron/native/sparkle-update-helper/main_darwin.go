@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -21,8 +22,9 @@ import (
 
 type config struct {
 	Archive, ArchiveSHA256, SparkleSignature, Sparkle string
-	AppBundle, AppPath, ProfileDir, Version           string
+	AppBundle, ProfileDir, Version                    string
 	HandoffFile, PendingFile                          string
+	AppArgs                                           []string
 	ArchiveSize                                       int64
 	AppProcessID                                      int
 }
@@ -45,13 +47,28 @@ func verifyArchive(cfg config) error {
 }
 
 func startTheia(cfg config, readyDir string) (*exec.Cmd, error) {
-	app := exec.Command(cfg.AppPath, "--user-data-dir="+cfg.ProfileDir)
+	args := []string{"-n", "-a", cfg.AppBundle}
 	if readyDir != "" {
-		app.Env = append(os.Environ(), "THEIA_UPDATE_READY_DIRECTORY="+readyDir)
+		args = append(args, "-W", "--env", "THEIA_UPDATE_READY_DIRECTORY="+readyDir)
 	}
+	args = append(args, "--args")
+	args = append(args, cfg.AppArgs...)
+	args = append(args, "--user-data-dir="+cfg.ProfileDir)
+	app := exec.Command("/usr/bin/open", args...)
 	app.Stdout = os.Stdout
 	app.Stderr = os.Stderr
 	return app, app.Start()
+}
+
+func stopTheia(readyDir string) {
+	started, err := os.ReadFile(filepath.Join(readyDir, "started"))
+	if err != nil {
+		return
+	}
+	pid, err := strconv.Atoi(string(started))
+	if err == nil && pid > 1 {
+		_ = syscall.Kill(pid, syscall.SIGTERM)
+	}
 }
 
 func confirmLaunch(cfg config, readyDir string) error {
@@ -67,7 +84,7 @@ func confirmLaunch(cfg config, readyDir string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "Waiting for Theia %s (pid %d) to open its window\n", cfg.Version, app.Process.Pid)
+	fmt.Fprintf(os.Stderr, "Waiting for Launch Services to open Theia %s\n", cfg.Version)
 	exit := make(chan error, 1)
 	go func() { exit <- app.Wait() }()
 	ticker := time.NewTicker(100 * time.Millisecond)
@@ -79,6 +96,7 @@ func confirmLaunch(cfg config, readyDir string) error {
 		case err := <-exit:
 			return fmt.Errorf("updated Theia exited before readiness: %v", err)
 		case <-timer.C:
+			stopTheia(readyDir)
 			_ = app.Process.Kill()
 			<-exit
 			return errors.New("updated Theia did not open within 45 seconds")
@@ -92,9 +110,12 @@ func confirmLaunch(cfg config, readyDir string) error {
 				case err := <-exit:
 					return fmt.Errorf("updated Theia exited during readiness: %v", err)
 				case <-time.After(250 * time.Millisecond):
+					_ = app.Process.Kill()
+					<-exit
 					return nil
 				}
 			}
+			stopTheia(readyDir)
 			_ = app.Process.Kill()
 			<-exit
 			return errors.New("updated Theia reported the wrong version")

@@ -5,7 +5,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { startDesktopProxy } from './proxy';
 import { allowPlayerPermission } from './permissions';
-import { signalDesktopUpdateReady } from './appimage-relaunch';
+import { signalDesktopUpdateReady, signalDesktopUpdateStarted } from './appimage-relaunch';
 import { startDesktopUpdates } from './desktop-update-ipc';
 
 // Chromium does not automatically select Secret Service on Hyprland.
@@ -120,6 +120,9 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  if (app.isPackaged && process.platform === 'darwin') {
+    await signalDesktopUpdateStarted().catch(error => console.error('Could not report update launch:', error));
+  }
   ipcMain.handle('desktop-update:request', () => null);
   const installed = await startDesktopUpdates(() => mainWindow, pathToFileURL(resolveWebIndexPath()).href)
     .catch(error => {

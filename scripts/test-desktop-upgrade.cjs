@@ -66,7 +66,9 @@ function packageApp(version) {
 async function runApp(image, phase, feed) {
   const log = fs.openSync(path.join(root, phase + '.log'), 'w');
   try {
-    const child = spawn(image, linux ? ['--no-sandbox'] : ['--user-data-dir=' + profile], {
+    const args = linux ? ['--no-sandbox'] : ['--user-data-dir=' + profile];
+    if (mac) args.push('--theia-fixture-phase=' + phase, '--theia-fixture-root=' + root);
+    const child = spawn(image, args, {
       env: { ...process.env, TMPDIR: root, APPIMAGE_EXTRACT_AND_RUN: '1', THEIA_FIXTURE_PHASE: phase,
         THEIA_FIXTURE_FEED: feed, THEIA_FIXTURE_ROOT: root, XDG_CONFIG_HOME: profile },
       stdio: ['ignore', log, log],
@@ -87,7 +89,9 @@ async function runApp(image, phase, feed) {
     change('main.js', source => source.replace('mainWindow.loadFile(indexPath).then(() => {',
       `mainWindow.loadFile(indexPath).then(async () => {
         const version = electron_1.app.getVersion();
-        const phase = process.env.THEIA_FIXTURE_PHASE;
+        const fixtureArg = name => process.argv.find(arg => arg.startsWith('--theia-fixture-' + name + '='))?.split('=').slice(1).join('=');
+        const phase = fixtureArg('phase') || process.env.THEIA_FIXTURE_PHASE;
+        const fixtureRoot = fixtureArg('root') || process.env.THEIA_FIXTURE_ROOT;
         if (phase === 'download' && version === '0.1.0') {
           let clicked = false;
           for (let attempt = 0; attempt < 150; attempt++) {
@@ -95,7 +99,7 @@ async function runApp(image, phase, feed) {
               "(function() { const banner = document.querySelector('aside[aria-label=\\\"Theia update\\\"]'); const button = banner && Array.from(banner.querySelectorAll('button')).find(el => el.textContent.includes('Download and install on next launch')); if (button) { button.click(); return 'clicked'; } return banner?.textContent.includes('Restart to update') ? 'ready' : ''; })()");
             if (result === 'clicked') clicked = true;
             if (result === 'ready' && clicked) {
-              fs.writeFileSync(path.join(process.env.THEIA_FIXTURE_ROOT, 'downloaded'), version);
+              fs.writeFileSync(path.join(fixtureRoot, 'downloaded'), version);
               electron_1.app.quit();
               return;
             }
@@ -105,6 +109,7 @@ async function runApp(image, phase, feed) {
           return;
         }
         if (phase === 'rollback' && version === '0.1.1') {
+          fs.writeFileSync(path.join(fixtureRoot, 'forced-crash'), version);
           electron_1.app.exit(5);
           return;
         }
@@ -121,7 +126,7 @@ async function runApp(image, phase, feed) {
           }
         }
         if (phase === 'install' || phase === 'rollback') {
-          fs.appendFileSync(path.join(process.env.THEIA_FIXTURE_ROOT, 'opened'), version + '\\n');
+          fs.appendFileSync(path.join(fixtureRoot, 'opened'), version + '\\n');
           setTimeout(() => electron_1.app.quit(), 2000);
         }`));
     const initial = packageApp('0.1.0');
@@ -172,9 +177,10 @@ async function runApp(image, phase, feed) {
         assert.equal(digest(fs.readFileSync(image)), digest(asset));
       }
       if (phase === 'rollback') {
+        assert.equal(fs.readFileSync(path.join(root, 'forced-crash'), 'utf8'), '0.1.1');
         if (mac) {
           const helperLog = fs.readFileSync(path.join(profile, 'desktop-updates/cache/sparkle-helper.log'), 'utf8');
-          assert.match(helperLog, /updated Theia exited before readiness: exit status 5/);
+          assert.match(helperLog, /updated Theia exited before readiness/);
         }
         console.log('PASS: native installer restored Theia 0.1.0 and showed Retry update after an early crash');
         fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
