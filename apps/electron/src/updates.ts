@@ -1,3 +1,5 @@
+import type { PendingUpdateStore } from './pending-update';
+
 export interface UpdateOffer {
   version: string;
 }
@@ -5,9 +7,8 @@ export interface UpdateOffer {
 export interface DesktopUpdateBackend {
   check(): Promise<UpdateOffer | null>;
   downloadAndVerify(update: UpdateOffer): Promise<void>;
-  // Take the pending update out of automatic rotation before trying it.
-  // Return true after handing off to the installer, or false if nothing is pending.
-  installPendingUpdate(trigger: 'startup' | 'user'): Promise<boolean>;
+  // Reverify the staged artifact and hand off to the platform installer.
+  installPendingUpdate(update: UpdateOffer, trigger: 'startup' | 'user'): Promise<void>;
 }
 
 export type DesktopUpdateStatus =
@@ -20,6 +21,8 @@ export class DesktopUpdates {
 
   constructor(
     private readonly backend: DesktopUpdateBackend,
+    private readonly pending: PendingUpdateStore,
+    private readonly installedVersion: string,
     private readonly onStatus: (status: DesktopUpdateStatus) => void,
   ) {}
 
@@ -44,6 +47,7 @@ export class DesktopUpdates {
   async check(): Promise<void> {
     const { state } = this.#status;
     if (state === 'checking' || state === 'downloading' || state === 'ready' || state === 'installing') return;
+    if (state === 'failed' && this.#status.operation === 'install') return;
     this.#setStatus({ state: 'checking' });
     try {
       const update = await this.backend.check();
@@ -59,6 +63,7 @@ export class DesktopUpdates {
     this.#setStatus({ state: 'downloading', update });
     try {
       await this.backend.downloadAndVerify(update);
+      await this.pending.write({ version: update.version, state: 'ready' });
       this.#setStatus({ state: 'ready', update });
     } catch {
       this.#setStatus({ state: 'failed', operation: 'download' });
@@ -76,9 +81,22 @@ export class DesktopUpdates {
   async #install(trigger: 'startup' | 'user'): Promise<boolean> {
     this.#setStatus({ state: 'installing' });
     try {
-      const installed = await this.backend.installPendingUpdate(trigger);
-      if (!installed) this.#setStatus({ state: 'idle' });
-      return installed;
+      const update = await this.pending.read();
+      if (!update || update.version === this.installedVersion) {
+        if (update) await this.pending.clear();
+        this.#setStatus({ state: 'idle' });
+        return false;
+      }
+      if (update.state === 'attempted' && trigger === 'startup') {
+        this.#setStatus({ state: 'failed', operation: 'install' });
+        return false;
+      }
+      // Persist before handing off. A crash or failed relaunch must not cause a loop.
+      await this.pending.write({ version: update.version, state: 'attempted' });
+      await this.backend.installPendingUpdate({ version: update.version }, trigger);
+      // If cleanup fails, the new version will recognize itself on a normal launch.
+      await this.pending.clear().catch(() => {});
+      return true;
     } catch {
       this.#setStatus({ state: 'failed', operation: 'install' });
       return false;

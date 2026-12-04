@@ -2,6 +2,18 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 const electronApi = {
   isElectron: true,
+  updates: {
+    status: () => ipcRenderer.invoke('desktop-update:request', 'status'),
+    check: () => ipcRenderer.invoke('desktop-update:request', 'check'),
+    download: () => ipcRenderer.invoke('desktop-update:request', 'download'),
+    install: () => ipcRenderer.invoke('desktop-update:request', 'install'),
+    setStartupCheck: (enabled: boolean) => ipcRenderer.invoke('desktop-update:request', 'set-startup-check', enabled),
+    subscribe: (listener: () => void) => {
+      const notify = () => listener();
+      ipcRenderer.on('desktop-update:changed', notify);
+      return () => ipcRenderer.removeListener('desktop-update:changed', notify);
+    },
+  },
   trakt: {
     authorize: (url: string) => ipcRenderer.invoke("trakt:authorize", url),
     cancelAuthorization: () => ipcRenderer.invoke("trakt:cancel-authorization"),

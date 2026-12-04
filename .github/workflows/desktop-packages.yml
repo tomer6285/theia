@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/desktop-packages.yml
       - scripts/test-sparkle-upgrade.sh
+      - scripts/test-appimage-upgrade.cjs
 
 permissions:
   contents: read
@@ -75,6 +76,14 @@ jobs:
           name: theia-${{ matrix.platform }}-${{ matrix.arch }}
           path: apps/electron/release/${{ matrix.artifacts }}
           if-no-files-found: error
+      - name: Install AppImage test dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0t64 libasound2t64
+      - name: Upgrade AppImage on next launch
+        if: matrix.platform == 'linux'
+        run: xvfb-run -a node scripts/test-appimage-upgrade.cjs
 
   sparkle:
     name: Sparkle upgrade on ${{ matrix.arch }}

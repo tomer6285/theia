@@ -1,15 +1,24 @@
-import { describe, expect, it, vi } from 'vitest';
+import { mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { pendingUpdateFile } from '../src/pending-update';
 import { DesktopUpdates } from '../src/updates';
 
 const offer = { version: '1.2.3' };
 
 function setup() {
+  const directory = mkdtempSync(join(tmpdir(), 'theia-update-test-'));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  const pending = pendingUpdateFile(join(directory, 'pending.json'));
   const backend = {
     check: vi.fn().mockResolvedValue(offer),
     downloadAndVerify: vi.fn().mockResolvedValue(undefined),
-    installPendingUpdate: vi.fn().mockResolvedValue(false),
+    installPendingUpdate: vi.fn().mockResolvedValue(undefined),
   };
-  return { backend, updates: new DesktopUpdates(backend, vi.fn()) };
+  const launch = (version = '1.2.2') => new DesktopUpdates(backend, pending, version, vi.fn());
+  return { backend, pending, launch, updates: launch() };
 }
 
 describe('desktop updates', () => {
@@ -36,9 +45,8 @@ describe('desktop updates', () => {
     await Promise.all([updates.download(), updates.download()]);
     expect(backend.downloadAndVerify).toHaveBeenCalledExactlyOnceWith(offer);
     expect(updates.status).toEqual({ state: 'ready', update: offer });
-    backend.installPendingUpdate.mockResolvedValueOnce(true);
     await expect(updates.install()).resolves.toBe(true);
-    expect(backend.installPendingUpdate).toHaveBeenCalledExactlyOnceWith('user');
+    expect(backend.installPendingUpdate).toHaveBeenCalledExactlyOnceWith(offer, 'user');
   });
 
   it('does not install a download that failed verification', async () => {
@@ -52,23 +60,27 @@ describe('desktop updates', () => {
   });
 
   it('installs a staged update before checking the feed, even with startup checks disabled', async () => {
-    const { backend, updates } = setup();
-    backend.installPendingUpdate.mockResolvedValueOnce(true);
-    await expect(updates.startup(false)).resolves.toBe(true);
-    expect(backend.installPendingUpdate).toHaveBeenCalledExactlyOnceWith('startup');
+    const { backend, pending, launch } = setup();
+    await pending.write({ ...offer, state: 'ready' });
+    await expect(launch().startup(false)).resolves.toBe(true);
+    expect(backend.installPendingUpdate).toHaveBeenCalledExactlyOnceWith(offer, 'startup');
     expect(backend.check).not.toHaveBeenCalled();
+    await expect(launch(offer.version).startup(false)).resolves.toBe(false);
+    await expect(pending.read()).resolves.toBeNull();
   });
 
   it('opens the app after a startup installation failure and allows an explicit retry', async () => {
-    const { backend, updates } = setup();
+    const { backend, pending, updates, launch } = setup();
+    await pending.write({ ...offer, state: 'ready' });
     backend.installPendingUpdate.mockRejectedValueOnce(new Error('Installation failed'));
     await expect(updates.startup(true)).resolves.toBe(false);
     expect(updates.status).toEqual({ state: 'failed', operation: 'install' });
     expect(backend.check).not.toHaveBeenCalled();
-    await updates.startup(true);
+    const restarted = launch();
+    await restarted.startup(true);
+    expect(restarted.status).toEqual({ state: 'failed', operation: 'install' });
     expect(backend.installPendingUpdate).toHaveBeenCalledTimes(1);
-    backend.installPendingUpdate.mockResolvedValueOnce(true);
-    await expect(updates.install()).resolves.toBe(true);
-    expect(backend.installPendingUpdate).toHaveBeenLastCalledWith('user');
+    await expect(restarted.install()).resolves.toBe(true);
+    expect(backend.installPendingUpdate).toHaveBeenLastCalledWith(offer, 'user');
   });
 });

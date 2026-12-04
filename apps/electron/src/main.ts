@@ -1,10 +1,12 @@
 import { installTraktHandlers } from './trakt';
 import { pathToFileURL } from 'url';
-import { app, BrowserWindow, dialog, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import { startDesktopProxy } from './proxy';
 import { allowPlayerPermission } from './permissions';
+import { signalAppImageReady } from './appimage-relaunch';
+import { startDesktopUpdates } from './desktop-update-ipc';
 
 // Chromium does not automatically select Secret Service on Hyprland.
 if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store')
@@ -101,7 +103,11 @@ function createWindow() {
   });
 
   if (app.isPackaged || process.env.NODE_ENV === 'production') {
-    mainWindow.loadFile(indexPath);
+    void mainWindow.loadFile(indexPath).then(() => {
+      if (process.platform === 'linux' && app.isPackaged) {
+        return signalAppImageReady(app.getVersion());
+      }
+    }).catch(error => console.error('Could not load the desktop window:', error));
   } else {
     mainWindow.loadURL('http://localhost:3000').catch(() => {
       mainWindow?.loadFile(indexPath);
@@ -114,6 +120,16 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  ipcMain.handle('desktop-update:request', () => null);
+  const installed = await startDesktopUpdates(() => mainWindow, pathToFileURL(resolveWebIndexPath()).href)
+    .catch(error => {
+      console.error('Could not initialize desktop updates:', error);
+      return false;
+    });
+  if (installed) {
+    app.quit();
+    return;
+  }
   desktopProxy = await startDesktopProxy();
   installTraktHandlers(() => mainWindow, () => pathToFileURL(resolveWebIndexPath()).href);
   createWindow();

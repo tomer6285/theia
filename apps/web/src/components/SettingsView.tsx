@@ -1,5 +1,6 @@
 import { TraktSettings } from './TraktSettings';
 import { WatchBackupSettings } from './WatchBackupSettings';
+import { DesktopUpdateSettings } from './DesktopUpdates';
 import { HouseholdProfiles } from './HouseholdProfiles';
 import { useWatchState } from '@theia/ui';
 import React, { useState, useRef, useEffect } from 'react';
@@ -48,6 +49,7 @@ export const SettingsView: React.FC = () => {
       </div>
 
       <HouseholdProfiles />
+      <DesktopUpdateSettings />
       <WatchBackupSettings />
       {activeProfileId === DEFAULT_PROFILE_ID && <TraktSettings />}
 
