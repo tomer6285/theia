@@ -128,8 +128,6 @@ async function runApp(image, phase, feed) {
     const replacement = packageApp('0.1.1');
     const asset = fs.readFileSync(replacement.artifact);
     const bundleSha256 = digest(fs.readFileSync(replacement.bundle));
-    const image = windows ? path.join(installDir, 'Theia.exe') : mac ? path.join(initial.app, 'Contents/MacOS/Theia') : initial.artifact;
-    const installedBundle = windows ? path.join(installDir, 'resources/app.asar') : initial.bundle;
     const initialBundleSha256 = digest(fs.readFileSync(initial.bundle));
     if (windows) execFileSync(initial.artifact, ['/S', '/D=' + installDir], { stdio: 'inherit', timeout: 60_000 });
     const sparkleSignature = mac ? sign(null, asset, privateKey).toString('base64') : undefined;
@@ -139,6 +137,14 @@ async function runApp(image, phase, feed) {
     const manifest = JSON.stringify({ payload: payload.toString('base64'),
       signature: sign(null, payload, privateKey).toString('base64') });
     for (const phase of linux ? ['install'] : ['rollback', 'install']) {
+      let image = windows ? path.join(installDir, 'Theia.exe') : initial.artifact;
+      let installedBundle = windows ? path.join(installDir, 'resources/app.asar') : initial.bundle;
+      if (mac) {
+        const app = path.join(root, phase, 'Theia.app');
+        execFileSync('/usr/bin/ditto', [initial.app, app]);
+        image = path.join(app, 'Contents/MacOS/Theia');
+        installedBundle = path.join(app, 'Contents/Resources/app.asar');
+      }
       const server = http.createServer((req, res) => {
         if (req.url === '/latest/download/theia-' + target + '-' + arch + '.json') res.end(manifest);
         else if (req.url === '/download/v0.1.1/' + appPath('0.1.1')) res.end(asset);
@@ -166,6 +172,10 @@ async function runApp(image, phase, feed) {
         assert.equal(digest(fs.readFileSync(image)), digest(asset));
       }
       if (phase === 'rollback') {
+        if (mac) {
+          const helperLog = fs.readFileSync(path.join(profile, 'desktop-updates/cache/sparkle-helper.log'), 'utf8');
+          assert.match(helperLog, /updated Theia exited before readiness: exit status 5/);
+        }
         console.log('PASS: native installer restored Theia 0.1.0 and showed Retry update after an early crash');
         fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
         fs.rmSync(opened);

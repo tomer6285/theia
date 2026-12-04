@@ -55,10 +55,19 @@ func startTheia(cfg config, readyDir string) (*exec.Cmd, error) {
 }
 
 func confirmLaunch(cfg config, readyDir string) error {
+	version, err := exec.Command("/usr/libexec/PlistBuddy", "-c", "Print :CFBundleVersion",
+		filepath.Join(cfg.AppBundle, "Contents", "Info.plist")).Output()
+	if err != nil {
+		return fmt.Errorf("could not read the installed bundle version: %w", err)
+	}
+	if strings.TrimSpace(string(version)) != cfg.Version {
+		return fmt.Errorf("Sparkle left version %s installed (expected %s)", strings.TrimSpace(string(version)), cfg.Version)
+	}
 	app, err := startTheia(cfg, readyDir)
 	if err != nil {
 		return err
 	}
+	fmt.Fprintf(os.Stderr, "Waiting for Theia %s (pid %d) to open its window\n", cfg.Version, app.Process.Pid)
 	exit := make(chan error, 1)
 	go func() { exit <- app.Wait() }()
 	ticker := time.NewTicker(100 * time.Millisecond)
@@ -124,7 +133,7 @@ func applySparkleUpdate(cfg config) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	sparkle := exec.CommandContext(ctx, cfg.Sparkle, cfg.AppBundle, "--check-immediately",
-		"--feed-url", base+"/appcast.xml", "--user-agent-name", "Theia")
+		"--feed-url", base+"/appcast.xml", "--user-agent-name", "Theia", "--verbose")
 	sparkle.Stdout = os.Stdout
 	sparkle.Stderr = os.Stderr
 	return sparkle.Run()
