@@ -23,6 +23,7 @@ if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store')
 }
 
 let mainWindow: BrowserWindow | null = null;
+let windowLoaded = Promise.resolve();
 let desktopProxy: Awaited<ReturnType<typeof startDesktopProxy>>;
 
 function resolveWebIndexPath(): string {
@@ -111,14 +112,14 @@ function createWindow() {
   });
 
   if (app.isPackaged || process.env.NODE_ENV === 'production') {
-    void mainWindow.loadFile(indexPath).then(() => {
+    windowLoaded = mainWindow.loadFile(indexPath).then(() => {
       if (app.isPackaged) {
         return signalDesktopUpdateReady(app.getVersion());
       }
     }).catch(error => console.error('Could not load the desktop window:', error));
   } else {
-    mainWindow.loadURL('http://localhost:3000').catch(() => {
-      mainWindow?.loadFile(indexPath);
+    windowLoaded = mainWindow.loadURL('http://localhost:3000').catch(async () => {
+      await mainWindow?.loadFile(indexPath);
     });
   }
 
@@ -139,7 +140,7 @@ app.whenReady().then(async () => {
     return;
   }
   desktopProxy = await startDesktopProxy();
-  installTraktHandlers(() => mainWindow, () => pathToFileURL(resolveWebIndexPath()).href);
+  installTraktHandlers(() => mainWindow, () => pathToFileURL(resolveWebIndexPath()).href, () => windowLoaded);
   createWindow();
 
   app.on('activate', () => {

@@ -86,8 +86,8 @@ async function runApp(image, phase, feed) {
     createdKey = true;
     change('signed-update.js', source => source.replace(/const releaseBase = .*?;/, 'const releaseBase = process.env.THEIA_FIXTURE_FEED;'));
     if (linux) change('appimage-relaunch.js', source => source.replace('args = []', "args = ['--no-sandbox']"));
-    change('main.js', source => source.replace('mainWindow.loadFile(indexPath).then(() => {',
-      `mainWindow.loadFile(indexPath).then(async () => {
+    change('main.js', source => source.replace('windowLoaded = mainWindow.loadFile(indexPath).then(() => {',
+      `windowLoaded = mainWindow.loadFile(indexPath).then(async () => {
         const version = electron_1.app.getVersion();
         const fixtureArg = name => process.argv.find(arg => arg.startsWith('--theia-fixture-' + name + '='))?.split('=').slice(1).join('=');
         const phase = fixtureArg('phase') || process.env.THEIA_FIXTURE_PHASE;
