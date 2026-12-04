@@ -7,6 +7,7 @@ on:
       - .github/workflows/desktop-packages.yml
       - scripts/test-sparkle-upgrade.sh
       - scripts/test-appimage-upgrade.cjs
+      - scripts/test-nsis-upgrade.ps1
 
 permissions:
   contents: read
@@ -84,6 +85,12 @@ jobs:
       - name: Upgrade AppImage on next launch
         if: matrix.platform == 'linux'
         run: xvfb-run -a node scripts/test-appimage-upgrade.cjs
+      - name: Install and upgrade unsigned NSIS package
+        if: matrix.platform == 'win'
+        shell: pwsh
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: ./scripts/test-nsis-upgrade.ps1 -Architecture $env:ARCH
 
   sparkle:
     name: Sparkle upgrade on ${{ matrix.arch }}
