@@ -7,8 +7,6 @@ on:
       - .github/workflows/desktop-packages.yml
       - scripts/test-sparkle-upgrade.sh
       - scripts/test-desktop-upgrade.cjs
-      - scripts/test-nsis-upgrade.ps1
-      - apps/electron/resources/install-nsis-update.ps1
       - apps/electron/native/nsis-update-helper/**
 
 permissions:
@@ -98,12 +96,6 @@ jobs:
       - name: Upgrade AppImage on next launch
         if: matrix.platform == 'linux'
         run: xvfb-run -a node scripts/test-desktop-upgrade.cjs
-      - name: Install and upgrade unsigned NSIS package
-        if: matrix.platform == 'win'
-        shell: pwsh
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: ./scripts/test-nsis-upgrade.ps1 -Architecture $env:ARCH
       - name: Upgrade NSIS from Theia on next launch
         if: matrix.platform == 'win'
         run: node scripts/test-desktop-upgrade.cjs

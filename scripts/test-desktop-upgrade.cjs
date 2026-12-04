@@ -87,7 +87,23 @@ async function runApp(image, phase, feed) {
           electron_1.app.exit(2);
           return;
         }
-        if (phase === 'install') {
+        if (phase === 'rollback' && version === '0.1.1') {
+          electron_1.app.exit(5);
+          return;
+        }
+        if (phase === 'rollback') {
+          for (let attempt = 0; attempt < 50; attempt++) {
+            const retry = await mainWindow.webContents.executeJavaScript(
+              "Array.from(document.querySelectorAll('button')).some(button => button.textContent.includes('Retry update'))");
+            if (retry) break;
+            if (attempt === 49) {
+              electron_1.app.exit(3);
+              return;
+            }
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+        }
+        if (phase === 'install' || phase === 'rollback') {
           fs.appendFileSync(path.join(process.env.THEIA_FIXTURE_ROOT, 'opened'), version + '\\n');
           setTimeout(() => electron_1.app.quit(), 2000);
         }`));
@@ -102,37 +118,49 @@ async function runApp(image, phase, feed) {
     }));
     const manifest = JSON.stringify({ payload: payload.toString('base64'),
       signature: sign(null, payload, privateKey).toString('base64') });
-    const server = http.createServer((req, res) => {
-      if (req.url === '/latest/download/theia-' + target + '-' + arch + '.json') res.end(manifest);
-      else if (req.url === '/download/v0.1.1/' + appPath('0.1.1')) res.end(asset);
-      else { res.statusCode = 404; res.end(); }
-    }).listen(0, '127.0.0.1');
-    try {
-      await new Promise(resolve => server.once('listening', resolve));
-      const feed = 'http://127.0.0.1:' + server.address().port;
-      await runApp(image, 'download', feed);
-      assert.equal(fs.readFileSync(path.join(root, 'downloaded'), 'utf8'), '0.1.0');
-      // Close the feed before launching again. The staged update must install offline.
-      await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-      await runApp(image, 'install', feed);
+    for (const phase of windows ? ['rollback', 'install'] : ['install']) {
+      const server = http.createServer((req, res) => {
+        if (req.url === '/latest/download/theia-' + target + '-' + arch + '.json') res.end(manifest);
+        else if (req.url === '/download/v0.1.1/' + appPath('0.1.1')) res.end(asset);
+        else { res.statusCode = 404; res.end(); }
+      }).listen(0, '127.0.0.1');
+      let feed;
+      try {
+        await new Promise(resolve => server.once('listening', resolve));
+        feed = 'http://127.0.0.1:' + server.address().port;
+        await runApp(image, 'download', feed);
+        assert.equal(fs.readFileSync(path.join(root, 'downloaded'), 'utf8'), '0.1.0');
+      } finally {
+        // A fully staged update must install or recover with the feed offline.
+        await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      }
+      await runApp(image, phase, feed);
       const opened = path.join(root, 'opened');
       for (let attempt = 0; !fs.existsSync(opened) && attempt < 240; attempt += 1) await delay(250);
-      assert.equal(fs.readFileSync(opened, 'utf8'), '0.1.1\n');
+      assert.equal(fs.readFileSync(opened, 'utf8'), phase === 'rollback' ? '0.1.0\n' : '0.1.1\n');
       if (windows) {
-        assert.equal(digest(fs.readFileSync(path.join(installDir, 'resources/app.asar'))), bundleSha256);
-        await delay(2500); // The fixture closes the new Windows app two seconds after opening.
+        const expected = phase === 'rollback' ? digest(fs.readFileSync(initial.bundle)) : bundleSha256;
+        assert.equal(digest(fs.readFileSync(path.join(installDir, 'resources/app.asar'))), expected);
+        await delay(2500); // The fixture closes the reopened Windows app after two seconds.
       } else {
         assert.equal(digest(fs.readFileSync(image)), digest(asset));
       }
-      console.log('PASS: packaged Theia banner accepted the update, then next launch opened only 0.1.1');
-    } finally { if (server.listening) server.close(); }
+      if (phase === 'rollback') {
+        console.log('PASS: native installer restored Theia 0.1.0 and showed Retry update after an early crash');
+        fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+        fs.rmSync(opened);
+        fs.rmSync(path.join(root, 'downloaded'));
+      } else {
+        console.log('PASS: packaged Theia banner accepted the update, then next launch opened only 0.1.1');
+      }
+    }
   } finally {
     for (const [file, source] of originals) fs.writeFileSync(file, source);
     if (createdKey) fs.rmSync(keyFile, { force: true });
   }
 })().catch(error => {
   console.error(error);
-  for (const phase of ['download', 'install']) {
+  for (const phase of ['download', 'rollback', 'install']) {
     const log = path.join(root, phase + '.log');
     if (fs.existsSync(log)) {
       const lines = fs.readFileSync(log, 'utf8').split('\n');
@@ -143,9 +171,7 @@ async function runApp(image, phase, feed) {
   if (windows && fs.existsSync(profile)) {
     for (const entry of fs.readdirSync(profile, { recursive: true })) {
       if (path.basename(entry) !== 'nsis-helper.log') continue;
-      const log = fs.readFileSync(path.join(profile, entry));
-      const output = log.includes(0) ? log.toString('utf16le') : log.toString('utf8');
-      // Encoded PowerShell commands emit XML formatting alongside their diagnostics.
+      const output = fs.readFileSync(path.join(profile, entry), 'utf8');
       console.error('--- NSIS installer helper ---\n' + output.slice(-6000));
     }
   }
