@@ -31,6 +31,7 @@ const ViewerApp: React.FC = () => {
   const [nextLoading, setNextLoading] = useState(false);
   const [nextError, setNextError] = useState('');
   const nextController = useRef<AbortController | null>(null);
+  const playbackRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => nextController.current?.abort(), []);
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const [homeResetKey, setHomeResetKey] = useState(0);
@@ -118,10 +119,11 @@ const ViewerApp: React.FC = () => {
   // If playing, render fullscreen VideoPlayer
   if (activePlayingSession) {
     return (
-      <div style={{ position: 'fixed', inset: 0, zIndex: 1000, backgroundColor: '#000' }}>
+      <div ref={playbackRef} style={{ position: 'fixed', inset: 0, zIndex: 1000, backgroundColor: '#000' }}>
         <Suspense fallback={<div role="status" className="player-loading">Loading player…</div>}>
         <VideoPlayer
           key={activePlayingSession.episode?.id || activePlayingSession.media.id}
+          fullscreenTargetRef={playbackRef}
           media={activePlayingSession.media}
           stream={activePlayingSession.stream}
           availableStreams={activePlayingSession.availableStreams}

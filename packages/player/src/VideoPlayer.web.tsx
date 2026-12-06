@@ -23,6 +23,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   autoPlay = true,
   initialTime,
   completionPolicy,
+  fullscreenTargetRef,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -36,6 +37,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   };
   useEffect(() => () => { timers.current.forEach(clearTimeout); timers.current.clear(); }, []);
   const containerRef = useRef<HTMLDivElement>(null);
+  const fullscreenRef = fullscreenTargetRef ?? containerRef;
 
   // Player state
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -51,7 +53,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     const doc = document as SafariDocument;
     const video = videoRef.current as SafariVideo | null;
     const update = () => {
-      setIsFullscreen((doc.fullscreenElement ?? doc.webkitFullscreenElement) === containerRef.current
+      setIsFullscreen((doc.fullscreenElement ?? doc.webkitFullscreenElement) === fullscreenRef.current
         || !!video?.webkitDisplayingFullscreen);
       setFullscreenError(null);
     };
@@ -71,10 +73,10 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       video?.removeEventListener('webkitbeginfullscreen', update);
       video?.removeEventListener('webkitendfullscreen', update);
     };
-  }, [stream.format]);
+  }, [fullscreenRef, stream.format]);
   const toggleFullscreen = async () => {
     const doc = document as SafariDocument;
-    const container = containerRef.current as SafariContainer | null;
+    const container = fullscreenRef.current as SafariContainer | null;
     const video = videoRef.current as SafariVideo | null;
     setFullscreenError(null);
     try {
