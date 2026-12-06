@@ -270,6 +270,41 @@ describe('cinema controls', () => {
     expect(getByText(/Fullscreen could not start/)).toBeTruthy();
   });
 
+  it('keeps the playback wrapper fullscreen when the episode player remounts', () => {
+    const fullscreenTargetRef = React.createRef<HTMLDivElement>();
+    const playback = (episodeKey: string) => (
+      <div ref={fullscreenTargetRef}>
+        <VideoPlayerWeb key={episodeKey} media={media} stream={stream} fullscreenTargetRef={fullscreenTargetRef} />
+      </div>
+    );
+    const { rerender, getByRole } = render(playback('first'));
+    const wrapper = fullscreenTargetRef.current!;
+    const firstPlayer = getByRole('region');
+    let fullscreenElement: Element | null = null;
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement });
+    const request = vi.fn(() => {
+      fullscreenElement = wrapper;
+      fireEvent(document, new Event('fullscreenchange'));
+      return Promise.resolve();
+    });
+    Object.defineProperty(wrapper, 'requestFullscreen', { value: request });
+
+    try {
+      fireEvent.click(getByRole('button', { name: 'Enter fullscreen' }));
+      expect(getByRole('button', { name: 'Exit fullscreen' })).toBeTruthy();
+
+      rerender(playback('second'));
+      expect(firstPlayer.isConnected).toBe(false);
+      expect(fullscreenTargetRef.current).toBe(wrapper);
+      expect(getByRole('button', { name: 'Exit fullscreen' })).toBeTruthy();
+      expect(request).toHaveBeenCalledOnce();
+    } finally {
+      if (originalDescriptor) Object.defineProperty(document, 'fullscreenElement', originalDescriptor);
+      else Reflect.deleteProperty(document, 'fullscreenElement');
+    }
+  });
+
   it('uses native video fullscreen on iPhone Safari and tracks native exit', () => {
     const { container, getByRole } = render(<VideoPlayerWeb media={media} stream={stream} />);
     const video = container.querySelector('video')!;
