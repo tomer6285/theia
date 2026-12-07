@@ -4,6 +4,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   MediaItem,
   getMediaDetails,
+  currentAnimeCollection,
   providerManager,
   StreamSource,
   Episode,
@@ -38,7 +39,7 @@ interface MediaDetailModalProps {
 }
 
 export const MediaDetailModal: React.FC<MediaDetailModalProps> = props => {
-  const collection = props.media.animeParts?.length ? props.media : undefined;
+  const collection = props.media.animeParts?.length ? currentAnimeCollection(props.media) : undefined;
   const [partId, setPartId] = useState<string>();
   const picker = useRef<HTMLSelectElement>(null);
   useLayoutEffect(() => { if (partId) picker.current?.focus(); }, [partId]);

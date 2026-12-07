@@ -13,13 +13,13 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useWatchState } from '@theia/ui';
-import { theiaStore, MediaItem, getMediaDetails, providerManager, StreamSource, Episode } from '@theia/core';
+import { theiaStore, MediaItem, currentAnimeCollection, getMediaDetails, providerManager, StreamSource, Episode } from '@theia/core';
 
 export default function MediaDetailScreen() {
   const params = useLocalSearchParams<{ id: string; item?: string; episodeId?: string }>();
   let item: MediaItem = { id: params.id, title: '', type: 'movie' };
   try { if (params.item) item = JSON.parse(params.item); } catch { /* use route fallback */ }
-  return <MediaParts key={item.id} item={item} episodeId={params.episodeId} />;
+  return <MediaParts key={item.id} item={currentAnimeCollection(item)} episodeId={params.episodeId} />;
 }
 
 function MediaParts({ item, episodeId }: { item: MediaItem; episodeId?: string }) {

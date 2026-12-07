@@ -3,7 +3,7 @@ import { ProviderManager } from '../src/providers/manager';
 import { parseMiruroEpisodes, parseMiruroSearch, parseMiruroStreams } from '../src/metadata/miruro';
 import { animeFromTrakt, animeTraktMatch, isConfirmedAnime } from '../src/metadata/animeMappings';
 import { searchCatalog } from '../src/metadata/catalog';
-import { groupAnimeSearchResults } from '../src/metadata/animeCollections';
+import { currentAnimeCollection, groupAnimeSearchResults } from '../src/metadata/animeCollections';
 
 const animeIndex = [
   { type: 'TV', anilist_id: 21, imdb_id: ['tt0388629'] },
@@ -106,7 +106,7 @@ describe('Miruro catalog', () => {
   });
 });
 
-it('groups the modern JoJo releases in order and leaves the spin-off separate', () => {
+it('groups JoJo Parts 1–6 and Steel Ball Run separately while preserving release IDs', () => {
   const make = (id: string, title: string, poster?: string) => ({
     id: `anilist:${id}`, title, poster, type: 'series' as const, anime: { aniListId: id, miruroId: `miruro-${id}` },
   });
@@ -116,12 +116,30 @@ it('groups the modern JoJo releases in order and leaves the spin-off separate', 
   const ova = make('666', "JoJo's Bizarre Adventure");
   const stardust = make('20474', 'Stardust Crusaders');
 
-  const [collection, ...others] = groupAnimeSearchResults([egypt, rohan, first, ova, stardust]);
+  const stageOne = {
+    ...make('190327', 'Steel Ball Run 1st Stage', 'https://cdn.example/steel-ball-run.jpg'),
+    catalogPoster: 'https://images.metahub.space/poster/medium/tt2359704/img',
+  };
+  const stageTwo = make('210482', 'Steel Ball Run 2nd–3rd Stage');
+
+  const [collection, steelBallRun, ...others] = groupAnimeSearchResults([egypt, stageTwo, rohan, first, ova, stardust, stageOne]);
   expect(others).toEqual([rohan, ova]);
   expect(collection).toMatchObject({
     id: 'anime-collection:jojo', title: "JoJo's Bizarre Adventure", poster: first.poster,
     catalogPoster: 'https://images.metahub.space/poster/medium/tt2359704/img',
     animeParts: [{ media: first }, { media: stardust }, { media: egypt }],
   });
+  expect(steelBallRun).toMatchObject({
+    id: 'anime-collection:jojo-steel-ball-run', title: 'Steel Ball Run', poster: stageOne.poster,
+    animeParts: [{ label: '1st Stage', media: stageOne }, { label: '2nd–3rd Stage', media: stageTwo }],
+  });
+  expect(steelBallRun.catalogPoster).toBeUndefined();
   expect(groupAnimeSearchResults([stardust, rohan])).toEqual([stardust, rohan]);
+  expect(groupAnimeSearchResults([stageTwo])[0].id).toBe(steelBallRun.id);
+
+  const legacy = { ...collection, animeParts: [...collection.animeParts!, ...steelBallRun.animeParts!] };
+  expect(currentAnimeCollection(legacy).animeParts).toEqual(collection.animeParts);
+  expect(currentAnimeCollection({ ...legacy, animeParts: steelBallRun.animeParts })).toMatchObject({
+    id: collection.id, title: steelBallRun.title, animeParts: steelBallRun.animeParts,
+  });
 });
