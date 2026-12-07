@@ -31,7 +31,7 @@ export default function HomeScreen() {
   const [catalog, setCatalog] = useState<SearchCatalog>(animeQuery ? 'anime' : 'screen');
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState<{
-    query: string; catalog: SearchCatalog; items: MediaItem[]; animeMatch: boolean; error?: boolean;
+    query: string; catalog: SearchCatalog; items: MediaItem[]; error?: boolean;
   }>();
   const current = search?.query === query && search.catalog === catalog ? search : undefined;
   useEffect(() => {
@@ -66,7 +66,7 @@ export default function HomeScreen() {
       void searchCatalog(query, catalog, undefined, controller.signal).then(found => {
         if (!controller.signal.aborted) setSearch({ query, catalog, ...found });
       }, () => {
-        if (!controller.signal.aborted) setSearch({ query, catalog, items: [], animeMatch: false, error: true });
+        if (!controller.signal.aborted) setSearch({ query, catalog, items: [], error: true });
       });
     }, 400);
     return () => { controller.abort(); clearTimeout(timer); };
@@ -153,9 +153,6 @@ export default function HomeScreen() {
               Results ({current?.items.length ?? 0})
             </Text>
             {current?.error && <Text style={styles.catalogLabel}>Couldn’t reach the anime catalog. Try again shortly.</Text>}
-            {catalog === 'screen' && (current?.animeMatch || current?.items.length === 0) && <TouchableOpacity accessibilityRole="button" onPress={() => selectCatalog('anime')}>
-              <Text style={{ color: '#67e8f9', paddingVertical: 10 }}>Search Anime</Text>
-            </TouchableOpacity>}
             <View style={styles.grid}>
               {current?.items.map((item) => (
                 <TouchableOpacity

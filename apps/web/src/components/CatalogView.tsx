@@ -4,7 +4,6 @@ import { MediaCard, SearchBar, TouchPill, useWatchState } from '@theia/ui';
 
 interface CatalogViewProps {
   type: MediaType;
-  onSearchAnime?: (query: string) => void;
   onSelectMedia: (media: MediaItem) => void;
   onQuickPlay?: (media: MediaItem) => void;
 }
@@ -59,12 +58,11 @@ function CatalogRail({ label, children }: { label: string; children: React.React
   </section>;
 }
 
-export function CatalogView({ type, onSelectMedia, onQuickPlay, onSearchAnime }: CatalogViewProps) {
+export function CatalogView({ type, onSelectMedia, onQuickPlay }: CatalogViewProps) {
   useWatchState();
   const [query, setQuery] = useState('');
   const [popular, setPopular] = useState<MediaItem[]>([]);
   const [more, setMore] = useState<MediaItem[]>([]);
-  const [animeMatch, setAnimeMatch] = useState(false);
   const [results, setResults] = useState<MediaItem[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -89,9 +87,8 @@ export function CatalogView({ type, onSelectMedia, onQuickPlay, onSearchAnime }:
     let active = true;
     setSearchLoading(searching);
     setResults([]);
-    setAnimeMatch(false);
-    if (searching) void searchCatalog(query, 'screen', type).then(({ items, animeMatch }) => {
-      if (active) { setResults(items); setAnimeMatch(animeMatch); setSearchLoading(false); }
+    if (searching) void searchCatalog(query, 'screen', type).then(({ items }) => {
+      if (active) { setResults(items); setSearchLoading(false); }
     });
     return () => { active = false; };
   }, [query, type, attempt]);
@@ -113,8 +110,6 @@ export function CatalogView({ type, onSelectMedia, onQuickPlay, onSearchAnime }:
     <div aria-live="polite" aria-busy={loading}>
       {loading ? <div className="loading-state" role="status"><span className="loading-spinner" />Loading {searching ? 'results' : title.toLowerCase()}…</div>
         : searching ? <section className="catalog-section"><h2>Results <span className="result-count">{results.length}</span></h2>
-          {animeMatch && onSearchAnime && <button type="button" className="anime-search-link"
-            onClick={() => onSearchAnime(query)}>Search Anime</button>}
           {results.length ? <div className="media-grid">{results.map((item) => card(item))}</div>
             : <div className="empty-state"><h3>No matches found</h3><p>Try another title or check your connection.</p>
               <TouchPill label="Try again" onClick={() => setAttempt(attempt + 1)} /></div>}

@@ -178,7 +178,6 @@ const ViewerApp: React.FC = () => {
 
       {activeTab === 'movies' && (
         <MoviesView
-          onSearchAnime={handleSearchAnime}
           onSelectMedia={handleSelectMedia}
           onQuickPlay={handleSelectMedia}
         />
@@ -186,7 +185,6 @@ const ViewerApp: React.FC = () => {
 
       {activeTab === 'shows' && (
         <ShowsView
-          onSearchAnime={handleSearchAnime}
           onSelectMedia={handleSelectMedia}
           onQuickPlay={handleSelectMedia}
         />

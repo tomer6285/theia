@@ -49,7 +49,7 @@ it('clears Home search results and discards pending searches when Home is presse
   expect(search).toHaveBeenCalledTimes(2);
 });
 
-it('keeps the query when Search Anime switches the catalog', async () => {
+it('keeps the query when the dropdown switches the catalog', async () => {
   vi.useFakeTimers();
   const search = vi.spyOn(cinemeta, 'search').mockResolvedValue([
     { id: 'tt0388629', title: 'One Piece Anime', type: 'series' },
@@ -65,7 +65,8 @@ it('keeps the query when Search Anime switches the catalog', async () => {
   await act(() => vi.advanceTimersByTimeAsync(300));
   expect(screen.queryByRole('button', { name: 'View One Piece Anime' })).toBeNull();
   expect(screen.getByRole('button', { name: 'View One Piece Live Action' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Search Anime' }));
+  expect(screen.queryByRole('button', { name: 'Search Anime' })).toBeNull();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Search catalog' }), { target: { value: 'anime' } });
   await act(() => vi.advanceTimersByTimeAsync(0));
   expect(input.value).toBe('One Piece');
   expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Search catalog' }).value).toBe('anime');

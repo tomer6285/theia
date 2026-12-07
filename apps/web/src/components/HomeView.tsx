@@ -14,7 +14,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ animeQuery, onSelectMedia, o
   const [searchQuery, setSearchQuery] = useState(animeQuery ?? '');
   const [catalog, setCatalog] = useState<SearchCatalog>(animeQuery ? 'anime' : 'screen');
   const [result, setResult] = useState<{
-    query: string; catalog: SearchCatalog; items: MediaItem[]; animeMatch: boolean; error?: boolean;
+    query: string; catalog: SearchCatalog; items: MediaItem[]; error?: boolean;
   }>();
   const current = result?.query === searchQuery && result.catalog === catalog ? result : undefined;
   const searchResults = current?.items ?? [];
@@ -26,7 +26,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ animeQuery, onSelectMedia, o
     void searchCatalog(searchQuery, catalog, undefined, controller.signal).then(found => {
       if (!controller.signal.aborted) setResult({ query: searchQuery, catalog, ...found });
     }, () => {
-      if (!controller.signal.aborted) setResult({ query: searchQuery, catalog, items: [], animeMatch: false, error: true });
+      if (!controller.signal.aborted) setResult({ query: searchQuery, catalog, items: [], error: true });
     });
     return () => controller.abort();
   }, [searchQuery, catalog]);
@@ -155,8 +155,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ animeQuery, onSelectMedia, o
             Results ({searchResults.length})
           </h2>
 
-          {catalog === 'screen' && (current?.animeMatch || searchResults.length === 0) && <button type="button" className="anime-search-link"
-            onClick={() => { setResult(undefined); setCatalog('anime'); }}>Search Anime</button>}
           {searchResults.length === 0 ? (
             <div
               style={{
