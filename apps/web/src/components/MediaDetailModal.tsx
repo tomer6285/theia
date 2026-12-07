@@ -55,7 +55,13 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
   const [hasResolvedStreams, setHasResolvedStreams] = useState(false);
   const [isPendingPlay, setIsPendingPlay] = useState(false);
   const [streams, setStreams] = useState<StreamSource[]>([]);
-  const [selectedStream, setSelectedStream] = useState<StreamSource | null>(null);
+  const [manualStream, setSelectedStream] = useState<StreamSource | null>(null);
+  const [audioChoice, setAudioChoice] = useState<StreamSource['audio']>();
+  const audioChoiceRef = useRef(audioChoice);
+  audioChoiceRef.current = audioChoice;
+  const audio = audioChoice ?? (streams.some(source => source.audio === 'sub') ? 'sub' : streams[0]?.audio) ?? 'sub';
+  const availableStreams = media.anime ? streams.filter(source => source.audio === audio) : streams;
+  const selectedStream = media.anime ? availableStreams[0] : manualStream;
   const [isEpisodeSheetOpen, setIsEpisodeSheetOpen] = useState(false);
   const [selectedEpisode, setSelectedEpisode] = useState<Episode | undefined>(undefined);
 
@@ -139,7 +145,10 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 
         if (!controller.signal.aborted) {
           setStreams(resolved);
-          const best = resolved.find(source => source.format !== 'embed') || resolved[0] || null;
+          const candidates = media.anime
+            ? resolved.filter(source => source.audio === (audioChoiceRef.current ?? (resolved.some(item => item.audio === 'sub') ? 'sub' : 'dub')))
+            : resolved;
+          const best = candidates.find(source => source.format !== 'embed') || candidates[0] || null;
           setSelectedStream(best);
           setIsResolvingStreams(false);
           setHasResolvedStreams(true);
@@ -150,7 +159,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
             setIsPendingPlay(false);
             if (best) {
               const saved = theiaStore.getState().getProgress(media.id, selectedEpisode?.id);
-              onPlay(media, best, resolved, selectedEpisode, resumeImmediately && saved && !saved.completed ? saved.positionSeconds || undefined : undefined);
+              onPlay(media, best, candidates, selectedEpisode, resumeImmediately && saved && !saved.completed ? saved.positionSeconds || undefined : undefined);
               onClose();
             }
           }
@@ -178,7 +187,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 
   const handleStartPlayback = (startOver = false) => {
     if (selectedStream) {
-      onPlay(media, selectedStream, streams, selectedEpisode, startOver ? 0 : progress && !progress.completed ? progress.positionSeconds || undefined : undefined);
+      onPlay(media, selectedStream, availableStreams, selectedEpisode, startOver ? 0 : progress && !progress.completed ? progress.positionSeconds || undefined : undefined);
       onClose();
     } else if (isResolvingStreams) {
       pendingPlayRef.current = true;
@@ -220,7 +229,8 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
     media.poster ||
     '';
 
-  const isNoStreamsAvailable = hasResolvedStreams && streams.length === 0;
+  const isNoStreamsAvailable = hasResolvedStreams && availableStreams.length === 0;
+  const isAudioUnavailable = isNoStreamsAvailable && Boolean(media.anime) && streams.length > 0;
 
   // Quick resume skips the details sheet while finding a playable stream.
   // Keep the sheet available when resolution fails so the user can retry.
@@ -402,9 +412,21 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
                 {media.type}
               </span>
             </div>
-            <h1 style={{ margin: 0, fontSize: '26px', color: '#fff', fontWeight: 700, letterSpacing: '-0.5px' }}>
-              {media.title}
-            </h1>
+            <div className="media-detail-title-row">
+              <h1 style={{ margin: 0, fontSize: '26px', color: '#fff', fontWeight: 700, letterSpacing: '-0.5px' }}>
+                {media.title}
+              </h1>
+              {media.anime && <div className="anime-audio-options" role="group" aria-label="Audio">
+                {(['sub', 'dub'] as const).map(option => {
+                  const label = option === 'sub' ? 'Subbed' : 'Dubbed';
+                  const unavailable = hasResolvedStreams && streams.length > 0 && !streams.some(source => source.audio === option);
+                  return <button key={option} type="button" aria-pressed={audio === option}
+                    disabled={!hasResolvedStreams || unavailable} onClick={() => setAudioChoice(option)}>
+                    {unavailable ? `${label} unavailable` : label}
+                  </button>;
+                })}
+              </div>}
+            </div>
           </div>
         </div>
 
@@ -450,7 +472,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
                   <span>Connecting Stream...</span>
                 </>
               ) : isNoStreamsAvailable ? (
-                'No Streams Found'
+                isAudioUnavailable ? 'Audio unavailable' : 'No Streams Found'
               ) : (
                 <>
                   <span>
@@ -534,14 +556,14 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
             </p>
           )}
 
-          {isNoStreamsAvailable && <div role="status" className="empty-state">
+          {isNoStreamsAvailable && !isAudioUnavailable && <div role="status" className="empty-state">
             <p>No servers are available for this title right now.</p>
             <TouchPill label="Try again" onClick={() => setResolveAttempt((count) => count + 1)} />
             {!media.anime && onSearchAnime && <button className="anime-search-link" type="button"
               onClick={() => onSearchAnime(media.title)}>Try Anime</button>}
           </div>}
           {/* Stream Quality / Server Options */}
-          {streams.length > 0 && (
+          {!media.anime && streams.length > 0 && (
             <div>
               <span style={{ fontSize: '13px', fontWeight: 700, color: colors.text.muted, display: 'block', marginBottom: 10 }}>
                 Source

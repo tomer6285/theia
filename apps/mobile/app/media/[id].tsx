@@ -24,7 +24,10 @@ export default function MediaDetailScreen() {
   const [resolving, setResolving] = useState(false);
   const [hasResolved, setHasResolved] = useState(false);
   const [pendingPlay, setPendingPlay] = useState(false);
-  const [animeAudio, setAnimeAudio] = useState<'sub' | 'dub'>('sub');
+  const [audioChoice, setAudioChoice] = useState<StreamSource['audio']>();
+  const [animeEpisode, setAnimeEpisode] = useState<Episode>();
+  const [animeResult, setAnimeResult] = useState<{ episodeId?: string; streams: StreamSource[] }>();
+  const [animeRetry, setAnimeRetry] = useState(0);
   const [streams, setStreams] = useState<StreamSource[]>([]);
   const resolveController = useRef<AbortController | null>(null);
 
@@ -37,9 +40,44 @@ export default function MediaDetailScreen() {
     return () => { controller.abort(); resolveController.current?.abort(); };
   }, [initialItem.id, initialItem.type]);
 
+  const selectedEpisode = animeEpisode || media.episodes?.find(episode => episode.id === params.episodeId);
+  const defaultEpisode = media.episodes?.find(item => item.season >= 1) || media.episodes?.[0];
+  const activeEpisode = selectedEpisode || defaultEpisode;
+  const animeStreams = animeResult && animeResult.episodeId === activeEpisode?.id ? animeResult.streams : undefined;
+  const audio = audioChoice ?? (animeStreams?.some(source => source.audio === 'sub') ? 'sub' : animeStreams?.[0]?.audio) ?? 'sub';
+  const animeCandidates = animeStreams?.filter(source => source.audio === audio);
+
+  useEffect(() => {
+    if (!media.anime || loading || (media.type === 'series' && !activeEpisode)) return;
+    const controller = new AbortController();
+    setAnimeResult(undefined);
+    const finish = (streams: StreamSource[]) => {
+      if (!controller.signal.aborted) setAnimeResult({ episodeId: activeEpisode?.id, streams });
+    };
+    void providerManager.resolveStreams({
+      anime: media.anime, imdbId: media.imdbId || media.id, type: media.type, title: media.title,
+      season: activeEpisode?.season, episode: activeEpisode?.episode, signal: controller.signal,
+    }).then(finish, () => finish([]));
+    return () => controller.abort();
+  }, [media, activeEpisode, loading, animeRetry]);
+
+  const play = (candidates: StreamSource[], episode?: Episode) => {
+    if (!candidates[0]) return;
+    router.push({ pathname: '/player', params: {
+      media: JSON.stringify(media), stream: JSON.stringify(candidates[0]),
+      sources: media.anime ? JSON.stringify(candidates.slice(1)) : undefined,
+      episode: episode ? JSON.stringify(episode) : undefined,
+    } });
+  };
+
   const handlePlay = async (episode?: Episode) => {
     if (resolving || loading) return;
-    const ep = episode || (media.type === 'series' ? media.episodes?.find((item) => item.season >= 1) || media.episodes?.[0] : undefined);
+    if (media.anime) {
+      if (animeCandidates?.length) play(animeCandidates, activeEpisode);
+      else if (animeStreams?.length === 0) setAnimeRetry(count => count + 1);
+      return;
+    }
+    const ep = episode || (media.type === 'series' ? defaultEpisode : undefined);
     if (media.type === 'series' && !ep) return;
     resolveController.current?.abort();
     const controller = new AbortController();
@@ -49,25 +87,21 @@ export default function MediaDetailScreen() {
     setHasResolved(false);
     try {
       const result = await providerManager.resolveStreams({
-        ...(media.anime && { anime: media.anime }),
         imdbId: media.imdbId || media.id, tmdbId: media.tmdbId, type: media.type, title: media.title,
         season: ep?.season, episode: ep?.episode, signal: controller.signal,
       });
       if (controller.signal.aborted) return;
-      const available = media.anime ? result.filter(stream => stream.audio === animeAudio) : result;
-      setStreams(available);
+      setStreams(result);
       setHasResolved(true);
-      if (available[0]) router.push({ pathname: '/player', params: {
-        media: JSON.stringify(media), stream: JSON.stringify(available[0]), episode: ep ? JSON.stringify(ep) : undefined,
-      } });
+      play(result, ep);
     } finally {
       if (!controller.signal.aborted) { setResolving(false); setPendingPlay(false); }
     }
   };
 
-  const selectedEpisode = media.episodes?.find(episode => episode.id === params.episodeId);
   const favorite = favorites.some(item => item.id === media.id);
-  const isNoStreams = hasResolved && streams.length === 0;
+  const isNoStreams = media.anime ? animeStreams?.length === 0 : hasResolved && streams.length === 0;
+  const audioUnavailable = Boolean(animeStreams?.length && !animeCandidates?.length);
 
   return (
     <View style={styles.container}>
@@ -81,35 +115,47 @@ export default function MediaDetailScreen() {
         </TouchableOpacity>
 
         <View style={styles.info}>
-          <Text style={styles.title}>{media.title}</Text>
           <Text style={styles.subtext}>
             {media.year} • {media.rating ? `★ ${media.rating}` : ''} • {media.type.toUpperCase()}
           </Text>
-
-          {media.anime && <View style={{ flexDirection: 'row', gap: 16, marginBottom: 12 }}>
-            {(['sub', 'dub'] as const).map(audio => <TouchableOpacity key={audio} accessibilityRole="button"
-              accessibilityState={{ selected: animeAudio === audio }} disabled={resolving}
-              onPress={() => { setAnimeAudio(audio); setHasResolved(false); }}>
-              <Text style={{ color: animeAudio === audio ? '#67e8f9' : '#a1a1aa', paddingVertical: 8 }}>
-                {audio === 'sub' ? 'Subbed' : 'Dubbed'}
-              </Text>
-            </TouchableOpacity>)}
-          </View>}
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>{media.title}</Text>
+            {media.anime && <View style={styles.audioOptions} accessibilityLabel="Audio">
+              {(['sub', 'dub'] as const).map(option => {
+                const label = option === 'sub' ? 'Subbed' : 'Dubbed';
+                const unavailable = Boolean(animeStreams?.length && !animeStreams.some(source => source.audio === option));
+                return <TouchableOpacity key={option} accessibilityRole="button"
+                  accessibilityState={{ selected: audio === option, disabled: !animeStreams || unavailable }}
+                  disabled={!animeStreams || unavailable} style={[styles.audioOption, audio === option && styles.audioSelected]}
+                  onPress={() => setAudioChoice(option)}>
+                  <Text style={{ color: unavailable ? '#71717a' : audio === option ? '#f4f4f5' : '#a1a1aa' }}>
+                    {unavailable ? `${label} unavailable` : label}
+                  </Text>
+                </TouchableOpacity>;
+              })}
+            </View>}
+          </View>
           <TouchableOpacity
             style={[
               styles.playBtn,
               isNoStreams && { backgroundColor: '#27272a' },
             ]}
-            disabled={resolving || loading || (media.type === 'series' && !media.episodes?.length)}
+            disabled={resolving || loading || (media.type === 'series' && !media.episodes?.length)
+              || Boolean(media.anime && (!animeStreams || audioUnavailable))}
             onPress={() => handlePlay(selectedEpisode)}
           >
-            {pendingPlay ? (
+            {pendingPlay || (media.anime && !animeStreams && !loading && (media.type === 'movie' || activeEpisode)) ? (
               <ActivityIndicator color="#000" />
             ) : isNoStreams ? (
-              <Text style={[styles.playText, { color: '#71717a' }]}>No servers found — retry</Text>
+              <Text style={[styles.playText, { color: '#71717a' }]}>{media.anime ? 'Try again' : 'No servers found — retry'}</Text>
+            ) : audioUnavailable ? (
+              <Text style={styles.playText}>Audio unavailable</Text>
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.playText}>{selectedEpisode ? `Play S${selectedEpisode.season} E${selectedEpisode.episode} ▶` : 'Watch Now ▶'}</Text>
+                <Text style={styles.playText}>
+                  {activeEpisode && (media.anime || selectedEpisode)
+                    ? `Play S${activeEpisode.season} E${activeEpisode.episode} ▶` : 'Watch Now ▶'}
+                </Text>
                 {resolving && (
                   <View
                     style={{
@@ -151,7 +197,8 @@ export default function MediaDetailScreen() {
                   style={styles.epRow}
                   disabled={resolving}
                   accessibilityRole="button"
-                  onPress={() => handlePlay(ep)}
+                  onPress={() => media.anime ? setAnimeEpisode(ep) : handlePlay(ep)}
+                  accessibilityState={{ selected: media.anime ? ep.id === activeEpisode?.id : undefined }}
                 >
                   <Text style={styles.epTitle}>
                     {ep.season}x{ep.episode}. {ep.title}
@@ -194,6 +241,12 @@ const styles = StyleSheet.create({
   info: {
     padding: 20,
   },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  audioOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, padding: 3, borderRadius: 10,
+    borderWidth: 1, borderColor: '#27272a', backgroundColor: '#18181b' },
+  audioOption: { minHeight: 38, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 7, borderWidth: 1,
+    borderColor: 'transparent' },
+  audioSelected: { backgroundColor: '#25252c', borderColor: '#3f3f46' },
   title: {
     fontSize: 24,
     fontWeight: '800',

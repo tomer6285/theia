@@ -111,7 +111,12 @@ const ViewerApp: React.FC = () => {
       });
       if (controller.signal.aborted) return;
       const stream = currentStream.audio ? streams.find(item => item.audio === currentStream.audio) : streams[0];
-      if (!stream) { setNextError('No servers found for the next episode. Please try again.'); return; }
+      if (!stream) {
+        setNextError(currentStream.audio
+          ? `${currentStream.audio === 'dub' ? 'Dubbed' : 'Subbed'} playback is unavailable for the next episode.`
+          : 'No servers found for the next episode. Please try again.');
+        return;
+      }
       setActivePlayingSession({ media, episode: next, stream, availableStreams: streams });
     } catch {
       if (!controller.signal.aborted) setNextError('Could not load the next episode. Please try again.');
@@ -152,7 +157,7 @@ const ViewerApp: React.FC = () => {
         />
         </Suspense>
         {(nextLoading || nextError) && <div className="episode-status" role={nextError ? 'alert' : 'status'}>
-          <p>{nextLoading ? 'Finding servers for the next episode…' : nextError}</p>
+          <p>{nextLoading ? 'Loading the next episode…' : nextError}</p>
           {nextError && <TouchPill label="Try again" onClick={handleNextEpisode} />}
           <TouchPill label="Back to browsing" onClick={handleBack} />
         </div>}

@@ -20,6 +20,8 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   onNextEpisode,
   hasNextEpisode = false,
   onSelectStream,
+  onPlaybackFailure,
+  onRetryPlayback,
   autoPlay = true,
   initialTime,
   completionPolicy,
@@ -151,6 +153,16 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   const lastPosition = useRef<{ key: string; time: number } | null>(null);
   const requestedTime = useRef(0);
 
+  const failStream = () => {
+    const video = videoRef.current;
+    const position = video && Number.isFinite(video.currentTime) && video.readyState > 0
+      ? video.currentTime : requestedTime.current;
+    setIsBuffering(false);
+    if (onPlaybackFailure?.(position)) return;
+    setPlaybackError(media.anime ? 'This episode could not be played. Please try again.'
+      : 'This stream could not be played. Retry or choose another server.');
+  };
+
   const saveVideoProgress = useCallback((video: HTMLVideoElement | null) => {
     if (!video || !Number.isFinite(video.duration) || video.duration <= 0 || video.currentTime <= 0) return;
     const percentage = video.currentTime / video.duration * 100;
@@ -260,10 +272,6 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         return;
       }
     }
-    const fail = () => {
-      setIsBuffering(false);
-      setPlaybackError('This stream could not be played. Retry or choose another server.');
-    };
     if (stream.format === 'hls' && Hls.isSupported()) {
       hls = new Hls({ enableWorker: true, backBufferLength: 30, maxBufferLength: 30,
         startPosition: requestedTime.current || -1 });
@@ -280,14 +288,14 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         if (!data.fatal) return;
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries++ < 2) hls?.startLoad();
         else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetries++ < 1) hls?.recoverMediaError();
-        else { hls?.destroy(); fail(); }
+        else { failStream(); hls?.destroy(); }
       });
       hls.loadSource(streamUrl);
       hls.attachMedia(video);
     } else if (stream.format === 'mp4' || video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = streamUrl;
       video.load();
-    } else fail();
+    } else failStream();
 
     return () => {
       resumeRequest.current++;
@@ -614,14 +622,12 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             scrobble('end', video.currentTime, video.duration);
             if (hasNextEpisode && theiaStore.getState().settings.autoPlayNext) onNextEpisode?.();
           }}
-          onError={() => {
-            setIsBuffering(false);
-            setPlaybackError('This stream could not be played. Retry or choose another server.');
-          }}
+          onError={failStream}
           onTimeUpdate={handleTimeUpdate}
           onLoadedMetadata={async ({ currentTarget: video }) => {
             const request = ++resumeRequest.current;
-            const fromBeginning = initialTime === 0 || lastPosition.current?.key === mediaKey;
+            const fixedStart = initialTime === 0 || (onPlaybackFailure && initialTime !== undefined);
+            const fromBeginning = fixedStart || lastPosition.current?.key === mediaKey;
             const canResume = !fromBeginning && (initialTime !== undefined || theiaStore.getState().settings.autoResume);
             if (canResume) {
               const connected = isTraktConnected(profileId);
@@ -660,7 +666,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
           <h3>Let’s get you back to watching.</h3>
           <p>{playbackError}</p>
           <div className="player-recovery-actions">
-            <button type="button" className="player-primary" onClick={() => setRetryCount((count) => count + 1)}>Retry stream</button>
+            <button type="button" className="player-primary" onClick={onRetryPlayback ?? (() => setRetryCount((count) => count + 1))}>{media.anime ? 'Try again' : 'Retry stream'}</button>
             {availableStreams.length > 1 && <button type="button" className="player-secondary" onClick={() => {
               setPlaybackError(null); setIsStreamSelectorOpen(true);
             }}>Choose server</button>}
@@ -1008,7 +1014,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
                 {episode && <p>{episode.title}</p>}
               </div>
             </div>
-            <div className="player-source">{stream.name}</div>
+            <div className="player-source">{media.anime ? (stream.audio === 'dub' ? 'Dubbed' : 'Subbed') : stream.name}</div>
           </div>
 
           <div className="player-transport" style={{ visibility: isBuffering || playbackError ? 'hidden' : 'visible' }}>

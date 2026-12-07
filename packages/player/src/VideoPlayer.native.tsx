@@ -4,13 +4,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppState, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av';
 import { WebView } from 'react-native-webview';
-import { parseSubtitles, proxyResourceUrl, refreshTraktResume, theiaStore, traktResumePosition, isTraktConnected, type SubtitleCue } from "@theia/core";
+import { parseSubtitles, proxyResourceUrl, refreshTraktResume, theiaStore, traktResumePosition, isTraktConnected, type SubtitleCue } from '@theia/core';
+import { AnimePlayback } from './AnimePlayback';
 import { VideoPlayerProps } from './types';
 
 /** Native playback uses Expo's video engine; provider embeds use an isolated WebView. */
 export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
   media, episode, stream, onBack, onNextEpisode, hasNextEpisode = false,
-  autoPlay = true, initialTime, completionPolicy,
+  autoPlay = true, initialTime, completionPolicy, onPlaybackFailure, onRetryPlayback,
 }) => {
   const [audio, setAudio] = useState(() => ({
     volume: theiaStore.getState().settings.volume / 100,
@@ -47,12 +48,19 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
     ? saved.positionSeconds : 0));
   const video = useRef<Video>(null);
   const usesTrakt = isTraktConnected(profileId);
-  const [resumeReady, setResumeReady] = useState(stream.format === 'embed' || (!saved?.resumeByPercentage && !usesTrakt));
+  const [resumeReady, setResumeReady] = useState(stream.format === 'embed' || initialTime !== undefined || (!saved?.resumeByPercentage && !usesTrakt));
   const preparing = useRef(false);
   const mounted = useRef(true);
   const scrobble = React.useMemo(() => createScrobbleSession(media, episode, profileId), [media.id, episode?.id, profileId]);
   const lastSaved = useRef(0);
   const latest = useRef<AVPlaybackStatus | null>(null);
+  const failStream = () => {
+    const status = latest.current;
+    const position = status?.isLoaded ? status.positionMillis / 1000 : start.current;
+    if (onPlaybackFailure?.(position)) return;
+    setError(media.anime ? 'This episode could not be played. Please try again.'
+      : 'This stream could not be played. Try again or choose another server.');
+  };
   const save = (status: AVPlaybackStatus, force = false) => {
     if (!status.isLoaded) return;
     // Native controls report audio changes through playback status, even before duration is known.
@@ -126,7 +134,7 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
           style={styles.video} useNativeControls resizeMode={ResizeMode.CONTAIN}
           volume={audio.volume} isMuted={audio.muted}
           shouldPlay={autoPlay && resumeReady} positionMillis={Math.max(0, start.current) * 1000}
-          onPlaybackStatusUpdate={status => save(status)} onError={() => setError('This stream could not be played. Try again or choose another server.')} />
+          onPlaybackStatusUpdate={status => save(status)} onError={failStream} />
       )}
       {caption ? <View pointerEvents="none" style={styles.captions}>
         <Text style={styles.caption}>{caption}</Text>
@@ -135,15 +143,17 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
         style={styles.back} onPress={onBack}><Text style={styles.text}>‹ Back</Text></Pressable>}
       {error ? <View style={styles.error} accessibilityRole="alert">
         <Text style={styles.text}>{error}</Text>
-        <Pressable accessibilityRole="button" style={styles.retry} onPress={() => { setError(''); setAttempt(attempt + 1); }}>
-          <Text style={styles.text}>Retry</Text>
+        <Pressable accessibilityRole="button" style={styles.retry} onPress={onRetryPlayback ?? (() => { setError(''); setAttempt(attempt + 1); })}>
+          <Text style={styles.text}>{media.anime ? 'Try again' : 'Retry'}</Text>
         </Pressable>
       </View> : null}
     </View>
   );
 };
 
-export const VideoPlayer = VideoPlayerNative;
+export const VideoPlayer: React.FC<VideoPlayerProps> = props => props.media.anime
+  ? <AnimePlayback key={props.episode?.id || props.media.id} Player={VideoPlayerNative} {...props} />
+  : <VideoPlayerNative {...props} />;
 export default VideoPlayerNative;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },

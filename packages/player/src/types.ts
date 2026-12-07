@@ -20,6 +20,8 @@ export interface VideoPlayerProps {
   onBack?: () => void;
   onNextEpisode?: () => void;
   hasNextEpisode?: boolean;
+  onPlaybackFailure?: (positionSeconds: number) => boolean;
+  onRetryPlayback?: () => void;
   onSelectStream?: (stream: StreamSource) => void;
   autoPlay?: boolean;
   initialTime?: number;
