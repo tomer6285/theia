@@ -2,9 +2,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { PointerEvent } from 'react';
 import { GestureCoordinator } from '../src/gestures/coordinator';
 const bounds = { left: 0, top: 0, width: 1000, height: 500 } as DOMRect;
-const pointer = (x: number, y: number) => ({ clientX: x, clientY: y }) as PointerEvent<HTMLDivElement>;
+const pointer = (x: number, y: number) => ({ clientX: x, clientY: y, pointerType: 'touch' }) as PointerEvent<HTMLDivElement>;
 const callbacks = () => ({ onSingleTap: vi.fn(), onSeekDelta: vi.fn(), onBrightnessChange: vi.fn(),
-  onVolumeChange: vi.fn(), onScrubUpdate: vi.fn(), onDoubleTapSeek: vi.fn(), onAspectCycle: vi.fn() });
+  onVolumeChange: vi.fn(), onScrubUpdate: vi.fn(), onDoubleClick: vi.fn(), onDoubleTapSeek: vi.fn(), onAspectCycle: vi.fn() });
 afterEach(() => vi.useRealTimers());
 it('uses the gesture start volume rather than compounding movement updates', () => {
   const options = callbacks();
@@ -25,6 +25,7 @@ it('double taps do not toggle the HUD and cleanup cancels pending taps', () => {
   coordinator.handlePointerUp(pointer(900, 250), bounds);
   vi.advanceTimersByTime(400);
   expect(options.onDoubleTapSeek).toHaveBeenCalledWith('forward');
+  expect(options.onDoubleClick).not.toHaveBeenCalled();
   expect(options.onSingleTap).not.toHaveBeenCalled();
   coordinator.handlePointerDown(pointer(500, 250), bounds, 100, 100);
   coordinator.handlePointerUp(pointer(500, 250), bounds);

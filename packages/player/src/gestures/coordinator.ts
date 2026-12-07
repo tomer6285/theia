@@ -11,6 +11,7 @@ export class GestureCoordinator {
   private scrubOffset: number | null = null;
   private lastTapTime = 0;
   private lastTapX = 0;
+  private lastTapPointerType = '';
   private tapTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private options: {
@@ -19,6 +20,7 @@ export class GestureCoordinator {
     onBrightnessChange: (brightness: number) => void;
     onVolumeChange: (volume: number) => void;
     onScrubUpdate: (offsetSeconds: number | null) => void;
+    onDoubleClick: () => void;
     onDoubleTapSeek: (direction: 'forward' | 'backward') => void;
     onAspectCycle: () => void;
   }) {}
@@ -70,9 +72,11 @@ export class GestureCoordinator {
     if (this.scrubOffset !== null) this.options.onSeekDelta(this.scrubOffset);
     if (Math.abs(x - this.startPoint.x) < 10 && Math.abs(y - this.startPoint.y) < 10
       && now - this.startPoint.time < 300) {
-      if (this.lastTapTime > 0 && now - this.lastTapTime < 320 && Math.abs(x - this.lastTapX) < 80) {
+      if (this.lastTapTime > 0 && now - this.lastTapTime < 320 && Math.abs(x - this.lastTapX) < 80
+        && e.pointerType === this.lastTapPointerType) {
         clearTimeout(this.tapTimer);
-        if (x / bounds.width < 0.3) this.options.onDoubleTapSeek('backward');
+        if (e.pointerType === 'mouse') this.options.onDoubleClick();
+        else if (x / bounds.width < 0.3) this.options.onDoubleTapSeek('backward');
         else if (x / bounds.width > 0.7) this.options.onDoubleTapSeek('forward');
         else this.options.onAspectCycle();
         this.lastTapTime = 0;
@@ -80,6 +84,7 @@ export class GestureCoordinator {
         clearTimeout(this.tapTimer);
         this.lastTapTime = now;
         this.lastTapX = x;
+        this.lastTapPointerType = e.pointerType;
         const togglePlayback = e.pointerType !== 'touch' || this.dragMode === 'center-scrub';
         this.tapTimer = setTimeout(() => {
           this.lastTapTime = 0;
