@@ -1,6 +1,7 @@
 import { IProvider, ProviderQuery, StreamSource } from '../types';
 import { VidLinkProvider } from './vidlink';
 import { VixSrcProvider } from './vixsrc';
+import { MiruroProvider } from './miruro';
 import { VidoraProvider } from './vidora';
 
 export interface ProviderManagerOptions {
@@ -19,6 +20,7 @@ export class ProviderManager {
       new VidLinkProvider(),
       new VixSrcProvider(),
       new VidoraProvider(),
+      new MiruroProvider(),
     ];
 
     defaultProviders.forEach((p) => this.registerProvider(p));
@@ -46,7 +48,8 @@ export class ProviderManager {
       return [];
     }
 
-    const activeProviders = this.getProviders();
+    const activeProviders = this.getProviders().filter(provider =>
+      query.anime ? provider.id === 'miruro' : provider.id !== 'miruro');
     const results: StreamSource[] = [];
 
     const promises = activeProviders.map(async (provider) => {
@@ -94,7 +97,7 @@ export class ProviderManager {
           const url = new URL(stream.url);
           if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) continue;
         } catch { continue; }
-        const key = `${stream.format}:${stream.url}`;
+        const key = `${stream.format}:${stream.audio ?? ''}:${stream.url}`;
         if (seen.has(key)) continue;
         seen.add(key);
         results.push(stream);

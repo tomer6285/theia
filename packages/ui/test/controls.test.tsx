@@ -76,3 +76,21 @@ describe('accessible controls', () => {
     expect(document.body.style.overflow).toBe('');
   });
 });
+
+it('falls back to the original cover when a preferred catalog poster fails', () => {
+  const first = {
+    id: 'anilist:21', type: 'series' as const, title: 'One Piece',
+    poster: 'https://cdn.example/miruro.jpg', catalogPoster: 'https://cdn.example/primary.jpg',
+  };
+  const onPress = vi.fn();
+  const { container, rerender } = render(<MediaCard media={first} onPress={onPress} />);
+  expect(container.querySelector('img')?.src).toBe(first.catalogPoster);
+  fireEvent.error(container.querySelector('img')!);
+  expect(container.querySelector('img')?.src).toBe(first.poster);
+  fireEvent.error(container.querySelector('img')!);
+  expect(container.querySelector('img')).toBeNull();
+
+  const second = { ...first, id: 'anilist:22', catalogPoster: 'https://cdn.example/another.jpg' };
+  rerender(<MediaCard media={second} onPress={onPress} />);
+  expect(container.querySelector('img')?.src).toBe(second.catalogPoster);
+});

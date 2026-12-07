@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { cinemeta, MediaItem, MediaType, theiaStore } from '@theia/core';
+import { cinemeta, filterScreenCatalog, searchCatalog, MediaItem, MediaType, theiaStore } from '@theia/core';
 import { MediaCard, SearchBar, TouchPill, useWatchState } from '@theia/ui';
 
 interface CatalogViewProps {
@@ -73,7 +73,7 @@ export function CatalogView({ type, onSelectMedia, onQuickPlay }: CatalogViewPro
   useEffect(() => {
     let active = true;
     setCatalogLoading(true);
-    void Promise.all([cinemeta.getPopular(type), cinemeta.getPopular(type, 20)]).then(([first, second]) => {
+    void Promise.all([cinemeta.getPopular(type), cinemeta.getPopular(type, 20)]).then(groups => Promise.all(groups.map(filterScreenCatalog))).then(([first, second]) => {
       if (!active) return;
       setPopular(first);
       const ids = new Set(first.map((item) => item.id));
@@ -87,7 +87,7 @@ export function CatalogView({ type, onSelectMedia, onQuickPlay }: CatalogViewPro
     let active = true;
     setSearchLoading(searching);
     setResults([]);
-    if (searching) void cinemeta.search(query, type).then((items) => {
+    if (searching) void searchCatalog(query, 'screen', type).then(({ items }) => {
       if (active) { setResults(items); setSearchLoading(false); }
     });
     return () => { active = false; };

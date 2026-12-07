@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { theiaStore, setDefaultProxyUrl, getContinueWatching } from '@theia/core';
 import { VideoPlayerWeb } from '../src/VideoPlayer.web';
+import { VideoPlayer } from '@theia/player';
 import type { MediaItem, StreamSource } from '@theia/core';
 vi.mock('hls.js', () => ({ default: { isSupported: () => false } }));
 
@@ -610,4 +611,30 @@ it('persists audio changes made through browser native controls', () => {
   video.muted = true;
   fireEvent.volumeChange(video);
   expect(theiaStore.getState().settings).toMatchObject({ volume: 42, muted: true });
+});
+
+it('tries only the selected anime audio servers and retries from the last position', () => {
+  const anime = { ...media, id: 'anilist:1', anime: { aniListId: '1' } };
+  const dub = { ...stream, audio: 'dub' as const };
+  const fallback = { ...dub, id: 'fallback', url: 'https://cdn.example/fallback.mp4' };
+  const sub = { ...stream, id: 'sub', audio: 'sub' as const };
+  const { container, queryByRole, getByRole } = render(<VideoPlayer
+    media={anime} stream={dub} availableStreams={[sub, dub, fallback]} />);
+  const first = container.querySelector('video')!;
+  setupVideo(first);
+  first.currentTime = 42;
+  Object.defineProperty(first, 'readyState', { value: 2 });
+  fireEvent.error(first);
+  const second = container.querySelector('video')!;
+  expect(second.src).toBe(fallback.url);
+  setupVideo(second);
+  expect(second.currentTime).toBe(42);
+  expect(queryByRole('button', { name: 'Choose server' })).toBeNull();
+  fireEvent.error(second);
+  expect(getByRole('alert').textContent).toContain('could not be played');
+  fireEvent.click(getByRole('button', { name: 'Try again' }));
+  const retry = container.querySelector('video')!;
+  expect(retry.src).toBe(dub.url);
+  setupVideo(retry);
+  expect(retry.currentTime).toBe(42);
 });
