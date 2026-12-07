@@ -1,8 +1,12 @@
 import { fetchWithTimeout } from '../network/request';
 import type { MediaItem, MediaType } from '../types';
 
-type MappingRow = { imdb_id?: string[]; themoviedb_id?: { movie?: number[]; tv?: number }; type?: string };
-type AnimeIndex = Record<MediaType, { imdb: Set<string>; tmdb: Set<string> }>;
+type MappingRow = { anilist_id?: number; imdb_id?: string[]; themoviedb_id?: { movie?: number[]; tv?: number }; type?: string };
+type AnimeIndex = Record<MediaType, {
+  imdb: Set<string>;
+  tmdb: Set<string>;
+  imdbByAniList: Map<string, Set<string>>;
+}>;
 
 let indexRequest: Promise<AnimeIndex> | undefined;
 let retryAfter = 0;
@@ -18,13 +22,20 @@ export function loadAnimeIndex(): Promise<AnimeIndex> {
     const rows: MappingRow[] = await response.json();
     if (!Array.isArray(rows)) throw new Error('Invalid anime index');
     const index: AnimeIndex = {
-      movie: { imdb: new Set(), tmdb: new Set() },
-      series: { imdb: new Set(), tmdb: new Set() },
+      movie: { imdb: new Set(), tmdb: new Set(), imdbByAniList: new Map() },
+      series: { imdb: new Set(), tmdb: new Set(), imdbByAniList: new Map() },
     };
     for (const row of rows) {
       const type = row.type === 'MOVIE' ? 'movie' : 'series';
       if (Array.isArray(row.imdb_id)) {
-        for (const id of row.imdb_id) if (/^tt\d+$/.test(id)) index[type].imdb.add(id);
+        const ids = row.imdb_id.filter(id => /^tt\d+$/.test(id));
+        for (const id of ids) index[type].imdb.add(id);
+        if (row.anilist_id && ids.length > 0) {
+          const key = String(row.anilist_id);
+          const indexed = index[type].imdbByAniList.get(key) ?? new Set<string>();
+          for (const id of ids) indexed.add(id);
+          index[type].imdbByAniList.set(key, indexed);
+        }
       }
       const movies = row.themoviedb_id?.movie;
       if (Array.isArray(movies)) for (const id of movies) index.movie.tmdb.add(String(id));
@@ -56,6 +67,18 @@ export function animeTraktMatch(aniListId: string | undefined, type: MediaType) 
 
 export function animeFromTrakt(imdbId: string, type: MediaType) {
   return traktMatches.find(match => match.imdbId === imdbId && match.type === type);
+}
+
+export function imdbPosterUrl(imdbId: string): string {
+  return `https://images.metahub.space/poster/medium/${imdbId}/img`;
+}
+
+export function withAnimeCatalogPoster(item: MediaItem, index?: AnimeIndex): MediaItem {
+  const aniListId = item.anime?.aniListId;
+  if (!aniListId || item.catalogPoster) return item;
+  const ids = index?.[item.type].imdbByAniList.get(aniListId);
+  const imdbId = ids ? (ids.size === 1 ? [...ids][0] : undefined) : animeTraktMatch(aniListId, item.type)?.imdbId;
+  return imdbId ? { ...item, catalogPoster: imdbPosterUrl(imdbId) } : item;
 }
 
 export function isConfirmedAnime(item: MediaItem, index?: AnimeIndex): boolean {

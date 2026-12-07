@@ -5,6 +5,12 @@ import { animeFromTrakt, animeTraktMatch, isConfirmedAnime } from '../src/metada
 import { searchCatalog } from '../src/metadata/catalog';
 import { groupAnimeSearchResults } from '../src/metadata/animeCollections';
 
+const animeIndex = [
+  { type: 'TV', anilist_id: 21, imdb_id: ['tt0388629'] },
+  { type: 'MOVIE', anilist_id: 141902, imdb_id: ['tt16183464'] },
+  { type: 'TV', anilist_id: 777, imdb_id: ['tt123', 'tt456'] },
+];
+
 const searchPage = `<script>data={items:[
 {id:"one-piece",external_ids:{anilist:["21"],mal:["21"]},title:{english:"One Piece"},format:"TV"},
 {id:"red",external_ids:{anilist:["141902"]},title:{romaji:"One Piece Film: Red"},format:"MOVIE"}
@@ -56,7 +62,7 @@ describe('Miruro catalog', () => {
 
   it('filters by verified ID and keeps the live-action title of the same name', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.includes('anime-list-mini')) return Response.json([{ type: 'TV', imdb_id: ['tt0388629'] }]);
+      if (url.includes('anime-list-mini')) return Response.json(animeIndex);
       if (url.includes('/catalog/movie/')) return Response.json({ metas: [] });
       return Response.json({ metas: [
         { id: 'tt0388629', name: 'One Piece' }, { id: 'tt11737520', name: 'One Piece' },
@@ -68,14 +74,28 @@ describe('Miruro catalog', () => {
     expect(isConfirmedAnime(found.items[0])).toBe(false);
   });
 
-  it('keeps anime search isolated and surfaces an upstream block', async () => {
-    const fetch = vi.fn().mockResolvedValueOnce(new Response(searchPage))
-      .mockResolvedValueOnce(new Response('<title>Attention Required! | Cloudflare</title>'));
+  it('adds IMDb-keyed posters to anime search without changing IDs or Miruro artwork', async () => {
+    const html = searchPage.replace('],entityItems:', `,{id:"ambiguous",external_ids:{anilist:["777"]},title:{english:"Ambiguous"},format:"TV",cover_url:"https://cdn.example/ambiguous.jpg"},
+      {id:"unmapped",external_ids:{anilist:["778"]},title:{english:"Unmapped"},format:"TV",cover_url:"https://cdn.example/unmapped.jpg"}],entityItems:`);
+    const fetch = vi.fn(async (url: string) => {
+      if (url.includes('anime-list-mini')) return Response.json(animeIndex);
+      if (url === 'https://miruro.cx/search?q=One+Piece') return new Response(html);
+      return new Response('<title>Attention Required! | Cloudflare</title>');
+    });
     vi.stubGlobal('fetch', fetch);
-    expect((await searchCatalog('One Piece', 'anime')).items).toHaveLength(2);
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch.mock.calls[0][0]).toBe('https://miruro.cx/search?q=One+Piece');
-    await expect(searchCatalog('One Piece', 'anime')).rejects.toThrow('Miruro is unavailable');
+    const { items } = await searchCatalog('One Piece', 'anime');
+    expect(items).toMatchObject([
+      { id: 'anilist:21', anime: { miruroId: 'one-piece' },
+        catalogPoster: 'https://images.metahub.space/poster/medium/tt0388629/img' },
+      { id: 'anilist:141902', anime: { miruroId: 'red' },
+        catalogPoster: 'https://images.metahub.space/poster/medium/tt16183464/img' },
+      { id: 'anilist:777', poster: 'https://cdn.example/ambiguous.jpg' },
+      { id: 'anilist:778', poster: 'https://cdn.example/unmapped.jpg' },
+    ]);
+    expect(items[2].catalogPoster).toBeUndefined();
+    expect(items[3].catalogPoster).toBeUndefined();
+    expect(fetch.mock.calls.every(([url]) => /^(https:\/\/miruro.cx|https:\/\/raw.githubusercontent.com)\//.test(url))).toBe(true);
+    await expect(searchCatalog('Blocked', 'anime')).rejects.toThrow('Miruro is unavailable');
   });
 
   it('only opts verified anime entries into Trakt matching', () => {
@@ -99,7 +119,8 @@ it('groups the modern JoJo releases in order and leaves the spin-off separate', 
   const [collection, ...others] = groupAnimeSearchResults([egypt, rohan, first, ova, stardust]);
   expect(others).toEqual([rohan, ova]);
   expect(collection).toMatchObject({
-    id: 'anime-collection:jojo', title: "JoJo's Bizarre Adventure", poster: 'https://images.metahub.space/poster/medium/tt2359704/img',
+    id: 'anime-collection:jojo', title: "JoJo's Bizarre Adventure", poster: first.poster,
+    catalogPoster: 'https://images.metahub.space/poster/medium/tt2359704/img',
     animeParts: [{ media: first }, { media: stardust }, { media: egypt }],
   });
   expect(groupAnimeSearchResults([stardust, rohan])).toEqual([stardust, rohan]);

@@ -12,9 +12,16 @@ import {
   StyleSheet,
   SafeAreaView,
 } from 'react-native';
-import { useWatchState } from '@theia/ui';
+import { useCardArtwork, useWatchState } from '@theia/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MediaItem, cinemeta, filterScreenCatalog, searchCatalog, SearchCatalog } from '@theia/core';
+
+function SearchPoster({ media }: { media: MediaItem }) {
+  const artwork = useCardArtwork(media);
+  return artwork.url
+    ? <Image key={artwork.url} source={{ uri: artwork.url }} onError={artwork.onError} style={styles.poster} />
+    : <View style={styles.poster} />;
+}
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -156,10 +163,7 @@ export default function HomeScreen() {
                   style={styles.card}
                   onPress={() => handleSelectMedia(item)}
                 >
-                  <Image
-                    source={{ uri: item.poster || item.background }}
-                    style={styles.poster}
-                  />
+                  <SearchPoster media={item} />
                   <Text style={styles.cardTitle} numberOfLines={1}>
                     {item.title}
                   </Text>

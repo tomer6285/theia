@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MediaItem, WatchProgress } from '@theia/core';
+import { useCardArtwork } from '../useCardArtwork';
 import { colors } from '../theme/colors';
 
 export interface MediaCardProps {
@@ -26,12 +27,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
   const [isPressed, setIsPressed] = useState(false);
   const [isFavPressed, setIsFavPressed] = useState(false);
 
-  const [imageFailed, setImageFailed] = useState(false);
-  React.useEffect(() => setImageFailed(false), [media.poster, media.background]);
-  const posterUrl =
-    media.poster ||
-    media.background ||
-    '';
+  const artwork = useCardArtwork(media);
 
   const hasProgress = progress && progress.percentage > 2 && !progress.completed;
 
@@ -78,9 +74,9 @@ export const MediaCard: React.FC<MediaCardProps> = ({
           border: `1.5px solid ${colors.border.subtle}`,
         }}
       >
-        {posterUrl && !imageFailed ? (
-          <img src={posterUrl} alt="" loading="lazy" decoding="async"
-            onError={() => setImageFailed(true)}
+        {artwork.url ? (
+          <img key={artwork.url} src={artwork.url} alt="" loading="lazy" decoding="async"
+            onError={artwork.onError}
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
         ) : (
           <div style={{ height: '100%', display: 'grid', placeItems: 'center', padding: 20,

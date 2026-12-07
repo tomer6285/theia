@@ -31,6 +31,7 @@ export interface MediaItem {
   title: string;
   year?: string;
   poster?: string;
+  catalogPoster?: string;
   background?: string;
   description?: string;
   genres?: string[];

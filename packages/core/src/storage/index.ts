@@ -542,7 +542,7 @@ function isBackupEpisode(value: unknown): boolean {
 
 function isBackupMedia(value: unknown): value is MediaItem {
   if (!isRecord(value) || !isMedia(value)) return false;
-  return (['imdbId', 'tmdbId', 'year', 'poster', 'background', 'description', 'rating', 'runtime', 'status'] as const)
+  return (['imdbId', 'tmdbId', 'year', 'poster', 'catalogPoster', 'background', 'description', 'rating', 'runtime', 'status'] as const)
     .every(key => value[key] === undefined || typeof value[key] === 'string')
     && (['genres', 'cast', 'director', 'writer'] as const).every(key => value[key] === undefined
       || (Array.isArray(value[key]) && value[key].every((entry: unknown) => typeof entry === 'string')))

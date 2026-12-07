@@ -1,3 +1,4 @@
+import { imdbPosterUrl } from './animeMappings';
 import type { MediaItem } from '../types';
 
 // AniList IDs for the modern JoJo adaptation, in release order. Older OVAs,
@@ -28,7 +29,8 @@ export function groupAnimeSearchResults(items: MediaItem[]): MediaItem[] {
     type: 'series',
     year: '2012',
     // Cinemeta indexes the series-wide, title-bearing poster under this IMDb ID.
-    poster: 'https://images.metahub.space/poster/medium/tt2359704/img',
+    catalogPoster: imdbPosterUrl('tt2359704'),
+    poster: parts[0].media.poster,
     animeParts: parts.map(({ label, media }) => ({ label, media })),
   };
   const memberIds = new Set(parts.map(part => part.media.id));
