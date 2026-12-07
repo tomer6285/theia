@@ -220,3 +220,53 @@ describe('watch sync', () => {
   });
 
 });
+
+it('syncs matched anime progress both ways under the same local episode key', async () => {
+  vi.resetModules();
+  const { configureTrakt, connectTrakt, disconnectTrakt, finishTraktAuthorization, syncTrakt, theiaStore, trackTraktPlayback } =
+    await import('../src/storage');
+  const media: MediaItem = { id: 'anilist:1', title: 'Cowboy Bebop', type: 'series', anime: { aniListId: '1' } };
+  const episode = { id: 'anilist:1:1:2', season: 1, episode: 2, title: 'Stray Dog Strut' };
+  const date = new Date(Date.now() - 1000).toISOString();
+  const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
+    const { pathname } = new URL(String(input));
+    if (pathname === '/oauth/token') return Response.json({ access_token: 'access', refresh_token: 'refresh', expires_in: 3600 });
+    if (pathname === '/users/settings') return Response.json({ user: { ids: { slug: 'anime-example' } } });
+    if (pathname === '/sync/last_activities') return Response.json({ all: date });
+    if (pathname === '/sync/playback') return Response.json([{
+      id: 1, show: { title: media.title, ids: { imdb: 'tt0213338', trakt: 1 } },
+      episode: { season: 1, number: 2, ids: { trakt: 2 } }, progress: 42, paused_at: date,
+    }]);
+    if (pathname === '/sync/favorites' || pathname === '/sync/history') return Response.json([]);
+    if (pathname === '/scrobble/pause') {
+      expect(JSON.parse(String(init?.body))).toEqual({
+        show: { ids: { imdb: 'tt0213338' } }, episode: { season: 1, number: 2 }, progress: 60,
+      });
+      return Response.json({});
+    }
+    throw new Error(`Unexpected Trakt request: ${pathname}`);
+  });
+  const redirectUri = 'https://example.com/';
+  await configureTrakt({
+    clientId: 'client-id', redirectUri, credentials: memoryStorage(), storage: memoryStorage(), fetch,
+    authorize: async () => undefined,
+    makeProof: async () => ({ state: 'correct', verifier: 'verifier', challenge: 'challenge' }),
+  });
+  try {
+    theiaStore.getState().updateProgress({
+      ...sample, updatedAt: 1, mediaId: 'tt0213338', episodeId: 'tt0213338:1:2', season: 1, episode: 2,
+    }, { id: 'tt0213338', title: media.title, type: 'series' });
+    await connectTrakt();
+    await finishTraktAuthorization(redirectUri + '?code=code&state=correct');
+    await syncTrakt();
+    expect(theiaStore.getState().history.map(item => item.progress.episodeId)).toEqual([episode.id]);
+    expect(theiaStore.getState().getProgress(media.id, episode.id)?.percentage).toBe(42);
+
+    trackTraktPlayback('pause', { ...media, id: 'anilist:21', anime: { aniListId: '21' } }, episode, 60);
+    trackTraktPlayback('pause', media, episode, 60);
+    await syncTrakt();
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/scrobble/pause'))).toHaveLength(1);
+  } finally {
+    await disconnectTrakt();
+  }
+});

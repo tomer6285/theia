@@ -37,12 +37,14 @@ export default function PlayerScreen() {
     setError('');
     try {
       const streams = await providerManager.resolveStreams({
+        ...(session.media.anime && { anime: session.media.anime }),
         imdbId: session.media.imdbId || session.media.id, tmdbId: session.media.tmdbId,
         type: session.media.type, title: session.media.title,
         season: nextEpisode.season, episode: nextEpisode.episode, signal: controller.signal,
       });
       if (controller.signal.aborted) return;
-      if (streams[0]) setSession({ media: session.media, stream: streams[0], episode: nextEpisode });
+      const stream = session.stream.audio ? streams.find(item => item.audio === session.stream.audio) : streams[0];
+      if (stream) setSession({ media: session.media, stream, episode: nextEpisode });
       else setError('No servers found for the next episode.');
     } catch {
       if (!controller.signal.aborted) setError('Could not load the next episode.');

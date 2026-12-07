@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppState, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av';
 import { WebView } from 'react-native-webview';
-import { refreshTraktResume, theiaStore, traktResumePosition, isTraktConnected } from '@theia/core';
+import { parseSubtitles, proxyResourceUrl, refreshTraktResume, theiaStore, traktResumePosition, isTraktConnected, type SubtitleCue } from "@theia/core";
 import { VideoPlayerProps } from './types';
 
 /** Native playback uses Expo's video engine; provider embeds use an isolated WebView. */
@@ -16,6 +16,29 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
     volume: theiaStore.getState().settings.volume / 100,
     muted: theiaStore.getState().settings.muted,
   }));
+  const [subtitleCues, setSubtitleCues] = useState<SubtitleCue[]>([]);
+  const [caption, setCaption] = useState('');
+  const preferences = theiaStore.getState().settings;
+  const subtitle = media.anime && stream.audio === 'sub'
+    ? preferences.preferredSubtitles.map(language => stream.subtitles?.find(track => track.language === language)).find(Boolean)
+      ?? stream.subtitles?.find(track => track.isDefault)
+      ?? stream.subtitles?.find(track => track.language === 'en')
+    : undefined;
+  useEffect(() => {
+    setCaption('');
+    setSubtitleCues([]);
+    if (!subtitle) return;
+    const controller = new AbortController();
+    void (async () => {
+      const referer = stream.headers?.Referer || new URL(stream.url).origin + '/';
+      const url = proxyResourceUrl(subtitle.url, referer);
+      const response = await fetch(url, { signal: controller.signal, headers: url === subtitle.url ? stream.headers : undefined });
+      if (!response.ok) return;
+      const cues = parseSubtitles(await response.text());
+      if (!controller.signal.aborted) setSubtitleCues(cues);
+    })().catch(() => {});
+    return () => controller.abort();
+  }, [subtitle, stream]);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const profileId = useRef(theiaStore.getState().activeProfileId).current;
@@ -61,6 +84,11 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
     latest.current = status;
     const position = status.positionMillis / 1000;
     const duration = status.durationMillis / 1000;
+    if (subtitleCues.length) {
+      const time = position - preferences.subtitleOffset / 1000;
+      setCaption(subtitleCues.filter(cue => time >= cue.start && time < cue.end)
+        .map(cue => cue.text.replace(/<[^>]*>/g, '')).join('\n'));
+    }
     if (force) scrobble('stop', position, duration);
     else if (status.didJustFinish) scrobble('end', position, duration);
     else if (status.isPlaying) {
@@ -100,6 +128,9 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
           shouldPlay={autoPlay && resumeReady} positionMillis={Math.max(0, start.current) * 1000}
           onPlaybackStatusUpdate={status => save(status)} onError={() => setError('This stream could not be played. Try again or choose another server.')} />
       )}
+      {caption ? <View pointerEvents="none" style={styles.captions}>
+        <Text style={styles.caption}>{caption}</Text>
+      </View> : null}
       {onBack && <Pressable accessibilityRole="button" accessibilityLabel="Back to details"
         style={styles.back} onPress={onBack}><Text style={styles.text}>‹ Back</Text></Pressable>}
       {error ? <View style={styles.error} accessibilityRole="alert">
@@ -117,6 +148,9 @@ export default VideoPlayerNative;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
   video: { flex: 1, width: '100%', height: '100%', backgroundColor: '#000' },
+  captions: { position: 'absolute', bottom: '12%', left: '8%', right: '8%', alignItems: 'center' },
+  caption: { color: '#fff', backgroundColor: '#000c', paddingHorizontal: 8, paddingVertical: 4,
+    fontSize: 18, textAlign: 'center' },
   back: { position: 'absolute', top: 16, left: 16, padding: 14, borderRadius: 14, backgroundColor: '#18181bcc' },
   text: { color: '#fff', fontSize: 16 },
   error: { position: 'absolute', top: '30%', left: '15%', right: '15%', padding: 24, borderRadius: 16, backgroundColor: '#18181b', gap: 16 },

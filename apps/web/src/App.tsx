@@ -34,9 +34,11 @@ const ViewerApp: React.FC = () => {
   const playbackRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => nextController.current?.abort(), []);
   const [activeTab, setActiveTab] = useState<TabType>('home');
+  const [animeQuery, setAnimeQuery] = useState<string>();
   const [homeResetKey, setHomeResetKey] = useState(0);
   const handleChangeTab = (tab: TabType) => {
     if (tab === 'home' && activeTab === 'home') {
+      setAnimeQuery(undefined);
       setHomeResetKey((key) => key + 1);
     }
     setActiveTab(tab);
@@ -48,6 +50,13 @@ const ViewerApp: React.FC = () => {
     setResumeImmediately(false);
     setSelectedMedia(media);
     setSelectedEpisodeId(episodeId);
+  };
+
+  const handleSearchAnime = (query: string) => {
+    setSelectedMedia(null);
+    setAnimeQuery(query);
+    setHomeResetKey(key => key + 1);
+    setActiveTab('home');
   };
 
   // Active playing stream session
@@ -84,7 +93,7 @@ const ViewerApp: React.FC = () => {
 
   const handleNextEpisode = async () => {
     if (nextLoading || !activePlayingSession?.episode || !activePlayingSession.media.episodes) return;
-    const { media, episode } = activePlayingSession;
+    const { media, episode, stream: currentStream } = activePlayingSession;
     const episodes = media.episodes!;
     const index = episodes.findIndex((item) => item.id === episode.id);
     const next = episodes[index + 1];
@@ -96,12 +105,14 @@ const ViewerApp: React.FC = () => {
     setNextError('');
     try {
       const streams = await providerManager.resolveStreams({
+        ...(media.anime && { anime: media.anime }),
         imdbId: media.imdbId || media.id, tmdbId: media.tmdbId, type: media.type,
         season: next.season, episode: next.episode, title: media.title, signal: controller.signal,
       });
       if (controller.signal.aborted) return;
-      if (!streams.length) { setNextError('No servers found for the next episode. Please try again.'); return; }
-      setActivePlayingSession({ media, episode: next, stream: streams[0], availableStreams: streams });
+      const stream = currentStream.audio ? streams.find(item => item.audio === currentStream.audio) : streams[0];
+      if (!stream) { setNextError('No servers found for the next episode. Please try again.'); return; }
+      setActivePlayingSession({ media, episode: next, stream, availableStreams: streams });
     } catch {
       if (!controller.signal.aborted) setNextError('Could not load the next episode. Please try again.');
     } finally {
@@ -154,6 +165,7 @@ const ViewerApp: React.FC = () => {
       {activeTab === 'home' && (
         <HomeView
           key={homeResetKey}
+          animeQuery={animeQuery}
           onSelectMedia={handleSelectMedia}
           onQuickPlay={handleSelectMedia}
         />
@@ -161,6 +173,7 @@ const ViewerApp: React.FC = () => {
 
       {activeTab === 'movies' && (
         <MoviesView
+          onSearchAnime={handleSearchAnime}
           onSelectMedia={handleSelectMedia}
           onQuickPlay={handleSelectMedia}
         />
@@ -168,6 +181,7 @@ const ViewerApp: React.FC = () => {
 
       {activeTab === 'shows' && (
         <ShowsView
+          onSearchAnime={handleSearchAnime}
           onSelectMedia={handleSelectMedia}
           onQuickPlay={handleSelectMedia}
         />
@@ -204,6 +218,7 @@ const ViewerApp: React.FC = () => {
           isOpen={true}
           onClose={() => setSelectedMedia(null)}
           onPlay={handleStartPlay}
+          onSearchAnime={handleSearchAnime}
         />
       )}
     </main>

@@ -189,3 +189,34 @@ input:focus-visible, textarea:focus-visible { outline-offset: 2px; }
   .player-topbar { padding-right: 54px; }
   .player-quick-actions { margin-right: 0 !important; }
 }
+
+.theia-search-input::-webkit-search-cancel-button { display: none; }
+.search-catalog { position: relative; display: flex; flex: none; align-items: center; margin-left: 10px; padding-left: 5px; }
+.search-catalog::before { content: ''; position: absolute; left: 0; height: 18px; width: 1px; background: #3f3f46; pointer-events: none; }
+.search-catalog select {
+  appearance: none;
+  min-height: 40px;
+  padding: 0 20px 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #c4c4ce;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.search-catalog select:hover { color: #f4f4f5; }
+.search-catalog select option { background: #1c1c22; color: #f4f4f5; }
+.search-catalog::after {
+  content: '';
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid #a1a1aa;
+  border-bottom: 1.5px solid #a1a1aa;
+  transform: translateY(-75%) rotate(45deg);
+  pointer-events: none;
+}
+.anime-search-link { margin: 0 0 16px; padding: 8px 0; border: 0; color: #67e8f9; background: none; cursor: pointer; }

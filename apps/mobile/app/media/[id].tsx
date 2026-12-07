@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useWatchState } from '@theia/ui';
-import { theiaStore, MediaItem, cinemeta, providerManager, StreamSource, Episode } from '@theia/core';
+import { theiaStore, MediaItem, getMediaDetails, providerManager, StreamSource, Episode } from '@theia/core';
 
 export default function MediaDetailScreen() {
   const router = useRouter();
@@ -24,16 +24,17 @@ export default function MediaDetailScreen() {
   const [resolving, setResolving] = useState(false);
   const [hasResolved, setHasResolved] = useState(false);
   const [pendingPlay, setPendingPlay] = useState(false);
+  const [animeAudio, setAnimeAudio] = useState<'sub' | 'dub'>('sub');
   const [streams, setStreams] = useState<StreamSource[]>([]);
   const resolveController = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     setLoading(true);
-    void cinemeta.getDetails(initialItem.id, initialItem.type).then((details) => {
-      if (active) { if (details) setMedia(details); setLoading(false); }
+    void getMediaDetails(initialItem, controller.signal).catch(() => null).then(details => {
+      if (!controller.signal.aborted) { if (details) setMedia(details); setLoading(false); }
     });
-    return () => { active = false; resolveController.current?.abort(); };
+    return () => { controller.abort(); resolveController.current?.abort(); };
   }, [initialItem.id, initialItem.type]);
 
   const handlePlay = async (episode?: Episode) => {
@@ -48,14 +49,16 @@ export default function MediaDetailScreen() {
     setHasResolved(false);
     try {
       const result = await providerManager.resolveStreams({
+        ...(media.anime && { anime: media.anime }),
         imdbId: media.imdbId || media.id, tmdbId: media.tmdbId, type: media.type, title: media.title,
         season: ep?.season, episode: ep?.episode, signal: controller.signal,
       });
       if (controller.signal.aborted) return;
-      setStreams(result);
+      const available = media.anime ? result.filter(stream => stream.audio === animeAudio) : result;
+      setStreams(available);
       setHasResolved(true);
-      if (result[0]) router.push({ pathname: '/player', params: {
-        media: JSON.stringify(media), stream: JSON.stringify(result[0]), episode: ep ? JSON.stringify(ep) : undefined,
+      if (available[0]) router.push({ pathname: '/player', params: {
+        media: JSON.stringify(media), stream: JSON.stringify(available[0]), episode: ep ? JSON.stringify(ep) : undefined,
       } });
     } finally {
       if (!controller.signal.aborted) { setResolving(false); setPendingPlay(false); }
@@ -83,6 +86,15 @@ export default function MediaDetailScreen() {
             {media.year} • {media.rating ? `★ ${media.rating}` : ''} • {media.type.toUpperCase()}
           </Text>
 
+          {media.anime && <View style={{ flexDirection: 'row', gap: 16, marginBottom: 12 }}>
+            {(['sub', 'dub'] as const).map(audio => <TouchableOpacity key={audio} accessibilityRole="button"
+              accessibilityState={{ selected: animeAudio === audio }} disabled={resolving}
+              onPress={() => { setAnimeAudio(audio); setHasResolved(false); }}>
+              <Text style={{ color: animeAudio === audio ? '#67e8f9' : '#a1a1aa', paddingVertical: 8 }}>
+                {audio === 'sub' ? 'Subbed' : 'Dubbed'}
+              </Text>
+            </TouchableOpacity>)}
+          </View>}
           <TouchableOpacity
             style={[
               styles.playBtn,
@@ -112,6 +124,12 @@ export default function MediaDetailScreen() {
             )}
           </TouchableOpacity>
 
+          {!loading && media.anime && media.type === 'series' && !media.episodes?.length &&
+            <Text style={styles.description}>Episode information is unavailable for this series.</Text>}
+          {isNoStreams && !media.anime && <TouchableOpacity accessibilityRole="button"
+            onPress={() => router.dismissTo({ pathname: '/', params: { animeQuery: media.title } })}>
+            <Text style={styles.epPlayIcon}>Try Anime</Text>
+          </TouchableOpacity>}
           <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: favorite }}
             onPress={() => theiaStore.getState().toggleFavorite(media)} style={{ paddingVertical: 12 }}>
             <Text style={styles.epPlayIcon}>{favorite ? 'Remove from favorites' : 'Add to favorites'}</Text>

@@ -3,7 +3,7 @@ import { useWatchState } from '@theia/ui';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   MediaItem,
-  cinemeta,
+  getMediaDetails,
   providerManager,
   StreamSource,
   Episode,
@@ -33,6 +33,7 @@ interface MediaDetailModalProps {
   initialEpisodeId?: string;
   resumeImmediately?: boolean;
   onClose: () => void;
+  onSearchAnime?: (query: string) => void;
   onPlay: (media: MediaItem, stream: StreamSource, availableStreams: StreamSource[], episode?: Episode, initialTime?: number) => void;
 }
 
@@ -43,6 +44,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
   isOpen,
   onClose,
   onPlay,
+  onSearchAnime,
 }) => {
   useWatchState();
   const dialogRef = useModal(isOpen, onClose);
@@ -79,26 +81,28 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
       || item.episodes?.find((episode) => episode.season >= 1) || item.episodes?.[0];
     setSelectedEpisode(chooseEpisode(initialMedia));
     setDragY(0);
-    let isMounted = true;
+    const controller = new AbortController();
 
     async function loadFullMeta() {
       const needsDetails =
-        (!initialMedia.episodes && initialMedia.type === 'series') || !initialMedia.tmdbId;
+        initialMedia.anime
+          ? !initialMedia.anime.miruroId || (initialMedia.type === 'series' && !initialMedia.episodes)
+          : (!initialMedia.episodes && initialMedia.type === 'series') || !initialMedia.tmdbId;
 
       if (needsDetails) {
         setIsLoadingDetails(true);
-        const full = await cinemeta.getDetails(initialMedia.id, initialMedia.type);
-        if (isMounted && full) {
+        const full = await getMediaDetails(initialMedia, controller.signal).catch(() => null);
+        if (!controller.signal.aborted && full) {
           setMedia(full);
           setSelectedEpisode((current) => full.episodes?.find((episode) => episode.id === current?.id) || chooseEpisode(full));
         }
-        if (isMounted) setIsLoadingDetails(false);
+        if (!controller.signal.aborted) setIsLoadingDetails(false);
       }
     }
 
     loadFullMeta();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [initialMedia, initialEpisodeId]);
 
@@ -121,6 +125,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
     async function fetchStreams() {
       try {
         const query = {
+          ...(media.anime && { anime: media.anime }),
           imdbId: media.imdbId || media.id,
           tmdbId: media.tmdbId,
           type: media.type,
@@ -167,7 +172,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
       controller.abort();
       pendingPlayRef.current = false;
     };
-  }, [media.id, media.tmdbId, selectedEpisode?.id, isOpen, resolveAttempt, isLoadingDetails, resumeImmediately]);
+  }, [media.id, media.tmdbId, media.anime?.miruroId, selectedEpisode?.id, isOpen, resolveAttempt, isLoadingDetails, resumeImmediately]);
 
   if (!isOpen) return null;
 
@@ -532,6 +537,8 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
           {isNoStreamsAvailable && <div role="status" className="empty-state">
             <p>No servers are available for this title right now.</p>
             <TouchPill label="Try again" onClick={() => setResolveAttempt((count) => count + 1)} />
+            {!media.anime && onSearchAnime && <button className="anime-search-link" type="button"
+              onClick={() => onSearchAnime(media.title)}>Try Anime</button>}
           </div>}
           {/* Stream Quality / Server Options */}
           {streams.length > 0 && (

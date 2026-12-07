@@ -1,41 +1,35 @@
 import { useWatchState } from '@theia/ui';
 import React, { useState, useEffect } from 'react';
-import { MediaItem, cinemeta, theiaStore } from '@theia/core';
+import { MediaItem, searchCatalog, SearchCatalog, theiaStore } from '@theia/core';
 import { colors, SearchBar, MediaCard } from '@theia/ui';
 
 interface HomeViewProps {
+  animeQuery?: string;
   onSelectMedia?: (media: MediaItem) => void;
   onQuickPlay?: (media: MediaItem) => void;
 }
 
-export const HomeView: React.FC<HomeViewProps> = ({ onSelectMedia, onQuickPlay }) => {
+export const HomeView: React.FC<HomeViewProps> = ({ animeQuery, onSelectMedia, onQuickPlay }) => {
   useWatchState();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<MediaItem[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState(animeQuery ?? '');
+  const [catalog, setCatalog] = useState<SearchCatalog>(animeQuery ? 'anime' : 'screen');
+  const [result, setResult] = useState<{
+    query: string; catalog: SearchCatalog; items: MediaItem[]; animeMatch: boolean; error?: boolean;
+  }>();
+  const current = result?.query === searchQuery && result.catalog === catalog ? result : undefined;
+  const searchResults = current?.items ?? [];
+  const isLoading = Boolean(searchQuery.trim() && !current);
 
   useEffect(() => {
-    let isMounted = true;
-    async function performSearch() {
-      const q = searchQuery.trim();
-      if (!q) {
-        setSearchResults([]);
-        setIsLoading(false);
-        return;
-      }
-
-      setIsLoading(true);
-      const results = await cinemeta.search(q);
-      if (isMounted) {
-        setSearchResults(results);
-        setIsLoading(false);
-      }
-    }
-    performSearch();
-    return () => {
-      isMounted = false;
-    };
-  }, [searchQuery]);
+    if (!searchQuery.trim()) return;
+    const controller = new AbortController();
+    void searchCatalog(searchQuery, catalog, undefined, controller.signal).then(found => {
+      if (!controller.signal.aborted) setResult({ query: searchQuery, catalog, ...found });
+    }, () => {
+      if (!controller.signal.aborted) setResult({ query: searchQuery, catalog, items: [], animeMatch: false, error: true });
+    });
+    return () => controller.abort();
+  }, [searchQuery, catalog]);
 
   const hasSearch = searchQuery.trim().length > 0;
 
@@ -125,8 +119,15 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectMedia, onQuickPlay }
         <div style={{ width: '100%', marginTop: hasSearch ? 4 : 10 }}>
           <SearchBar
             initialValue={searchQuery}
-            onSearch={(q) => setSearchQuery(q)}
-            placeholder="Search movies, series, titles..."
+            onSearch={(q) => { if (q !== searchQuery) setResult(undefined); setSearchQuery(q); }}
+            placeholder={catalog === 'anime' ? 'Search anime…' : 'Search movies, series, titles...'}
+            trailingControl={<div className="search-catalog">
+              <select aria-label="Search catalog" value={catalog}
+                onChange={event => { setResult(undefined); setCatalog(event.target.value as SearchCatalog); }}>
+                <option value="screen">Movies &amp; TV</option>
+                <option value="anime">Anime</option>
+              </select>
+            </div>}
           />
         </div>
       </div>
@@ -154,6 +155,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectMedia, onQuickPlay }
             Results ({searchResults.length})
           </h2>
 
+          {catalog === 'screen' && (current?.animeMatch || searchResults.length === 0) && <button type="button" className="anime-search-link"
+            onClick={() => { setResult(undefined); setCatalog('anime'); }}>Search Anime</button>}
           {searchResults.length === 0 ? (
             <div
               style={{
@@ -166,7 +169,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectMedia, onQuickPlay }
               }}
             >
               <div style={{ fontSize: '32px', marginBottom: 8 }}>🔍</div>
-              No media found matching &ldquo;{searchQuery}&rdquo;.
+              {current?.error ? "Couldn’t reach the anime catalog. Try again shortly." : <>No media found matching &ldquo;{searchQuery}&rdquo;.</>}
             </div>
           ) : (
             <div className="media-grid">

@@ -5,6 +5,7 @@ export interface SearchBarProps {
   placeholder?: string;
   onSearch: (query: string) => void;
   debounceMs?: number;
+  trailingControl?: React.ReactNode;
   initialValue?: string;
   onFocus?: () => void;
   onBlur?: () => void;
@@ -15,6 +16,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   onSearch,
   debounceMs = 300,
   initialValue = '',
+  trailingControl,
   onFocus,
   onBlur,
 }) => {
@@ -104,6 +106,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             border: 'none',
             color: colors.text.primary,
             width: 32,
+            flexShrink: 0,
             height: 32,
             borderRadius: 16,
             fontSize: '16px',
@@ -121,6 +124,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           ✕
         </button>
       )}
+      {trailingControl}
     </div>
   );
 };
