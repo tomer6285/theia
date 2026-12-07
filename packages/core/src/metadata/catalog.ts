@@ -1,4 +1,5 @@
 import { cinemeta } from './cinemeta';
+import { groupAnimeSearchResults } from './animeCollections';
 import { miruro } from './miruro';
 import { isConfirmedAnime, loadAnimeIndex } from './animeMappings';
 import type { MediaItem, MediaType } from '../types';
@@ -15,7 +16,7 @@ export async function searchCatalog(query: string, catalog: SearchCatalog, type?
   if (!query.trim()) return { items: [], animeMatch: false };
   if (catalog === 'anime') {
     const items = await miruro.search(query.trim(), signal);
-    return { items: type ? items.filter(item => item.type === type) : items, animeMatch: false };
+    return { items: groupAnimeSearchResults(type ? items.filter(item => item.type === type) : items), animeMatch: false };
   }
   const results = await (type ? cinemeta.search(query, type) : cinemeta.search(query));
   const items = await filterScreenCatalog(results);

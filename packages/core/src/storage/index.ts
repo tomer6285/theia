@@ -549,6 +549,9 @@ function isBackupMedia(value: unknown): value is MediaItem {
     && (value.anime === undefined || (isRecord(value.anime)
       && (value.anime.aniListId === undefined || typeof value.anime.aniListId === 'string')
       && (value.anime.miruroId === undefined || typeof value.anime.miruroId === 'string')))
+    && (value.animeParts === undefined || (Array.isArray(value.animeParts) && value.animeParts.length > 0
+      && value.animeParts.every(part => isRecord(part) && typeof part.label === 'string'
+        && isRecord(part.media) && !('animeParts' in part.media) && isBackupMedia(part.media))))
     && (value.episodes === undefined || (Array.isArray(value.episodes) && value.episodes.every(isBackupEpisode)))
     && (value.seasons === undefined || (Array.isArray(value.seasons) && value.seasons.every(season =>
       isRecord(season) && Number.isInteger(season.season) && Array.isArray(season.episodes) && season.episodes.every(isBackupEpisode))));

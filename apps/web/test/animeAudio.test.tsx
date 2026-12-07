@@ -35,3 +35,30 @@ it('labels dubbed audio as unavailable for a sub-only episode', async () => {
   render(<MediaDetailModal media={anime} isOpen onClose={vi.fn()} onPlay={vi.fn()} />);
   expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'Dubbed unavailable' })).disabled).toBe(true);
 });
+
+it('resolves and plays the chosen part using its original media and episode IDs', async () => {
+  const first: MediaItem = {
+    ...anime, id: 'anilist:14719', title: "JoJo's Bizarre Adventure (TV)", anime: { miruroId: 'jojo-first' },
+    episodes: [{ id: 'anilist:14719:1:1', title: 'Phantom Blood', season: 1, episode: 1 }],
+  };
+  const stardust: MediaItem = {
+    ...anime, id: 'anilist:20474', title: 'Stardust Crusaders', anime: { miruroId: 'jojo-stardust' },
+    episodes: [{ id: 'anilist:20474:1:1', title: 'The Man Possessed by an Evil Spirit', season: 1, episode: 1 }],
+  };
+  const collection: MediaItem = {
+    id: 'anime-collection:jojo', title: "JoJo's Bizarre Adventure", type: 'series',
+    animeParts: [{ label: 'Parts 1–2', media: first }, { label: 'Part 3 · Stardust Crusaders', media: stardust }],
+  };
+  const resolve = vi.spyOn(providerManager, 'resolveStreams').mockResolvedValue([sub]);
+  const play = vi.fn();
+  render(<MediaDetailModal media={collection} isOpen onClose={vi.fn()} onPlay={play} />);
+  await screen.findByRole('button', { name: 'Dubbed unavailable' });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Parts' }), { target: { value: stardust.id } });
+  await screen.findByRole('button', { name: 'Dubbed unavailable' });
+  expect(screen.getByRole('heading', { name: collection.title })).toBeTruthy();
+  expect(resolve).toHaveBeenLastCalledWith(expect.objectContaining({
+    imdbId: stardust.id, anime: { miruroId: 'jojo-stardust' }, season: 1, episode: 1,
+  }));
+  fireEvent.click(screen.getByRole('button', { name: /Watch Now/ }));
+  expect(play).toHaveBeenCalledWith(stardust, sub, [sub], stardust.episodes![0], undefined);
+});

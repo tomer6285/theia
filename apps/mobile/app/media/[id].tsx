@@ -2,6 +2,8 @@ import { AddToWatchlist } from '../../src/watchlists';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
+  Modal,
+  Pressable,
   Text,
   Image,
   ScrollView,
@@ -14,11 +16,49 @@ import { useWatchState } from '@theia/ui';
 import { theiaStore, MediaItem, getMediaDetails, providerManager, StreamSource, Episode } from '@theia/core';
 
 export default function MediaDetailScreen() {
-  const router = useRouter();
   const params = useLocalSearchParams<{ id: string; item?: string; episodeId?: string }>();
+  let item: MediaItem = { id: params.id, title: '', type: 'movie' };
+  try { if (params.item) item = JSON.parse(params.item); } catch { /* use route fallback */ }
+  return <MediaParts key={item.id} item={item} episodeId={params.episodeId} />;
+}
+
+function MediaParts({ item, episodeId }: { item: MediaItem; episodeId?: string }) {
+  const [partId, setPartId] = useState<string>();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const parts = item.animeParts;
+  const part = parts?.find(entry => entry.media.id === partId) ?? parts?.[0];
+  return <MediaDetail key={part?.media.id ?? item.id} initialItem={part?.media ?? item}
+    libraryItem={part ? item : undefined} episodeId={part ? undefined : episodeId}
+    partsPicker={part && <>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Parts, ${part.label}`}
+        accessibilityState={{ expanded: pickerOpen }} style={styles.partsButton} onPress={() => setPickerOpen(true)}>
+        <Text style={styles.partsLabel}>Parts</Text>
+        <Text style={styles.partsText}>{part.label} ▾</Text>
+      </TouchableOpacity>
+      <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
+        <View style={styles.partsOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close parts"
+            onPress={() => setPickerOpen(false)} />
+          <View style={styles.partsMenu} accessibilityViewIsModal>
+            <Text style={styles.partsHeading}>Parts</Text>
+            <ScrollView>
+              {parts?.map(entry => <TouchableOpacity key={entry.media.id} accessibilityRole="button"
+                accessibilityState={{ selected: entry.media.id === part.media.id }}
+                style={styles.partOption} onPress={() => { setPartId(entry.media.id); setPickerOpen(false); }}>
+                <Text style={styles.partsText}>{entry.label}</Text>
+              </TouchableOpacity>)}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </>} />;
+}
+
+function MediaDetail({ initialItem, libraryItem, episodeId, partsPicker }: {
+  initialItem: MediaItem; libraryItem?: MediaItem; episodeId?: string; partsPicker?: React.ReactNode;
+}) {
+  const router = useRouter();
   const { favorites } = useWatchState();
-  let initialItem: MediaItem = { id: params.id, title: '', type: 'movie' };
-  try { if (params.item) initialItem = JSON.parse(params.item); } catch { /* use route fallback */ }
   const [media, setMedia] = useState<MediaItem>(initialItem);
   const [loading, setLoading] = useState(false);
   const [resolving, setResolving] = useState(false);
@@ -40,7 +80,8 @@ export default function MediaDetailScreen() {
     return () => { controller.abort(); resolveController.current?.abort(); };
   }, [initialItem.id, initialItem.type]);
 
-  const selectedEpisode = animeEpisode || media.episodes?.find(episode => episode.id === params.episodeId);
+  const resumeEpisodeId = episodeId ?? (media.anime ? theiaStore.getState().getProgress(media.id)?.episodeId : undefined);
+  const selectedEpisode = animeEpisode || media.episodes?.find(episode => episode.id === resumeEpisodeId);
   const defaultEpisode = media.episodes?.find(item => item.season >= 1) || media.episodes?.[0];
   const activeEpisode = selectedEpisode || defaultEpisode;
   const animeStreams = animeResult && animeResult.episodeId === activeEpisode?.id ? animeResult.streams : undefined;
@@ -99,7 +140,8 @@ export default function MediaDetailScreen() {
     }
   };
 
-  const favorite = favorites.some(item => item.id === media.id);
+  const libraryMedia = libraryItem ?? media;
+  const favorite = favorites.some(item => item.id === libraryMedia.id);
   const isNoStreams = media.anime ? animeStreams?.length === 0 : hasResolved && streams.length === 0;
   const audioUnavailable = Boolean(animeStreams?.length && !animeCandidates?.length);
 
@@ -119,7 +161,7 @@ export default function MediaDetailScreen() {
             {media.year} • {media.rating ? `★ ${media.rating}` : ''} • {media.type.toUpperCase()}
           </Text>
           <View style={styles.titleRow}>
-            <Text style={styles.title}>{media.title}</Text>
+            <Text style={styles.title}>{libraryMedia.title}</Text>
             {media.anime && <View style={styles.audioOptions} accessibilityLabel="Audio">
               {(['sub', 'dub'] as const).map(option => {
                 const label = option === 'sub' ? 'Subbed' : 'Dubbed';
@@ -135,6 +177,7 @@ export default function MediaDetailScreen() {
               })}
             </View>}
           </View>
+          {partsPicker}
           <TouchableOpacity
             style={[
               styles.playBtn,
@@ -177,11 +220,11 @@ export default function MediaDetailScreen() {
             <Text style={styles.epPlayIcon}>Try Anime</Text>
           </TouchableOpacity>}
           <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: favorite }}
-            onPress={() => theiaStore.getState().toggleFavorite(media)} style={{ paddingVertical: 12 }}>
+            onPress={() => theiaStore.getState().toggleFavorite(libraryMedia)} style={{ paddingVertical: 12 }}>
             <Text style={styles.epPlayIcon}>{favorite ? 'Remove from favorites' : 'Add to favorites'}</Text>
           </TouchableOpacity>
 
-          <AddToWatchlist key={media.id} media={media} />
+          <AddToWatchlist key={libraryMedia.id} media={libraryMedia} />
 
           {media.description && (
             <Text style={styles.description}>{media.description}</Text>
@@ -241,6 +284,15 @@ const styles = StyleSheet.create({
   info: {
     padding: 20,
   },
+  partsButton: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 12,
+    padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#3f3f46', backgroundColor: '#1c1c22' },
+  partsLabel: { color: '#a1a1aa', fontWeight: '600' },
+  partsText: { color: '#f4f4f5' },
+  partsOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#09090ba0' },
+  partsMenu: { width: '100%', maxWidth: 440, maxHeight: '75%', padding: 16, borderRadius: 14, borderWidth: 1,
+    borderColor: '#3f3f46', backgroundColor: '#1c1c22' },
+  partsHeading: { color: '#f4f4f5', fontSize: 18, fontWeight: '700', marginBottom: 8 },
+  partOption: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   audioOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, padding: 3, borderRadius: 10,
     borderWidth: 1, borderColor: '#27272a', backgroundColor: '#18181b' },

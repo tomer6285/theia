@@ -3,6 +3,7 @@ import { ProviderManager } from '../src/providers/manager';
 import { parseMiruroEpisodes, parseMiruroSearch, parseMiruroStreams } from '../src/metadata/miruro';
 import { animeFromTrakt, animeTraktMatch, isConfirmedAnime } from '../src/metadata/animeMappings';
 import { searchCatalog } from '../src/metadata/catalog';
+import { groupAnimeSearchResults } from '../src/metadata/animeCollections';
 
 const searchPage = `<script>data={items:[
 {id:"one-piece",external_ids:{anilist:["21"],mal:["21"]},title:{english:"One Piece"},format:"TV"},
@@ -83,4 +84,23 @@ describe('Miruro catalog', () => {
     expect(animeTraktMatch('21', 'series')).toBeUndefined();
     expect(animeFromTrakt('tt11737520', 'series')).toBeUndefined();
   });
+});
+
+it('groups the modern JoJo releases in order and leaves the spin-off separate', () => {
+  const make = (id: string, title: string, poster?: string) => ({
+    id: `anilist:${id}`, title, poster, type: 'series' as const, anime: { aniListId: id, miruroId: `miruro-${id}` },
+  });
+  const egypt = make('20799', 'Battle in Egypt');
+  const rohan = make('21776', 'Thus Spoke Rohan Kishibe');
+  const first = make('14719', "JoJo's Bizarre Adventure (TV)", 'https://cdn.example/jojo.jpg');
+  const ova = make('666', "JoJo's Bizarre Adventure");
+  const stardust = make('20474', 'Stardust Crusaders');
+
+  const [collection, ...others] = groupAnimeSearchResults([egypt, rohan, first, ova, stardust]);
+  expect(others).toEqual([rohan, ova]);
+  expect(collection).toMatchObject({
+    id: 'anime-collection:jojo', title: "JoJo's Bizarre Adventure", poster: first.poster,
+    animeParts: [{ media: first }, { media: stardust }, { media: egypt }],
+  });
+  expect(groupAnimeSearchResults([stardust, rohan])).toEqual([stardust, rohan]);
 });

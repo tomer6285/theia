@@ -23,7 +23,8 @@ export interface AnimeIdentity {
 
 export interface MediaItem {
   anime?: AnimeIdentity;
-  id: string; // IMDb ID (e.g., 'tt1375666')
+  animeParts?: { label: string; media: Omit<MediaItem, 'animeParts'> }[];
+  id: string; // Stable catalog ID, such as an IMDb ID or namespaced anime ID
   imdbId?: string;
   tmdbId?: string;
   type: MediaType;

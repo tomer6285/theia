@@ -1,6 +1,6 @@
 import { AddToWatchlist } from './Watchlists';
 import { useWatchState } from '@theia/ui';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   MediaItem,
   getMediaDetails,
@@ -37,8 +37,27 @@ interface MediaDetailModalProps {
   onPlay: (media: MediaItem, stream: StreamSource, availableStreams: StreamSource[], episode?: Episode, initialTime?: number) => void;
 }
 
-export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
+export const MediaDetailModal: React.FC<MediaDetailModalProps> = props => {
+  const collection = props.media.animeParts?.length ? props.media : undefined;
+  const [partId, setPartId] = useState<string>();
+  const picker = useRef<HTMLSelectElement>(null);
+  useLayoutEffect(() => { if (partId) picker.current?.focus(); }, [partId]);
+  const part = collection?.animeParts?.find(item => item.media.id === partId) ?? collection?.animeParts?.[0];
+  if (!collection || !part) return <MediaDetail {...props} />;
+  return <MediaDetail {...props} key={part.media.id} media={part.media} collection={collection}
+    resumeImmediately={false} initialEpisodeId={undefined}
+    partsPicker={<label className="anime-parts-picker">
+      <span>Parts</span>
+      <select ref={picker} value={part.media.id} onChange={event => setPartId(event.target.value)}>
+        {collection.animeParts?.map(item => <option key={item.media.id} value={item.media.id}>{item.label}</option>)}
+      </select>
+    </label>} />;
+};
+
+const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; partsPicker?: React.ReactNode }> = ({
   media: initialMedia,
+  collection,
+  partsPicker,
   initialEpisodeId,
   resumeImmediately = false,
   isOpen,
@@ -73,7 +92,9 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
   const pendingPlayRef = useRef(false);
 
   // Sync state
-  const isFav = theiaStore.getState().isFavorite(media.id);
+  const libraryMedia = collection ?? media;
+  const displayTitle = libraryMedia.title;
+  const isFav = theiaStore.getState().isFavorite(libraryMedia.id);
   const progress = theiaStore.getState().getProgress(media.id, selectedEpisode?.id);
   const canStartOver = Boolean(
     progress && !progress.completed && (progress.positionSeconds > 0 || progress.resumeByPercentage) && selectedStream,
@@ -196,7 +217,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
   };
 
   const handlePointerDownDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return;
+    if ((e.target as HTMLElement).closest('button, select, label')) return;
     startYRef.current = e.clientY;
     setIsDragging(true);
     try {
@@ -267,7 +288,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={media.title}
+        aria-label={displayTitle}
         tabIndex={-1}
         className="media-detail"
         style={{
@@ -414,7 +435,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
             </div>
             <div className="media-detail-title-row">
               <h1 style={{ margin: 0, fontSize: '26px', color: '#fff', fontWeight: 700, letterSpacing: '-0.5px' }}>
-                {media.title}
+                {displayTitle}
               </h1>
               {media.anime && <div className="anime-audio-options" role="group" aria-label="Audio">
                 {(['sub', 'dub'] as const).map(option => {
@@ -432,6 +453,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 
         {/* Content Body */}
         <div style={{ padding: '20px 24px 36px 24px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {partsPicker}
           <div className={canStartOver ? 'media-detail-actions has-start-over' : 'media-detail-actions'}>
             <button
               type="button"
@@ -525,7 +547,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
             {/* Favorite Heart Button */}
             <button
               type="button"
-              onClick={() => theiaStore.getState().toggleFavorite(media)}
+              onClick={() => theiaStore.getState().toggleFavorite(libraryMedia)}
               style={{
                 width: 44,
                 height: 44,
@@ -545,7 +567,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
               {isFav ? '♥' : '♡'}
             </button>
           </div>
-          <AddToWatchlist key={media.id} media={media} />
+          <AddToWatchlist key={libraryMedia.id} media={libraryMedia} />
 
           {media.type === 'series' && !selectedEpisode && <p role="status" style={{ color: colors.text.secondary }}>
             {isLoadingDetails ? 'Loading episode information…' : 'Episode information is unavailable for this series.'}
