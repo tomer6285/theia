@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { cinemeta, filterScreenCatalog, searchCatalog, MediaItem, MediaType, theiaStore } from '@theia/core';
-import { MediaCard, SearchBar, TouchPill, useWatchState } from '@theia/ui';
+import { MediaCard, SearchBar, TouchPill, usePosterFilter, useWatchState } from '@theia/ui';
 
 interface CatalogViewProps {
   type: MediaType;
@@ -59,11 +59,12 @@ function CatalogRail({ label, children }: { label: string; children: React.React
 }
 
 export function CatalogView({ type, onSelectMedia, onQuickPlay }: CatalogViewProps) {
-  useWatchState();
+  const { settings } = useWatchState();
   const [query, setQuery] = useState('');
   const [popular, setPopular] = useState<MediaItem[]>([]);
   const [more, setMore] = useState<MediaItem[]>([]);
-  const [results, setResults] = useState<MediaItem[]>([]);
+  const [matches, setResults] = useState<MediaItem[]>([]);
+  const { items: results, onArtworkUnavailable } = usePosterFilter(matches, settings.hideResultsWithoutPosters);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [searchLoading, setSearchLoading] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -94,6 +95,7 @@ export function CatalogView({ type, onSelectMedia, onQuickPlay }: CatalogViewPro
   }, [query, type, attempt]);
 
   const card = (item: MediaItem, rail = false) => <MediaCard key={item.id} media={item}
+    onArtworkUnavailable={rail ? undefined : onArtworkUnavailable}
     width={rail ? 160 : '100%'} onPress={() => onSelectMedia(item)} onQuickPlay={onQuickPlay}
     progress={theiaStore.getState().getProgress(item.id)}
     isFavorite={theiaStore.getState().isFavorite(item.id)}
@@ -111,7 +113,7 @@ export function CatalogView({ type, onSelectMedia, onQuickPlay }: CatalogViewPro
       {loading ? <div className="loading-state" role="status"><span className="loading-spinner" />Loading {searching ? 'results' : title.toLowerCase()}…</div>
         : searching ? <section className="catalog-section"><h2>Results <span className="result-count">{results.length}</span></h2>
           {results.length ? <div className="media-grid">{results.map((item) => card(item))}</div>
-            : <div className="empty-state"><h3>No matches found</h3><p>Try another title or check your connection.</p>
+            : <div className="empty-state"><h3>{matches.length ? "No results with posters" : "No matches found"}</h3><p>{matches.length ? "Try another title or turn off the poster filter in Settings." : "Try another title or check your connection."}</p>
               <TouchPill label="Try again" onClick={() => setAttempt(attempt + 1)} /></div>}
         </section>
         : popular.length || more.length ? <>{rail(`Popular ${title.toLowerCase()}`, popular)}{rail('More to explore', more)}</>

@@ -1,4 +1,4 @@
-import { useWatchState } from '@theia/ui';
+import { usePosterFilter, useWatchState } from '@theia/ui';
 import React, { useState, useEffect } from 'react';
 import { MediaItem, searchCatalog, SearchCatalog, theiaStore } from '@theia/core';
 import { colors, SearchBar, MediaCard } from '@theia/ui';
@@ -10,14 +10,16 @@ interface HomeViewProps {
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({ animeQuery, onSelectMedia, onQuickPlay }) => {
-  useWatchState();
+  const { settings } = useWatchState();
   const [searchQuery, setSearchQuery] = useState(animeQuery ?? '');
   const [catalog, setCatalog] = useState<SearchCatalog>(animeQuery ? 'anime' : 'screen');
   const [result, setResult] = useState<{
     query: string; catalog: SearchCatalog; items: MediaItem[]; error?: boolean;
   }>();
   const current = result?.query === searchQuery && result.catalog === catalog ? result : undefined;
-  const searchResults = current?.items ?? [];
+  const { items: searchResults, onArtworkUnavailable } = usePosterFilter(
+    current?.items, settings.hideResultsWithoutPosters,
+  );
   const isLoading = Boolean(searchQuery.trim() && !current);
 
   useEffect(() => {
@@ -167,7 +169,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ animeQuery, onSelectMedia, o
               }}
             >
               <div style={{ fontSize: '32px', marginBottom: 8 }}>🔍</div>
-              {current?.error ? "Couldn’t reach the anime catalog. Try again shortly." : <>No media found matching &ldquo;{searchQuery}&rdquo;.</>}
+              {current?.error ? "Couldn’t reach the anime catalog. Try again shortly." : current?.items.length ? "No results with posters." : <>No media found matching &ldquo;{searchQuery}&rdquo;.</>}
             </div>
           ) : (
             <div className="media-grid">
@@ -175,6 +177,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ animeQuery, onSelectMedia, o
                 <MediaCard
                   key={item.id}
                   media={item}
+                  onArtworkUnavailable={onArtworkUnavailable}
                   width="100%"
                   onPress={() => onSelectMedia?.(item)}
                   onQuickPlay={onQuickPlay}

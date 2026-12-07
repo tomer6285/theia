@@ -9,6 +9,7 @@ export interface MediaCardProps {
   progress?: WatchProgress;
   onPress: (media: MediaItem) => void;
   onToggleFavorite?: (media: MediaItem) => void;
+  onArtworkUnavailable?: (media: MediaItem) => void;
   onQuickPlay?: (media: MediaItem) => void;
   isFavorite?: boolean;
   width?: number | string;
@@ -21,13 +22,14 @@ export const MediaCard: React.FC<MediaCardProps> = ({
   onPress,
   onToggleFavorite,
   onQuickPlay,
+  onArtworkUnavailable,
   isFavorite = false,
   width = 170,
 }) => {
   const [isPressed, setIsPressed] = useState(false);
   const [isFavPressed, setIsFavPressed] = useState(false);
 
-  const artwork = useCardArtwork(media);
+  const artwork = useCardArtwork(media, onArtworkUnavailable);
 
   const hasProgress = progress && progress.percentage > 2 && !progress.completed;
 
@@ -75,7 +77,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
         }}
       >
         {artwork.url ? (
-          <img key={artwork.url} src={artwork.url} alt="" loading="lazy" decoding="async"
+          <img key={artwork.url} src={artwork.url} alt="" loading={onArtworkUnavailable ? "eager" : "lazy"} decoding="async"
             onError={artwork.onError}
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
         ) : (

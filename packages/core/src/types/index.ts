@@ -118,6 +118,7 @@ export interface UserSettings {
   proxyUrl: string;
   autoPlayNext: boolean;
   autoResume: boolean;
+  hideResultsWithoutPosters: boolean;
   volume: number; // player volume, 0–100
   muted: boolean;
   subtitleOffset: number; // in milliseconds
