@@ -1,5 +1,5 @@
 import React, { useId, useState, useSyncExternalStore } from 'react';
-import { connectTrakt, disconnectTrakt, reportTraktError, syncTrakt, traktStatus } from '@theia/core';
+import { connectTrakt, disconnectTrakt, reportTraktError, syncTrakt, theiaStore, traktStatus } from '@theia/core';
 import styles from './TraktSettings.module.css';
 
 export function TraktSettings() {
@@ -11,9 +11,10 @@ export function TraktSettings() {
   if (!status.available) return null;
 
   const run = async (action: () => Promise<void>) => {
+    const profileId = theiaStore.getState().activeProfileId;
     setBusy(true);
     try { await action(); }
-    catch (error) { reportTraktError(error); }
+    catch (error) { reportTraktError(error, profileId); }
     finally { setBusy(false); }
   };
 

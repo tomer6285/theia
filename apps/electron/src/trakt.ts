@@ -1,11 +1,16 @@
 import { app, BrowserWindow, ipcMain, net, safeStorage, type IpcMainInvokeEvent } from 'electron';
+import { createHash } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { authorizeTrakt } from './trakt-authorization';
 const methods = new Set(['GET', 'POST', 'DELETE']);
 
-export function installTraktHandlers(window: () => BrowserWindow | null, appDocument: () => string) {
+export function installTraktHandlers(
+  window: () => BrowserWindow | null,
+  appDocument: () => string,
+  windowLoaded: () => Promise<void>,
+) {
   const checkSender = (event: IpcMainInvokeEvent) => {
     const contents = window()?.webContents;
     const url = event.senderFrame && new URL(event.senderFrame.url);
@@ -17,21 +22,32 @@ export function installTraktHandlers(window: () => BrowserWindow | null, appDocu
 
   ipcMain.handle('trakt:credentials', async (event, operation: string, key: string, value?: string) => {
     checkSender(event);
-    const name = key === 'theia_trakt_sync_v1' ? 'trakt-session' : key === 'theia_trakt_sync_v1:oauth' ? 'trakt-oauth' : null;
+    let name: string | undefined;
+    if (key === 'theia_trakt_sync_v1') name = 'trakt-session';
+    if (key === 'theia_trakt_sync_v1:oauth') name = 'trakt-oauth';
+    if (/^theia_trakt_sync_v1\.profile\.(?:[0-9a-f]{2})+$/.test(key)) {
+      name = 'trakt-session-' + createHash('sha256').update(key).digest('hex');
+    }
     if (!name) throw new Error('Invalid credential key.');
     const file = join(app.getPath('userData'), name);
     if (operation === 'remove') { await rm(file, { force: true }); return; }
+    if (operation !== 'get' && (operation !== 'set' || typeof value !== 'string' || value.length > 16384)) {
+      throw new Error('Invalid credential operation.');
+    }
+    const encrypted = operation === 'get'
+      ? await readFile(file).catch(error => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+        throw error;
+      })
+      : null;
+    if (operation === 'get' && encrypted === null) return null;
+    // The system keyring may present a modal prompt on first access after an upgrade.
+    await windowLoaded();
     if (!safeStorage.isEncryptionAvailable() || (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) {
       throw new Error('Unlock or configure the system keyring to connect Trakt.');
     }
-    if (operation === 'get') {
-      try { return safeStorage.decryptString(await readFile(file)); }
-      catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-        throw error;
-      }
-    }
-    if (operation !== 'set' || typeof value !== 'string' || value.length > 16384) throw new Error('Invalid credential operation.');
+    if (encrypted !== null) return safeStorage.decryptString(encrypted);
+    if (typeof value !== 'string') throw new Error('Invalid credential value.');
     const temp = file + '.tmp';
     await writeFile(temp, safeStorage.encryptString(value), { mode: 0o600 });
     await rename(temp, file);

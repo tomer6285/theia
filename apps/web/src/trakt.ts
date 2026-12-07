@@ -1,5 +1,5 @@
 import {
-  configureTrakt, finishTraktAuthorization, reportTraktError, syncTrakt, type StorageAdapter,
+  configureTrakt, finishTraktAuthorization, reportTraktError, syncAllTrakt, type StorageAdapter,
 } from '@theia/core';
 
 const LOCAL_TRAKT_CLIENT_ID = 'y-JRGpmADrP8uVrOUDmS3Xwem35F58-HWBnKqpFHdPs';
@@ -60,9 +60,9 @@ export async function initializeTrakt() {
     for (const key of ['code', 'state', 'error', 'error_description']) url.searchParams.delete(key);
     const callback = location.href;
     history.replaceState(history.state, '', url);
-    await finishTraktAuthorization(callback).catch(reportTraktError);
+    await finishTraktAuthorization(callback).catch(() => { /* Core reports callback errors for the originating profile. */ });
   }
-  const refresh = () => { if (!document.hidden) void syncTrakt(); };
+  const refresh = () => { if (!document.hidden) void syncAllTrakt(); };
   document.addEventListener('visibilitychange', refresh);
   window.addEventListener('online', refresh);
 }
