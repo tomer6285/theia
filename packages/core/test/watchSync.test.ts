@@ -221,9 +221,9 @@ describe('watch sync', () => {
 
 });
 
-it('syncs matched anime progress both ways under the same local episode key', async () => {
+it.each(['default', 'secondary'])('syncs matched anime progress both ways for the %s profile', async (profile) => {
   vi.resetModules();
-  const { configureTrakt, connectTrakt, disconnectTrakt, finishTraktAuthorization, syncTrakt, theiaStore, trackTraktPlayback } =
+  const { addProfile, selectProfile, configureTrakt, connectTrakt, disconnectTrakt, finishTraktAuthorization, syncTrakt, theiaStore, trackTraktPlayback } =
     await import('../src/storage');
   const media: MediaItem = { id: 'anilist:1', title: 'Cowboy Bebop', type: 'series', anime: { aniListId: '1' } };
   const episode = { id: 'anilist:1:1:2', season: 1, episode: 2, title: 'Stray Dog Strut' };
@@ -252,6 +252,10 @@ it('syncs matched anime progress both ways under the same local episode key', as
     authorize: async () => undefined,
     makeProof: async () => ({ state: 'correct', verifier: 'verifier', challenge: 'challenge' }),
   });
+  if (profile === 'secondary') {
+    addProfile('Anime viewer');
+    selectProfile(theiaStore.getState().profiles[1].id);
+  }
   try {
     theiaStore.getState().updateProgress({
       ...sample, updatedAt: 1, mediaId: 'tt0213338', episodeId: 'tt0213338:1:2', season: 1, episode: 2,

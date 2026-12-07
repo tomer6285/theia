@@ -487,8 +487,8 @@ function ignoreMissing(error: unknown) {
 }
 
 async function pull(session: Connection) {
-  applying = true;
-  try { migrateTraktAnimeHistory(DEFAULT_PROFILE_ID); } finally { applying = false; }
+  session.applying = true;
+  try { migrateTraktAnimeHistory(session.profileId); } finally { session.applying = false; }
   const activities = await request(session, '/sync/last_activities');
   const activity = await activities.json();
   const activityStamp = typeof activity.all === 'string' ? activity.all : undefined;
