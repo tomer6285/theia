@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, net, safeStorage, type IpcMainInvokeEvent } from 'electron';
+import { createHash } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -21,7 +22,12 @@ export function installTraktHandlers(
 
   ipcMain.handle('trakt:credentials', async (event, operation: string, key: string, value?: string) => {
     checkSender(event);
-    const name = key === 'theia_trakt_sync_v1' ? 'trakt-session' : key === 'theia_trakt_sync_v1:oauth' ? 'trakt-oauth' : null;
+    let name: string | undefined;
+    if (key === 'theia_trakt_sync_v1') name = 'trakt-session';
+    if (key === 'theia_trakt_sync_v1:oauth') name = 'trakt-oauth';
+    if (/^theia_trakt_sync_v1\.profile\.(?:[0-9a-f]{2})+$/.test(key)) {
+      name = 'trakt-session-' + createHash('sha256').update(key).digest('hex');
+    }
     if (!name) throw new Error('Invalid credential key.');
     const file = join(app.getPath('userData'), name);
     if (operation === 'remove') { await rm(file, { force: true }); return; }

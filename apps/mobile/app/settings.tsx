@@ -7,16 +7,16 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
-  DEFAULT_PROFILE_ID, connectTrakt, describeWatchBackup, disconnectTrakt, exportWatchBackup, importWatchBackup,
+  connectTrakt, describeWatchBackup, disconnectTrakt, exportWatchBackup, importWatchBackup,
   readWatchBackup, reportTraktError, syncTrakt, traktStatus, WATCH_BACKUP_FILENAME,
 } from '@theia/core';
 
 export default function SettingsScreen() {
   const { activeProfileId } = useWatchState();
-  return <ViewerSettings key={activeProfileId} canUseTrakt={activeProfileId === DEFAULT_PROFILE_ID} />;
+  return <ViewerSettings key={activeProfileId} profileId={activeProfileId} />;
 }
 
-function ViewerSettings({ canUseTrakt }: { canUseTrakt: boolean }) {
+function ViewerSettings({ profileId }: { profileId: string }) {
   const router = useRouter();
   const status = useSyncExternalStore(traktStatus.subscribe, traktStatus.getState);
   const [busy, setBusy] = useState(false);
@@ -29,6 +29,8 @@ function ViewerSettings({ canUseTrakt }: { canUseTrakt: boolean }) {
     catch (error) { report(error); }
     finally { setBusy(false); }
   };
+
+  const reportTrakt = (error: unknown) => reportTraktError(error, profileId);
 
   const exportBackup = async () => {
     const data = exportWatchBackup();
@@ -62,14 +64,14 @@ function ViewerSettings({ canUseTrakt }: { canUseTrakt: boolean }) {
       <Button title="Cancel" onPress={() => setBackup(undefined)} />
     </>}
     {message ? <Text accessibilityLiveRegion="polite" style={{ color: '#fff' }}>{message}</Text> : null}
-    {canUseTrakt && status.available && <>
+    {status.available && <>
       <Text style={{ color: '#fff', fontSize: 20, fontWeight: 'bold' }}>Trakt watch sync</Text>
       {status.connected ? <>
         <Text style={{ color: '#fff' }}>{status.syncing ? 'Syncing…' : status.lastSync
           ? `Last synced ${new Date(status.lastSync).toLocaleString()}` : 'Connected to Trakt'}</Text>
-        <Button title="Sync now" disabled={busy || status.syncing} onPress={() => void run(syncTrakt, reportTraktError)} />
-        <Button title="Disconnect" disabled={busy} onPress={() => void run(disconnectTrakt, reportTraktError)} />
-      </> : <Button title="Connect Trakt" disabled={busy} onPress={() => void run(connectTrakt, reportTraktError)} />}
+        <Button title="Sync now" disabled={busy || status.syncing} onPress={() => void run(syncTrakt, reportTrakt)} />
+        <Button title="Disconnect" disabled={busy} onPress={() => void run(disconnectTrakt, reportTrakt)} />
+      </> : <Button title="Connect Trakt" disabled={busy} onPress={() => void run(connectTrakt, reportTrakt)} />}
       {!!status.error && <Text accessibilityLiveRegion="polite" style={{ color: '#fff' }}>{status.error}</Text>}
     </>}
   </ScrollView>;

@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { AppState, Linking } from 'react-native';
-import { configureTrakt, finishTraktAuthorization, reportTraktError, syncTrakt } from '@theia/core';
+import { configureTrakt, finishTraktAuthorization, reportTraktError, syncAllTrakt } from '@theia/core';
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 
@@ -27,12 +27,12 @@ export function initializeTrakt() {
   }).catch(reportTraktError);
   const receive = ({ url }: { url: string }) => {
     if (url.split('?')[0] !== redirectUri) return;
-    void ready.then(() => finishTraktAuthorization(url)).catch(reportTraktError);
+    void ready.then(() => finishTraktAuthorization(url)).catch(() => { /* Core reports callback errors for the originating profile. */ });
   };
   const links = Linking.addEventListener('url', receive);
   void Linking.getInitialURL().then(url => { if (url) receive({ url }); }).catch(reportTraktError);
   const lifecycle = AppState.addEventListener('change', state => {
-    if (state === 'active') void ready.then(syncTrakt);
+    if (state === 'active') void ready.then(syncAllTrakt);
   });
   return () => { links.remove(); lifecycle.remove(); };
 }
