@@ -22,13 +22,13 @@ export function groupAnimeSearchResults(items: MediaItem[]): MediaItem[] {
   }).sort((a, b) => a.order - b.order);
   if (parts.length < 2) return items;
 
-  const first = parts[0].media;
   const collection: MediaItem = {
     id: 'anime-collection:jojo',
     title: "JoJo's Bizarre Adventure",
     type: 'series',
     year: '2012',
-    poster: first.poster,
+    // Cinemeta indexes the series-wide, title-bearing poster under this IMDb ID.
+    poster: 'https://images.metahub.space/poster/medium/tt2359704/img',
     animeParts: parts.map(({ label, media }) => ({ label, media })),
   };
   const memberIds = new Set(parts.map(part => part.media.id));

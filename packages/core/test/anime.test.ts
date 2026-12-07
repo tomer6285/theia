@@ -99,7 +99,7 @@ it('groups the modern JoJo releases in order and leaves the spin-off separate', 
   const [collection, ...others] = groupAnimeSearchResults([egypt, rohan, first, ova, stardust]);
   expect(others).toEqual([rohan, ova]);
   expect(collection).toMatchObject({
-    id: 'anime-collection:jojo', title: "JoJo's Bizarre Adventure", poster: first.poster,
+    id: 'anime-collection:jojo', title: "JoJo's Bizarre Adventure", poster: 'https://images.metahub.space/poster/medium/tt2359704/img',
     animeParts: [{ media: first }, { media: stardust }, { media: egypt }],
   });
   expect(groupAnimeSearchResults([stardust, rohan])).toEqual([stardust, rohan]);
