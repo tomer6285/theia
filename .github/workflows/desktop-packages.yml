@@ -1,0 +1,157 @@
+name: Desktop package validation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/desktop-packages.yml
+      - .github/workflows/desktop-release.yml
+      - scripts/desktop-release*.cjs
+      - scripts/test-sparkle-upgrade.sh
+      - scripts/build-sparkle-update-helper.sh
+      - scripts/test-desktop-upgrade.cjs
+      - apps/electron/native/nsis-update-helper/**
+      - apps/electron/native/sparkle-update-helper/**
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.platform }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            arch: x64
+            runner: ubuntu-24.04
+            target: AppImage
+            artifacts: '*.AppImage'
+          - platform: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            target: AppImage
+            artifacts: '*.AppImage'
+          - platform: win
+            arch: x64
+            runner: windows-2025
+            target: nsis
+            artifacts: '*.exe'
+          - platform: win
+            arch: arm64
+            runner: windows-11-arm
+            target: nsis
+            artifacts: '*.exe'
+          - platform: mac
+            arch: x64
+            runner: macos-15-intel
+            target: dmg
+            artifacts: '*.dmg'
+          - platform: mac
+            arch: arm64
+            runner: macos-15
+            target: dmg
+            artifacts: '*.dmg'
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter=@theia/web --filter=@theia/electron
+      - uses: actions/setup-go@v5
+        if: matrix.platform == 'win'
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Build native Windows update helper
+        if: matrix.platform == 'win'
+        env:
+          GOARCH: ${{ matrix.arch == 'x64' && 'amd64' || 'arm64' }}
+          CGO_ENABLED: '0'
+        run: go build -trimpath -ldflags '-H windowsgui' -o apps/electron/native/nsis-update-helper/nsis-update-helper.exe apps/electron/native/nsis-update-helper/main_windows.go
+      - name: Package desktop app
+        working-directory: apps/electron
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          flags=()
+          if [[ "$PLATFORM" == win ]]; then
+            flags+=(-c.win.signAndEditExecutable=false)
+          fi
+          pnpm exec electron-builder "--$PLATFORM" "$TARGET" "--$ARCH" --publish never "${flags[@]}"
+      - name: Verify release manifests and draft inputs
+        if: matrix.platform == 'linux' && matrix.arch == 'x64'
+        run: node --test scripts/desktop-release.test.cjs
+      - name: Verify updater-enabled release packaging
+        if: matrix.platform != 'mac'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.platform == 'win' && 'nsis' || 'appimage' }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          export THEIA_UPDATE_PUBLIC_KEY="$(node -e 'process.stdout.write(require("node:crypto").generateKeyPairSync("ed25519").publicKey.export({ type: "spki", format: "pem" }))')"
+          tag="v$(node -p 'require("./apps/electron/package.json").version')"
+          node scripts/desktop-release.cjs build "$tag" "$TARGET" "$ARCH" desktop-package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: theia-${{ matrix.platform }}-${{ matrix.arch }}
+          path: apps/electron/release/${{ matrix.artifacts }}
+          if-no-files-found: error
+      - name: Install AppImage test dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0t64 libasound2t64
+      - name: Upgrade AppImage on next launch
+        if: matrix.platform == 'linux'
+        run: xvfb-run -a node scripts/test-desktop-upgrade.cjs
+      - name: Upgrade NSIS from Theia on next launch
+        if: matrix.platform == 'win'
+        run: node scripts/test-desktop-upgrade.cjs
+
+  sparkle:
+    name: Sparkle upgrade on ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: macos-15-intel
+          - arch: arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter=@theia/web --filter=@theia/electron
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Build Sparkle update helper
+        run: bash scripts/build-sparkle-update-helper.sh
+      - name: Verify updater-enabled macOS release packaging
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          export THEIA_UPDATE_PUBLIC_KEY="$(node -e 'process.stdout.write(require("node:crypto").generateKeyPairSync("ed25519").publicKey.export({ type: "spki", format: "pem" }))')"
+          tag="v$(node -p 'require("./apps/electron/package.json").version')"
+          node scripts/desktop-release.cjs build "$tag" mac "$ARCH" desktop-package
+      - name: Verify signed Sparkle update without Developer ID
+        run: bash scripts/test-sparkle-upgrade.sh
+      - name: Upgrade macOS from Theia on next launch
+        run: node scripts/test-desktop-upgrade.cjs

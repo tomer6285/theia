@@ -125,6 +125,57 @@ it('respects an explicit automatic-subtitles Off preference for external tracks'
 });
 
 describe('surface playback gestures', () => {
+  it('toggles fullscreen with a double-click without seeking or pausing', () => {
+    vi.useFakeTimers();
+    const fullscreenElement = vi.fn().mockReturnValue(null);
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: fullscreenElement });
+    try {
+      const exit = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal('PointerEvent', MouseEvent);
+      const { container } = render(<VideoPlayerWeb media={media} stream={stream} />);
+      const player = container.querySelector('.video-player')!;
+      const video = container.querySelector('video')!;
+      setupVideo(video);
+      video.currentTime = 40;
+      fireEvent.play(video);
+      vi.spyOn(player, 'getBoundingClientRect').mockReturnValue({
+        left: 0, top: 0, width: 1000, height: 500,
+      } as DOMRect);
+      const request = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(player, 'requestFullscreen', { value: request });
+      const click = () => {
+        for (const type of ['pointerdown', 'pointerup']) {
+          const event = new MouseEvent(type, { bubbles: true, clientX: 900, clientY: 250 });
+          Object.defineProperties(event, {
+            isPrimary: { value: true },
+            pointerType: { value: 'mouse' },
+          });
+          fireEvent(video, event);
+        }
+      };
+      const doubleClick = () => {
+        click();
+        act(() => { vi.advanceTimersByTime(100); });
+        click();
+        act(() => { vi.advanceTimersByTime(321); });
+      };
+
+      doubleClick();
+      expect(request).toHaveBeenCalledOnce();
+      expect(video.currentTime).toBe(40);
+      expect(video.pause).not.toHaveBeenCalled();
+
+      fullscreenElement.mockReturnValue(player);
+      Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
+      doubleClick();
+      expect(exit).toHaveBeenCalledOnce();
+    } finally {
+      Reflect.deleteProperty(document, 'fullscreenElement');
+      Reflect.deleteProperty(document, 'exitFullscreen');
+      vi.useRealTimers();
+    }
+  });
+
   it('pauses and resumes on empty space, excluding controls and open menus', () => {
     vi.useFakeTimers();
     try {
@@ -136,19 +187,32 @@ describe('surface playback gestures', () => {
       vi.spyOn(player, 'getBoundingClientRect').mockReturnValue({
         left: 0, top: 0, width: 1000, height: 500,
       } as DOMRect);
-      const tap = (target: Element) => {
-        const down = new MouseEvent('pointerdown', { bubbles: true, clientX: 500, clientY: 250 });
+      const tap = (target: Element, x = 500, pointerType = 'touch') => {
+        const down = new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: 250 });
         Object.defineProperty(down, 'isPrimary', { value: true });
+        const up = new MouseEvent('pointerup', { bubbles: true, clientX: x, clientY: 250 });
+        Object.defineProperty(up, 'pointerType', { value: pointerType });
         fireEvent(target, down);
-        fireEvent.pointerUp(target, { clientX: 500, clientY: 250 });
+        fireEvent(target, up);
         act(() => { vi.advanceTimersByTime(321); });
       };
+      const chrome = container.querySelector('.player-chrome')!;
       fireEvent.play(video);
       vi.mocked(video.pause).mockClear();
       vi.mocked(video.play).mockClear();
+      act(() => { vi.advanceTimersByTime(2000); });
+      for (const x of [100, 900]) {
+        expect(chrome.getAttribute('aria-hidden')).toBe('true');
+        tap(video, x);
+        expect(video.pause).not.toHaveBeenCalled();
+        expect(video.play).not.toHaveBeenCalled();
+        expect(chrome.getAttribute('aria-hidden')).toBe('false');
+        act(() => { vi.advanceTimersByTime(2000); });
+      }
+      expect(chrome.getAttribute('aria-hidden')).toBe('true');
       tap(video);
       expect(video.pause).toHaveBeenCalledTimes(1);
-      expect(container.querySelector('.player-chrome')?.classList.contains('is-hidden')).toBe(false);
+      expect(chrome.getAttribute('aria-hidden')).toBe('false');
       tap(container.querySelector('.player-footer')!);
       expect(video.play).toHaveBeenCalledTimes(1);
       fireEvent.play(video);
@@ -159,9 +223,11 @@ describe('surface playback gestures', () => {
       tap(video);
       expect(video.pause).toHaveBeenCalledTimes(1);
       fireEvent.click(getByRole('button', { name: 'Close server selector' }));
+      tap(video, 100, 'mouse');
+      expect(video.pause).toHaveBeenCalledTimes(2);
       fireEvent.click(getByRole('button', { name: 'Lock controls' }));
       tap(video);
-      expect(video.pause).toHaveBeenCalledTimes(1);
+      expect(video.pause).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }
@@ -253,6 +319,41 @@ describe('cinema controls', () => {
     expect(request).toHaveBeenCalledOnce();
     fireEvent(container.querySelector('.video-player')!, new Event('fullscreenerror', { bubbles: true }));
     expect(getByText(/Fullscreen could not start/)).toBeTruthy();
+  });
+
+  it('keeps the playback wrapper fullscreen when the episode player remounts', () => {
+    const fullscreenTargetRef = React.createRef<HTMLDivElement>();
+    const playback = (episodeKey: string) => (
+      <div ref={fullscreenTargetRef}>
+        <VideoPlayerWeb key={episodeKey} media={media} stream={stream} fullscreenTargetRef={fullscreenTargetRef} />
+      </div>
+    );
+    const { rerender, getByRole } = render(playback('first'));
+    const wrapper = fullscreenTargetRef.current!;
+    const firstPlayer = getByRole('region');
+    let fullscreenElement: Element | null = null;
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement });
+    const request = vi.fn(() => {
+      fullscreenElement = wrapper;
+      fireEvent(document, new Event('fullscreenchange'));
+      return Promise.resolve();
+    });
+    Object.defineProperty(wrapper, 'requestFullscreen', { value: request });
+
+    try {
+      fireEvent.click(getByRole('button', { name: 'Enter fullscreen' }));
+      expect(getByRole('button', { name: 'Exit fullscreen' })).toBeTruthy();
+
+      rerender(playback('second'));
+      expect(firstPlayer.isConnected).toBe(false);
+      expect(fullscreenTargetRef.current).toBe(wrapper);
+      expect(getByRole('button', { name: 'Exit fullscreen' })).toBeTruthy();
+      expect(request).toHaveBeenCalledOnce();
+    } finally {
+      if (originalDescriptor) Object.defineProperty(document, 'fullscreenElement', originalDescriptor);
+      else Reflect.deleteProperty(document, 'fullscreenElement');
+    }
   });
 
   it('uses native video fullscreen on iPhone Safari and tracks native exit', () => {

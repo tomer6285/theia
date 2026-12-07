@@ -1,4 +1,5 @@
 import { StreamSource, MediaItem, Episode, SubtitleTrack } from '@theia/core';
+import type { RefObject } from 'react';
 
 export type AspectRatioMode = 'fit' | 'fill' | '16:9';
 
@@ -9,6 +10,8 @@ export interface CompletionPolicy {
 }
 
 export interface VideoPlayerProps {
+  /** Optional web fullscreen target that can outlive an individual episode player. */
+  fullscreenTargetRef?: RefObject<HTMLDivElement>;
   completionPolicy?: Partial<CompletionPolicy>;
   stream: StreamSource;
   availableStreams?: StreamSource[];

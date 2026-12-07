@@ -11,25 +11,36 @@ import { LibraryView } from './components/LibraryView';
 import { SettingsView } from './components/SettingsView';
 import { MediaDetailModal } from './components/MediaDetailModal';
 import { ProfilePicker } from './components/HouseholdProfiles';
+import { DesktopUpdateBanner } from './components/DesktopUpdates';
 
 const getActiveProfileId = () => theiaStore.getState().activeProfileId;
 
 export const App: React.FC = () => {
   const [showPicker, setShowPicker] = useState(() => theiaStore.getState().profiles.length > 1);
   const activeProfileId = useSyncExternalStore(theiaStore.subscribe, getActiveProfileId);
-  if (showPicker) return <ProfilePicker onSelect={(id) => {
-    selectProfile(id);
-    setShowPicker(false);
-  }} />;
-  return <ViewerApp key={activeProfileId} />;
+  return <>
+    <DesktopUpdateBanner />
+    {showPicker ? <ProfilePicker onSelect={(id) => {
+      selectProfile(id);
+      setShowPicker(false);
+    }} /> : <ViewerApp key={activeProfileId} />}
+  </>;
 };
 
 const ViewerApp: React.FC = () => {
   const [nextLoading, setNextLoading] = useState(false);
   const [nextError, setNextError] = useState('');
   const nextController = useRef<AbortController | null>(null);
+  const playbackRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => nextController.current?.abort(), []);
   const [activeTab, setActiveTab] = useState<TabType>('home');
+  const [homeResetKey, setHomeResetKey] = useState(0);
+  const handleChangeTab = (tab: TabType) => {
+    if (tab === 'home' && activeTab === 'home') {
+      setHomeResetKey((key) => key + 1);
+    }
+    setActiveTab(tab);
+  };
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
   const [selectedEpisodeId, setSelectedEpisodeId] = useState<string>();
   const [resumeImmediately, setResumeImmediately] = useState(false);
@@ -108,10 +119,11 @@ const ViewerApp: React.FC = () => {
   // If playing, render fullscreen VideoPlayer
   if (activePlayingSession) {
     return (
-      <div style={{ position: 'fixed', inset: 0, zIndex: 1000, backgroundColor: '#000' }}>
+      <div ref={playbackRef} style={{ position: 'fixed', inset: 0, zIndex: 1000, backgroundColor: '#000' }}>
         <Suspense fallback={<div role="status" className="player-loading">Loading player…</div>}>
         <VideoPlayer
           key={activePlayingSession.episode?.id || activePlayingSession.media.id}
+          fullscreenTargetRef={playbackRef}
           media={activePlayingSession.media}
           stream={activePlayingSession.stream}
           availableStreams={activePlayingSession.availableStreams}
@@ -141,6 +153,7 @@ const ViewerApp: React.FC = () => {
     <main id="main-content" className="app-content" style={{ minHeight: '100%', flex: 1, backgroundColor: '#09090b', color: '#f4f4f5' }}>
       {activeTab === 'home' && (
         <HomeView
+          key={homeResetKey}
           onSelectMedia={handleSelectMedia}
           onQuickPlay={handleSelectMedia}
         />
@@ -178,7 +191,7 @@ const ViewerApp: React.FC = () => {
 
       <BottomNav
         activeTab={activeTab}
-        onChangeTab={(tab) => setActiveTab(tab)}
+        onChangeTab={handleChangeTab}
       />
 
       {/* Media Detail & Stream Resolver Modal with Swipe-down Dismiss */}

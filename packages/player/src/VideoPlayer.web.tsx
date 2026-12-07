@@ -5,7 +5,7 @@ import { useVideoSubtitles } from './useVideoSubtitles';
 import { preferredTrackIndex } from './languages';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import Hls from 'hls.js';
-import { theiaStore, proxyResourceUrl, refreshTraktResume, traktResumePosition, traktStatus, DEFAULT_PROFILE_ID } from '@theia/core';
+import { theiaStore, proxyResourceUrl, refreshTraktResume, traktResumePosition, isTraktConnected } from '@theia/core';
 import { colors, TouchSlider, SubtitleStepper } from '@theia/ui';
 import { VideoPlayerProps, AspectRatioMode } from './types';
 import { playerStyles, PlayerIcon } from './playerChrome';
@@ -23,6 +23,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   autoPlay = true,
   initialTime,
   completionPolicy,
+  fullscreenTargetRef,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -36,6 +37,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   };
   useEffect(() => () => { timers.current.forEach(clearTimeout); timers.current.clear(); }, []);
   const containerRef = useRef<HTMLDivElement>(null);
+  const fullscreenRef = fullscreenTargetRef ?? containerRef;
 
   // Player state
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -51,7 +53,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     const doc = document as SafariDocument;
     const video = videoRef.current as SafariVideo | null;
     const update = () => {
-      setIsFullscreen((doc.fullscreenElement ?? doc.webkitFullscreenElement) === containerRef.current
+      setIsFullscreen((doc.fullscreenElement ?? doc.webkitFullscreenElement) === fullscreenRef.current
         || !!video?.webkitDisplayingFullscreen);
       setFullscreenError(null);
     };
@@ -71,10 +73,10 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       video?.removeEventListener('webkitbeginfullscreen', update);
       video?.removeEventListener('webkitendfullscreen', update);
     };
-  }, [stream.format]);
-  const toggleFullscreen = async () => {
+  }, [fullscreenRef, stream.format]);
+  const toggleFullscreen = useCallback(async () => {
     const doc = document as SafariDocument;
-    const container = containerRef.current as SafariContainer | null;
+    const container = fullscreenRef.current as SafariContainer | null;
     const video = videoRef.current as SafariVideo | null;
     setFullscreenError(null);
     try {
@@ -88,7 +90,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     } catch {
       setFullscreenError('Fullscreen could not start. Try again or use another browser.');
     }
-  };
+  }, [fullscreenRef]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -336,13 +338,13 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   };
 
   // Keep delayed single taps in sync without resetting an active gesture on render.
-  const surfaceTapRef = useRef(() => {});
+  const surfaceTapRef = useRef<(togglePlayback: boolean) => void>(() => {});
 
   // Gesture Coordinator
   const coordinatorRef = useRef<GestureCoordinator | null>(null);
   useEffect(() => {
     coordinatorRef.current = new GestureCoordinator({
-      onToggleHUD: () => surfaceTapRef.current(),
+      onSingleTap: (togglePlayback) => surfaceTapRef.current(togglePlayback),
       onSeekDelta: (deltaSeconds) => {
         if (videoRef.current && !isLocked) {
           const target = Math.max(0, Math.min(duration, videoRef.current.currentTime + deltaSeconds));
@@ -366,6 +368,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       onScrubUpdate: (offset) => {
         setScrubOffset(offset);
       },
+      onDoubleClick: () => { void toggleFullscreen(); },
       onDoubleTapSeek: (direction) => {
         if (videoRef.current && !isLocked) {
           const delta = direction === 'forward' ? 10 : -10;
@@ -379,7 +382,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       onAspectCycle: handleCycleAspect,
     });
     return () => coordinatorRef.current?.dispose();
-  }, [duration, isLocked]);
+  }, [duration, isLocked, toggleFullscreen]);
 
   // Video event handlers
   const handleTimeUpdate = () => {
@@ -407,11 +410,11 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     }
   };
 
-  surfaceTapRef.current = () => {
+  surfaceTapRef.current = (togglePlayback) => {
     if (isLocked || isSubModalOpen || isStreamSelectorOpen || !videoRef.current) return;
     setIsHUDVisible(true);
     setHudActivity((value) => value + 1);
-    handleTogglePlay();
+    if (togglePlayback) handleTogglePlay();
   };
 
   // Capture shortcuts before focused buttons can turn Space into another click.
@@ -621,7 +624,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             const fromBeginning = initialTime === 0 || lastPosition.current?.key === mediaKey;
             const canResume = !fromBeginning && (initialTime !== undefined || theiaStore.getState().settings.autoResume);
             if (canResume) {
-              const connected = profileId === DEFAULT_PROFILE_ID && traktStatus.getState().connected;
+              const connected = isTraktConnected(profileId);
               if (connected) {
                 await refreshTraktResume(profileId);
                 if (request !== resumeRequest.current || videoRef.current !== video) return;

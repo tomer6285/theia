@@ -5,6 +5,7 @@ interface Window {
     isElectron: boolean;
     platform: string;
     proxyUrl?: string;
+    updates?: import('./components/DesktopUpdates').DesktopUpdateApi;
     trakt?: {
       authorize: (url: string) => Promise<string | undefined>;
       cancelAuthorization?: () => Promise<void>;
