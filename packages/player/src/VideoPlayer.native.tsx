@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppState, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av';
 import { WebView } from 'react-native-webview';
-import { refreshTraktResume, theiaStore, traktResumePosition, traktStatus, DEFAULT_PROFILE_ID } from '@theia/core';
+import { refreshTraktResume, theiaStore, traktResumePosition, isTraktConnected } from '@theia/core';
 import { VideoPlayerProps } from './types';
 
 /** Native playback uses Expo's video engine; provider embeds use an isolated WebView. */
@@ -23,7 +23,7 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
   const start = useRef(initialTime ?? (theiaStore.getState().settings.autoResume && saved && !saved.completed
     ? saved.positionSeconds : 0));
   const video = useRef<Video>(null);
-  const usesTrakt = profileId === DEFAULT_PROFILE_ID && traktStatus.getState().connected;
+  const usesTrakt = isTraktConnected(profileId);
   const [resumeReady, setResumeReady] = useState(stream.format === 'embed' || (!saved?.resumeByPercentage && !usesTrakt));
   const preparing = useRef(false);
   const mounted = useRef(true);

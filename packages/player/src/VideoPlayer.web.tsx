@@ -5,7 +5,7 @@ import { useVideoSubtitles } from './useVideoSubtitles';
 import { preferredTrackIndex } from './languages';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import Hls from 'hls.js';
-import { theiaStore, proxyResourceUrl, refreshTraktResume, traktResumePosition, traktStatus, DEFAULT_PROFILE_ID } from '@theia/core';
+import { theiaStore, proxyResourceUrl, refreshTraktResume, traktResumePosition, isTraktConnected } from '@theia/core';
 import { colors, TouchSlider, SubtitleStepper } from '@theia/ui';
 import { VideoPlayerProps, AspectRatioMode } from './types';
 import { playerStyles, PlayerIcon } from './playerChrome';
@@ -623,7 +623,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             const fromBeginning = initialTime === 0 || lastPosition.current?.key === mediaKey;
             const canResume = !fromBeginning && (initialTime !== undefined || theiaStore.getState().settings.autoResume);
             if (canResume) {
-              const connected = profileId === DEFAULT_PROFILE_ID && traktStatus.getState().connected;
+              const connected = isTraktConnected(profileId);
               if (connected) {
                 await refreshTraktResume(profileId);
                 if (request !== resumeRequest.current || videoRef.current !== video) return;

@@ -105,7 +105,7 @@ describe('watch sync', () => {
       selectProfile(theiaStore.getState().profiles[1].id);
       const samFavorite = { ...movie, id: 'tt56789' };
       theiaStore.getState().toggleFavorite(samFavorite);
-      await syncTrakt();
+      await syncTrakt(DEFAULT_PROFILE_ID);
       expect(theiaStore.getState().favorites).toEqual([samFavorite]);
       expect(theiaStore.getState().getProgress(movie.id)).toBeUndefined();
       selectProfile(DEFAULT_PROFILE_ID);
@@ -116,4 +116,107 @@ describe('watch sync', () => {
       await disconnectTrakt();
     }
   });
+
+  it('keeps two Trakt accounts isolated across profile switches, callbacks, and reloads', async () => {
+    vi.resetModules();
+    let core = await import('../src/storage');
+    const { DEFAULT_PROFILE_ID } = core;
+    const credentials = memoryStorage();
+    const storage = memoryStorage();
+    const household = memoryStorage();
+    await core.setStorageAdapter(household);
+
+    const samMovie = { ...movie, id: 'tt56789', title: 'Another movie' };
+    const remote = { primary: movie, sam: samMovie };
+    const pushed: unknown[] = [];
+    const scrobbled: unknown[] = [];
+    const redirectUri = 'https://example.com/';
+    const pausedAt = new Date(Date.now() - 60_000).toISOString();
+    let state = 0;
+    const config = {
+      clientId: 'client-id', redirectUri, credentials, storage,
+      makeProof: async () => ({ state: String(++state), verifier: 'verifier', challenge: 'challenge' }),
+      authorize: async () => undefined,
+      fetch: vi.fn<typeof globalThis.fetch>(async (input, init) => {
+        const path = new URL(String(input)).pathname;
+        if (path === '/oauth/token') {
+          const { code } = JSON.parse(String(init?.body));
+          return Response.json({ access_token: code, refresh_token: code, expires_in: 3600 });
+        }
+        const account = new Headers(init?.headers).get('Authorization')?.replace('Bearer ', '');
+        if (account !== 'primary' && account !== 'sam') throw new Error('Unexpected account');
+        const item = remote[account];
+        if (path === '/users/settings') return Response.json({ user: { ids: { uuid: account } } });
+        if (path === '/sync/last_activities') return Response.json({ all: 'activity' });
+        if (path === '/sync/playback') return Response.json([{
+          id: 1, movie: { title: item.title, ids: { imdb: item.id, trakt: 1 } },
+          progress: 42, paused_at: pausedAt,
+        }]);
+        if (path === '/sync/favorites' && init?.method === 'POST') {
+          pushed.push({ account, body: JSON.parse(String(init.body)) });
+          return Response.json({});
+        }
+        if (path === '/sync/history' || path === '/sync/favorites') return Response.json([]);
+        if (path === '/scrobble/start') {
+          scrobbled.push({ account, body: JSON.parse(String(init?.body)) });
+          return Response.json({});
+        }
+        throw new Error(`Unexpected request: ${path}`);
+      }),
+    };
+
+    await core.configureTrakt(config);
+    core.theiaStore.getState().toggleFavorite(movie);
+    await core.connectTrakt();
+    await core.finishTraktAuthorization(`${redirectUri}?state=1&code=primary`);
+    core.addProfile('Sam');
+    const sam = core.theiaStore.getState().profiles[1].id;
+    core.selectProfile(sam);
+    expect(core.traktStatus.getState().connected).toBe(false);
+    core.theiaStore.getState().toggleFavorite(samMovie);
+    await core.connectTrakt();
+    core.selectProfile(DEFAULT_PROFILE_ID);
+
+    // A redirect can reload the app with the default profile selected.
+    await core.syncTrakt();
+    vi.resetModules();
+    core = await import('../src/storage');
+    await core.setStorageAdapter(household);
+    await core.configureTrakt(config);
+    await core.finishTraktAuthorization(`${redirectUri}?state=2&code=sam`);
+    try {
+      await core.syncAllTrakt();
+      expect(pushed).toEqual([
+        { account: 'primary', body: { movies: [{ ids: { imdb: movie.id } }] } },
+        { account: 'sam', body: { movies: [{ ids: { imdb: samMovie.id } }] } },
+      ]);
+      expect(core.theiaStore.getState().getProgress(movie.id)?.percentage).toBe(42);
+      expect(core.theiaStore.getState().getProgress(samMovie.id)).toBeUndefined();
+      core.trackTraktPlayback('start', samMovie, undefined, 42, sam);
+      await core.syncTrakt(sam);
+      expect(scrobbled).toEqual([{ account: 'sam', body: { movie: { ids: { imdb: samMovie.id } }, progress: 42 } }]);
+      core.selectProfile(sam);
+      expect(core.traktStatus.getState().connected).toBe(true);
+      expect(core.theiaStore.getState().getProgress(samMovie.id)?.percentage).toBe(42);
+      expect(core.theiaStore.getState().getProgress(movie.id)).toBeUndefined();
+      await core.syncAllTrakt();
+
+      vi.resetModules();
+      core = await import('../src/storage');
+      await core.setStorageAdapter(household);
+      await core.configureTrakt(config);
+      expect(core.isTraktConnected(sam)).toBe(true);
+      expect(core.isTraktConnected(DEFAULT_PROFILE_ID)).toBe(true);
+      core.selectProfile(sam);
+      await core.disconnectTrakt();
+      expect(core.traktStatus.getState().connected).toBe(false);
+      core.selectProfile(DEFAULT_PROFILE_ID);
+      expect(core.traktStatus.getState().connected).toBe(true);
+      expect(credentials.getItem('theia_trakt_sync_v1')).toContain('primary');
+    } finally {
+      await core.disconnectTrakt(sam);
+      await core.disconnectTrakt(DEFAULT_PROFILE_ID);
+    }
+  });
+
 });
