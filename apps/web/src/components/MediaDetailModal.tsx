@@ -1,6 +1,6 @@
 import { AddToWatchlist } from './Watchlists';
 import { useWatchState } from '@theia/ui';
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   MediaItem,
   getMediaDetails,
@@ -41,15 +41,13 @@ interface MediaDetailModalProps {
 export const MediaDetailModal: React.FC<MediaDetailModalProps> = props => {
   const collection = props.media.animeParts?.length ? currentAnimeCollection(props.media) : undefined;
   const [partId, setPartId] = useState<string>();
-  const picker = useRef<HTMLSelectElement>(null);
-  useLayoutEffect(() => { if (partId) picker.current?.focus(); }, [partId]);
   const part = collection?.animeParts?.find(item => item.media.id === partId) ?? collection?.animeParts?.[0];
   if (!collection || !part) return <MediaDetail {...props} />;
-  return <MediaDetail {...props} key={part.media.id} media={part.media} collection={collection}
+  return <MediaDetail {...props} media={part.media} collection={collection}
     resumeImmediately={false} initialEpisodeId={undefined}
     partsPicker={<label className="anime-parts-picker">
       <span>Parts</span>
-      <select ref={picker} value={part.media.id} onChange={event => setPartId(event.target.value)}>
+      <select value={part.media.id} onChange={event => setPartId(event.target.value)}>
         {collection.animeParts?.map(item => <option key={item.media.id} value={item.media.id}>{item.label}</option>)}
       </select>
     </label>} />;
@@ -70,6 +68,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
   const dialogRef = useModal(isOpen, onClose);
   const [resolveAttempt, setResolveAttempt] = useState(0);
   const [media, setMedia] = useState<MediaItem>(initialMedia);
+  const isChangingPart = media.id !== initialMedia.id;
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [isResolvingStreams, setIsResolvingStreams] = useState(false);
   const [hasResolvedStreams, setHasResolvedStreams] = useState(false);
@@ -98,7 +97,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
   const isFav = theiaStore.getState().isFavorite(libraryMedia.id);
   const progress = theiaStore.getState().getProgress(media.id, selectedEpisode?.id);
   const canStartOver = Boolean(
-    progress && !progress.completed && (progress.positionSeconds > 0 || progress.resumeByPercentage) && selectedStream,
+    !isChangingPart && progress && !progress.completed && (progress.positionSeconds > 0 || progress.resumeByPercentage) && selectedStream,
   );
 
   // Fetch full details if episodes/cast/tmdbId are missing
@@ -109,6 +108,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
       || item.episodes?.find((episode) => episode.season >= 1) || item.episodes?.[0];
     setSelectedEpisode(chooseEpisode(initialMedia));
     setDragY(0);
+    setIsEpisodeSheetOpen(false);
     const controller = new AbortController();
 
     async function loadFullMeta() {
@@ -139,16 +139,15 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
     setStreams([]);
     setSelectedStream(null);
     setHasResolvedStreams(false);
-    if (!isOpen || isLoadingDetails || (media.type === 'series' && !selectedEpisode)) {
+    setIsPendingPlay(false);
+    pendingPlayRef.current = false;
+    if (!isOpen || isChangingPart || isLoadingDetails || (media.type === 'series' && !selectedEpisode)) {
       setIsResolvingStreams(false);
       return;
     }
 
     const controller = new AbortController();
     setIsResolvingStreams(true);
-    setHasResolvedStreams(false);
-    setIsPendingPlay(false);
-    pendingPlayRef.current = false;
 
     async function fetchStreams() {
       try {
@@ -203,11 +202,12 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
       controller.abort();
       pendingPlayRef.current = false;
     };
-  }, [media.id, media.tmdbId, media.anime?.miruroId, selectedEpisode?.id, isOpen, resolveAttempt, isLoadingDetails, resumeImmediately]);
+  }, [media.id, media.tmdbId, media.anime?.miruroId, selectedEpisode?.id, isOpen, resolveAttempt, isLoadingDetails, isChangingPart, resumeImmediately]);
 
   if (!isOpen) return null;
 
   const handleStartPlayback = (startOver = false) => {
+    if (isChangingPart) return;
     if (selectedStream) {
       onPlay(media, selectedStream, availableStreams, selectedEpisode, startOver ? 0 : progress && !progress.completed ? progress.positionSeconds || undefined : undefined);
       onClose();
@@ -295,6 +295,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
         style={{
           width: '100%',
           maxHeight: '92vh',
+          minHeight: collection ? 'min(560px, 92vh)' : undefined,
           backgroundColor: colors.bg.surface,
           borderTopLeftRadius: 16,
           borderTopRightRadius: 16,
@@ -459,7 +460,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
             <button
               type="button"
               className="media-detail-play"
-              disabled={isNoStreamsAvailable || (media.type === 'series' && !selectedEpisode)}
+              disabled={isChangingPart || isNoStreamsAvailable || (media.type === 'series' && !selectedEpisode)}
               onClick={() => handleStartPlayback()}
               style={{
                 height: 44,
@@ -570,12 +571,12 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
           </div>
           <AddToWatchlist key={libraryMedia.id} media={libraryMedia} />
 
-          {media.type === 'series' && !selectedEpisode && <p role="status" style={{ color: colors.text.secondary }}>
-            {isLoadingDetails ? 'Loading episode information…' : 'Episode information is unavailable for this series.'}
-          </p>}
-          {selectedEpisode && (
-            <p style={{ margin: '-8px 0 0', fontSize: '14px', color: colors.text.secondary, lineHeight: 1.5 }}>
-              S{selectedEpisode.season} · E{selectedEpisode.episode} — {selectedEpisode.title}
+          {media.type === 'series' && (
+            <p role={selectedEpisode && !isChangingPart ? undefined : 'status'}
+              style={{ margin: '-8px 0 0', fontSize: '14px', color: colors.text.secondary, lineHeight: 1.5 }}>
+              {selectedEpisode && !isChangingPart
+                ? `S${selectedEpisode.season} · E${selectedEpisode.episode} — ${selectedEpisode.title}`
+                : isLoadingDetails || isChangingPart ? 'Loading episode information…' : 'Episode information is unavailable for this series.'}
             </p>
           )}
 

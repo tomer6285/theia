@@ -53,8 +53,13 @@ it('resolves and plays the chosen part using its original media and episode IDs'
   const play = vi.fn();
   render(<MediaDetailModal media={collection} isOpen onClose={vi.fn()} onPlay={play} />);
   await screen.findByRole('button', { name: 'Dubbed unavailable' });
-  fireEvent.change(screen.getByRole('combobox', { name: 'Parts' }), { target: { value: stardust.id } });
+  const dialog = screen.getByRole('dialog');
+  const picker = screen.getByRole('combobox', { name: 'Parts' });
+  picker.focus();
+  fireEvent.change(picker, { target: { value: stardust.id } });
   await screen.findByRole('button', { name: 'Dubbed unavailable' });
+  expect(screen.getByRole('dialog')).toBe(dialog);
+  expect(document.activeElement).toBe(picker);
   expect(screen.getByRole('heading', { name: collection.title })).toBeTruthy();
   expect(resolve).toHaveBeenLastCalledWith(expect.objectContaining({
     imdbId: stardust.id, anime: { miruroId: 'jojo-stardust' }, season: 1, episode: 1,
