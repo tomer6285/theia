@@ -74,7 +74,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       video?.removeEventListener('webkitendfullscreen', update);
     };
   }, [fullscreenRef, stream.format]);
-  const toggleFullscreen = async () => {
+  const toggleFullscreen = useCallback(async () => {
     const doc = document as SafariDocument;
     const container = fullscreenRef.current as SafariContainer | null;
     const video = videoRef.current as SafariVideo | null;
@@ -90,7 +90,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     } catch {
       setFullscreenError('Fullscreen could not start. Try again or use another browser.');
     }
-  };
+  }, [fullscreenRef]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -368,6 +368,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       onScrubUpdate: (offset) => {
         setScrubOffset(offset);
       },
+      onDoubleClick: () => { void toggleFullscreen(); },
       onDoubleTapSeek: (direction) => {
         if (videoRef.current && !isLocked) {
           const delta = direction === 'forward' ? 10 : -10;
@@ -381,7 +382,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       onAspectCycle: handleCycleAspect,
     });
     return () => coordinatorRef.current?.dispose();
-  }, [duration, isLocked]);
+  }, [duration, isLocked, toggleFullscreen]);
 
   // Video event handlers
   const handleTimeUpdate = () => {

@@ -125,6 +125,57 @@ it('respects an explicit automatic-subtitles Off preference for external tracks'
 });
 
 describe('surface playback gestures', () => {
+  it('toggles fullscreen with a double-click without seeking or pausing', () => {
+    vi.useFakeTimers();
+    const fullscreenElement = vi.fn().mockReturnValue(null);
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: fullscreenElement });
+    try {
+      const exit = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal('PointerEvent', MouseEvent);
+      const { container } = render(<VideoPlayerWeb media={media} stream={stream} />);
+      const player = container.querySelector('.video-player')!;
+      const video = container.querySelector('video')!;
+      setupVideo(video);
+      video.currentTime = 40;
+      fireEvent.play(video);
+      vi.spyOn(player, 'getBoundingClientRect').mockReturnValue({
+        left: 0, top: 0, width: 1000, height: 500,
+      } as DOMRect);
+      const request = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(player, 'requestFullscreen', { value: request });
+      const click = () => {
+        for (const type of ['pointerdown', 'pointerup']) {
+          const event = new MouseEvent(type, { bubbles: true, clientX: 900, clientY: 250 });
+          Object.defineProperties(event, {
+            isPrimary: { value: true },
+            pointerType: { value: 'mouse' },
+          });
+          fireEvent(video, event);
+        }
+      };
+      const doubleClick = () => {
+        click();
+        act(() => { vi.advanceTimersByTime(100); });
+        click();
+        act(() => { vi.advanceTimersByTime(321); });
+      };
+
+      doubleClick();
+      expect(request).toHaveBeenCalledOnce();
+      expect(video.currentTime).toBe(40);
+      expect(video.pause).not.toHaveBeenCalled();
+
+      fullscreenElement.mockReturnValue(player);
+      Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
+      doubleClick();
+      expect(exit).toHaveBeenCalledOnce();
+    } finally {
+      Reflect.deleteProperty(document, 'fullscreenElement');
+      Reflect.deleteProperty(document, 'exitFullscreen');
+      vi.useRealTimers();
+    }
+  });
+
   it('pauses and resumes on empty space, excluding controls and open menus', () => {
     vi.useFakeTimers();
     try {
