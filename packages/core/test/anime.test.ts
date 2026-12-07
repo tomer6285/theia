@@ -27,6 +27,12 @@ describe('Miruro catalog', () => {
       .toEqual(['anilist:21:1:1', 'anilist:21:1:1.5', 'anilist:21:1:2']);
   });
 
+  it('uses the cover URL returned by Miruro search', () => {
+    const poster = 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx14719-VT5dRzTBSZ0w.jpg';
+    const html = `items:[{id:"jojo",external_ids:{anilist:["14719"]},title:{english:"JoJo's Bizarre Adventure"},format:"TV",cover_url:"${poster}"}],entityItems:[]`;
+    expect(parseMiruroSearch(html)).toMatchObject([{ id: 'anilist:14719', poster }]);
+  });
+
   it('keeps both audio choices when the URL is shared and routes anime only to Miruro', async () => {
     const streams = parseMiruroStreams(episodePage);
     expect(streams).toMatchObject([

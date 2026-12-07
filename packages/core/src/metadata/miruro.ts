@@ -46,7 +46,8 @@ export function parseMiruroSearch(html: string): MediaItem[] {
       const year = /\b(?:seasonYear|year|season_year):\s*(\d{4})\b/.exec(row)?.[1];
       items.set(id, {
         id, title, year, type: field(row, 'format')?.toUpperCase() === 'MOVIE' ? 'movie' : 'series',
-        poster: urlFor(field(row, 'poster') || field(row, 'image') || field(cover, 'extraLarge') || field(cover, 'large')),
+        poster: urlFor(field(row, 'cover_url'))
+          ?? urlFor(field(row, 'poster') || field(row, 'image') || field(cover, 'extraLarge') || field(cover, 'large')),
         anime: { aniListId, miruroId },
       });
     }
