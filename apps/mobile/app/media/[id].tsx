@@ -243,9 +243,12 @@ function MediaDetail({ initialItem, libraryItem, episodeId, partsPicker }: {
                   onPress={() => media.anime ? setAnimeEpisode(ep) : handlePlay(ep)}
                   accessibilityState={{ selected: media.anime ? ep.id === activeEpisode?.id : undefined }}
                 >
-                  <Text style={styles.epTitle}>
-                    {ep.season}x{ep.episode}. {ep.title}
-                  </Text>
+                  <View style={styles.epInfo}>
+                    <Text style={styles.epTitle}>
+                      {ep.season}x{ep.episode}. {ep.title}
+                    </Text>
+                    {media.anime && ep.overview && <Text style={styles.epOverview}>{ep.overview}</Text>}
+                  </View>
                   <Text style={styles.epPlayIcon}>▶</Text>
                 </TouchableOpacity>
               ))}
@@ -342,9 +345,19 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#27272a',
   },
+  epInfo: {
+    flex: 1,
+    marginRight: 12,
+  },
   epTitle: {
     color: '#e4e4e7',
     fontSize: 14,
+  },
+  epOverview: {
+    color: '#a1a1aa',
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 4,
   },
   epPlayIcon: {
     color: '#06b6d4',
