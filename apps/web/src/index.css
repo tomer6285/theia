@@ -189,3 +189,54 @@ input:focus-visible, textarea:focus-visible { outline-offset: 2px; }
   .player-topbar { padding-right: 54px; }
   .player-quick-actions { margin-right: 0 !important; }
 }
+
+.theia-search-input::-webkit-search-cancel-button { display: none; }
+.search-catalog { position: relative; display: flex; flex: none; align-items: center; margin-left: 10px; padding-left: 5px; }
+.search-catalog::before { content: ''; position: absolute; left: 0; height: 18px; width: 1px; background: #3f3f46; pointer-events: none; }
+.search-catalog select {
+  appearance: none;
+  min-height: 40px;
+  padding: 0 20px 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #c4c4ce;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.search-catalog select:hover { color: #f4f4f5; }
+.search-catalog select option { background: #1c1c22; color: #f4f4f5; }
+.search-catalog::after {
+  content: '';
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid #a1a1aa;
+  border-bottom: 1.5px solid #a1a1aa;
+  transform: translateY(-75%) rotate(45deg);
+  pointer-events: none;
+}
+.anime-search-link { margin: 0 0 16px; padding: 8px 0; border: 0; color: #67e8f9; background: none; cursor: pointer; }
+
+.media-detail-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; }
+.anime-audio-options { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border: 1px solid #27272a; border-radius: 10px; background: #18181b; }
+.anime-audio-options button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.anime-audio-options button[aria-pressed='true'] { background: #25252c; border-color: #3f3f46; color: #f4f4f5; }
+.anime-audio-options button:disabled { color: #71717a; cursor: default; }
+
+.anime-parts-picker { display: flex; align-items: center; gap: 12px; color: #a1a1aa; font-size: 14px; font-weight: 600; }
+.anime-parts-picker select { min-width: 0; max-width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #3f3f46;
+  border-radius: 8px; background: #1c1c22; color: #f4f4f5; }

@@ -6,8 +6,8 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { MediaItem, StreamSource, Episode, providerManager } from '@theia/core';
 import { VideoPlayer } from '@theia/player';
 
-type Session = { media: MediaItem; stream: StreamSource; episode?: Episode };
-function parseSession(params: { media?: string; stream?: string; episode?: string }): Session | null {
+type Session = { media: MediaItem; stream: StreamSource; episode?: Episode; availableStreams?: StreamSource[] };
+function parseSession(params: { media?: string; stream?: string; episode?: string; sources?: string }): Session | null {
   try {
     const media = JSON.parse(params.media || 'null') as MediaItem;
     const stream = JSON.parse(params.stream || 'null') as StreamSource;
@@ -15,13 +15,18 @@ function parseSession(params: { media?: string; stream?: string; episode?: strin
     if (typeof media?.id !== 'string' || typeof media.title !== 'string'
       || typeof stream?.url !== 'string' || !['http:', 'https:'].includes(new URL(stream.url).protocol)
       || !['hls', 'mp4', 'embed'].includes(stream.format)) return null;
-    return { media, stream, episode };
+    const sources: unknown = params.sources ? JSON.parse(params.sources) : [];
+    const availableStreams = Array.isArray(sources) ? sources.filter((source): source is StreamSource => {
+      if (typeof source?.id !== 'string' || typeof source.url !== 'string' || !['hls', 'mp4'].includes(source.format)) return false;
+      try { return ['http:', 'https:'].includes(new URL(source.url).protocol); } catch { return false; }
+    }) : [];
+    return { media, stream, episode, availableStreams };
   } catch { return null; }
 }
 
 export default function PlayerScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ media: string; stream: string; episode?: string }>();
+  const params = useLocalSearchParams<{ media: string; stream: string; episode?: string; sources?: string }>();
   const [session, setSession] = useState(() => parseSession(params));
   const [loadingNext, setLoadingNext] = useState(false);
   const [error, setError] = useState('');
@@ -37,13 +42,17 @@ export default function PlayerScreen() {
     setError('');
     try {
       const streams = await providerManager.resolveStreams({
+        ...(session.media.anime && { anime: session.media.anime }),
         imdbId: session.media.imdbId || session.media.id, tmdbId: session.media.tmdbId,
         type: session.media.type, title: session.media.title,
         season: nextEpisode.season, episode: nextEpisode.episode, signal: controller.signal,
       });
       if (controller.signal.aborted) return;
-      if (streams[0]) setSession({ media: session.media, stream: streams[0], episode: nextEpisode });
-      else setError('No servers found for the next episode.');
+      const stream = session.stream.audio ? streams.find(item => item.audio === session.stream.audio) : streams[0];
+      if (stream) setSession({ media: session.media, stream, episode: nextEpisode, availableStreams: streams });
+      else setError(session.stream.audio
+        ? `${session.stream.audio === 'dub' ? 'Dubbed' : 'Subbed'} playback is unavailable for the next episode.`
+        : 'No servers found for the next episode.');
     } catch {
       if (!controller.signal.aborted) setError('Could not load the next episode.');
     } finally {
