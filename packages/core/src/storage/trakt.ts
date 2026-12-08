@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla';
+import { animeTraktMatch, rekeyTraktAnime } from '../metadata/animeMappings';
 import type { Episode, MediaItem, WatchProgress } from '../types';
-import { DEFAULT_PROFILE_ID, getProfileState, mergeWatchBackup, removeSyncedHistory, theiaStore, type StorageAdapter } from './index';
+import { DEFAULT_PROFILE_ID, getProfileState, mergeWatchBackup, migrateTraktAnimeHistory, removeSyncedHistory, theiaStore, type StorageAdapter } from './index';
 
 const API = 'https://api.trakt.tv';
 const AUTH = 'https://auth.trakt.tv';
@@ -89,12 +90,14 @@ const imdb = (id?: string) => typeof id === 'string' && /^tt\d+$/.test(id);
 const keyOf = (progress: WatchProgress) => progress.episodeId || progress.mediaId;
 
 function targetFor(media: MediaItem, episode?: { season?: number; episode?: number }): Target | undefined {
-  const id = media.imdbId || media.id;
-  if (!imdb(id)) return;
+  const match = media.anime && animeTraktMatch(media.anime.aniListId, media.type);
+  const id = media.anime ? match?.imdbId : media.imdbId || media.id;
+  if (!id || !imdb(id)) return;
   if (media.type === 'movie') return { movie: { ids: { imdb: id } } };
   const { season, episode: number } = episode ?? {};
   if (season === undefined || number === undefined || !Number.isInteger(season) || !Number.isInteger(number)
     || season < 0 || number < 0) return;
+  if (match && (!("episodes" in match) || season !== 1 || number < 1 || number > match.episodes)) return;
   return { show: { ids: { imdb: id } }, episode: { season, number } };
 }
 
@@ -106,17 +109,27 @@ function mediaFrom(item: RemoteFavorite): MediaItem | undefined {
 }
 
 function watchFrom(item: RemoteWatch) {
-  const media = mediaFrom(item);
-  if (!media || (media.type === 'series' && !item.episode)) return;
+  const original = mediaFrom(item);
+  if (!original || (original.type === 'series' && !item.episode)) return;
   const season = item.episode?.season;
   const episode = item.episode?.number;
+  const media = rekeyTraktAnime(original, { season, episode });
   const episodeId = item.episode ? `${media.id}:${season}:${episode}` : undefined;
   return { media, episodeId, season, episode, key: episodeId || media.id };
 }
 
+function matchesWatchKey(item: RemoteWatch, key: string): boolean {
+  const watch = watchFrom(item);
+  if (!watch) return false;
+  if (watch.key === key) return true;
+  return watch.media.anime !== undefined && key === (watch.episodeId
+    ? `${watch.media.imdbId}:${watch.season}:${watch.episode}` : watch.media.imdbId);
+}
+
 function favoriteBody(media: MediaItem) {
-  const id = media.imdbId || media.id;
-  if (!imdb(id)) return;
+  const match = media.anime && animeTraktMatch(media.anime.aniListId, media.type);
+  const id = media.anime ? match?.imdbId : media.imdbId || media.id;
+  if (!id || !imdb(id)) return;
   return { [media.type === 'movie' ? 'movies' : 'shows']: [{ ids: { imdb: id } }] };
 }
 
@@ -423,12 +436,12 @@ async function push(session: Connection, mutation: Mutation) {
   if (mutation.kind === 'remove') {
     const playback = await pages<RemotePlayback>(session, '/sync/playback');
     for (const item of playback) {
-      if (watchFrom(item)?.key === key && Date.parse(item.paused_at) <= at) {
+      if (matchesWatchKey(item, key) && Date.parse(item.paused_at) <= at) {
         await request(session, `/sync/playback/${item.id}`, 'DELETE').catch(ignoreMissing);
       }
     }
     const history = await pages<RemoteHistory>(session, '/sync/history');
-    const ids = history.filter(item => watchFrom(item)?.key === key && Date.parse(item.watched_at) <= at).map(item => item.id);
+    const ids = history.filter(item => matchesWatchKey(item, key) && Date.parse(item.watched_at) <= at).map(item => item.id);
     if (ids.length) await request(session, '/sync/history/remove', 'POST', { ids });
     return;
   }
@@ -439,7 +452,7 @@ async function push(session: Connection, mutation: Mutation) {
     const history = await pages<RemoteHistory>(session, `/sync/history?start_at=${encodeURIComponent(after)}`);
     if (history.some(item => {
       const watchedAt = Date.parse(item.watched_at);
-      return watchFrom(item)?.key === key && (Math.abs(watchedAt - at) < 2000
+      return matchesWatchKey(item, key) && (Math.abs(watchedAt - at) < 2000
         || (mutation.attemptedAt !== undefined && Math.abs(watchedAt - mutation.attemptedAt) < 120000));
     })) return;
   }
@@ -460,7 +473,7 @@ async function push(session: Connection, mutation: Mutation) {
   if (mutation.action === 'start' && Date.now() - at > 60000) return;
   if (!isCompletion) {
     const playback = await pages<RemotePlayback>(session, '/sync/playback');
-    if (playback.some(item => watchFrom(item)?.key === key && Date.parse(item.paused_at) >= at)) return;
+    if (playback.some(item => matchesWatchKey(item, key) && Date.parse(item.paused_at) >= at)) return;
   }
   await request(session, `/scrobble/${mutation.action}`, 'POST', {
     ...mutation.target, progress: mutation.progress,
@@ -474,6 +487,8 @@ function ignoreMissing(error: unknown) {
 }
 
 async function pull(session: Connection) {
+  session.applying = true;
+  try { migrateTraktAnimeHistory(session.profileId); } finally { session.applying = false; }
   const activities = await request(session, '/sync/last_activities');
   const activity = await activities.json();
   const activityStamp = typeof activity.all === 'string' ? activity.all : undefined;
@@ -518,10 +533,10 @@ async function pull(session: Connection) {
   }
   records.favorites = favorites.flatMap(item => {
     const media = mediaFrom(item);
-    return media ? [media] : [];
+    return media ? [rekeyTraktAnime(media)] : [];
   });
   const remoteFavorites = new Set(records.favorites.map(item => item.id));
-  const pendingFavorites = new Set(session.journal.queue.flatMap(item => item.kind === 'favorite' ? [item.media.id] : []));
+  const pendingFavorites = new Set(session.journal.queue.flatMap(item => item.kind === 'favorite' ? [rekeyTraktAnime(item.media).id] : []));
   records.favorites = records.favorites.filter(item => !pendingFavorites.has(item.id));
   session.applying = true;
   try {

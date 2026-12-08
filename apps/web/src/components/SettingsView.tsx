@@ -12,6 +12,7 @@ export const SettingsView: React.FC = () => {
   const [proxyUrl, setProxyUrl] = useState(settings.proxyUrl || '');
   const [autoPlayNext, setAutoPlayNext] = useState(settings.autoPlayNext);
   const [autoResume, setAutoResume] = useState(settings.autoResume);
+  const [hideResultsWithoutPosters, setHideResultsWithoutPosters] = useState(settings.hideResultsWithoutPosters);
   const [validationError, setValidationError] = useState('');
   const savedTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(savedTimer.current), []);
@@ -31,6 +32,7 @@ export const SettingsView: React.FC = () => {
       proxyUrl: normalized,
       autoPlayNext,
       autoResume,
+      hideResultsWithoutPosters,
     });
     setSavedToast(true);
     clearTimeout(savedTimer.current);
@@ -122,6 +124,21 @@ export const SettingsView: React.FC = () => {
           checked={autoResume} onChange={setAutoResume} />
       </div>
 
+      <section style={{
+        backgroundColor: colors.bg.surface,
+        borderRadius: 20,
+        padding: 22,
+        border: `1.5px solid ${colors.border.subtle}`,
+      }}>
+        <h3 style={{ margin: '0 0 12px', fontSize: 17, color: '#fff' }}>Search</h3>
+        <TouchSwitch
+          label="Hide results without posters"
+          description="Hide search results when their artwork is missing or fails to load."
+          checked={hideResultsWithoutPosters}
+          onChange={setHideResultsWithoutPosters}
+        />
+      </section>
+
       {/* Stream Provider Hierarchy */}
       <div
         style={{
@@ -175,7 +192,7 @@ export const SettingsView: React.FC = () => {
       {/* App Info */}
       <div style={{ marginTop: 16, borderTop: `1px solid ${colors.border.subtle}`, paddingTop: 18 }}>
         <div style={{ fontSize: '12px', color: colors.text.muted, lineHeight: '1.6' }}>
-          <strong>Theia v0.1.0</strong><br />
+          <strong>Theia v0.1.1</strong><br />
           Your library and watch progress are saved on this device.
         </div>
       </div>

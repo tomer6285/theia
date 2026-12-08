@@ -16,14 +16,22 @@ export interface SeasonInfo {
   episodes: Episode[];
 }
 
+export interface AnimeIdentity {
+  aniListId?: string;
+  miruroId?: string;
+}
+
 export interface MediaItem {
-  id: string; // IMDb ID (e.g., 'tt1375666')
+  anime?: AnimeIdentity;
+  animeParts?: { label: string; media: Omit<MediaItem, 'animeParts'> }[];
+  id: string; // Stable catalog ID, such as an IMDb ID or namespaced anime ID
   imdbId?: string;
   tmdbId?: string;
   type: MediaType;
   title: string;
   year?: string;
   poster?: string;
+  catalogPoster?: string;
   background?: string;
   description?: string;
   genres?: string[];
@@ -52,6 +60,7 @@ export interface StreamSource {
   id: string;
   provider: 'vidlink' | 'vixsrc' | 'vidora' | string;
   name: string;
+  audio?: 'sub' | 'dub';
   quality: 'auto' | '1080p' | '720p' | '480p' | '360p' | string;
   url: string;
   format: StreamFormat;
@@ -64,6 +73,7 @@ export interface StreamSource {
 }
 
 export interface ProviderQuery {
+  anime?: AnimeIdentity;
   imdbId: string;
   tmdbId?: string;
   type: MediaType;
@@ -108,6 +118,7 @@ export interface UserSettings {
   proxyUrl: string;
   autoPlayNext: boolean;
   autoResume: boolean;
+  hideResultsWithoutPosters: boolean;
   volume: number; // player volume, 0–100
   muted: boolean;
   subtitleOffset: number; // in milliseconds

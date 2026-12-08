@@ -1,3 +1,4 @@
+import { rekeyTraktAnime } from '../metadata/animeMappings';
 import { queueTraktImport, removeTraktWatch } from "./trakt";
 import { createStore } from 'zustand/vanilla';
 import { WatchProgress, MediaItem, UserSettings } from '../types';
@@ -88,6 +89,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   proxyUrl: '',
   autoPlayNext: true,
   autoResume: true,
+  hideResultsWithoutPosters: false,
   volume: 100,
   muted: false,
   subtitleOffset: 0,
@@ -134,7 +136,7 @@ function parseStoredState(raw: unknown): Partial<PersistedState> {
     if (!isRecord(parsed)) return {};
     const settings = { ...DEFAULT_SETTINGS };
     if (isRecord(parsed.settings)) {
-      for (const key of ['autoPlayNext', 'autoResume', 'muted'] as const) {
+      for (const key of ['autoPlayNext', 'autoResume', 'hideResultsWithoutPosters', 'muted'] as const) {
         if (typeof parsed.settings[key] === 'boolean') settings[key] = parsed.settings[key];
       }
       for (const key of ['preferredLanguages', 'preferredSubtitles', 'serverPriority'] as const) {
@@ -535,16 +537,22 @@ type WatchRecords = Pick<PersistedState, 'progress' | 'history' | 'favorites'> &
 
 function isBackupEpisode(value: unknown): boolean {
   return isRecord(value) && typeof value.id === 'string' && typeof value.title === 'string'
-    && Number.isInteger(value.season) && Number.isInteger(value.episode)
+    && Number.isInteger(value.season) && Number.isFinite(value.episode)
     && ['overview', 'thumbnail', 'released', 'rating'].every(key => value[key] === undefined || typeof value[key] === 'string');
 }
 
 function isBackupMedia(value: unknown): value is MediaItem {
   if (!isRecord(value) || !isMedia(value)) return false;
-  return (['imdbId', 'tmdbId', 'year', 'poster', 'background', 'description', 'rating', 'runtime', 'status'] as const)
+  return (['imdbId', 'tmdbId', 'year', 'poster', 'catalogPoster', 'background', 'description', 'rating', 'runtime', 'status'] as const)
     .every(key => value[key] === undefined || typeof value[key] === 'string')
     && (['genres', 'cast', 'director', 'writer'] as const).every(key => value[key] === undefined
       || (Array.isArray(value[key]) && value[key].every((entry: unknown) => typeof entry === 'string')))
+    && (value.anime === undefined || (isRecord(value.anime)
+      && (value.anime.aniListId === undefined || typeof value.anime.aniListId === 'string')
+      && (value.anime.miruroId === undefined || typeof value.anime.miruroId === 'string')))
+    && (value.animeParts === undefined || (Array.isArray(value.animeParts) && value.animeParts.length > 0
+      && value.animeParts.every(part => isRecord(part) && typeof part.label === 'string'
+        && isRecord(part.media) && !('animeParts' in part.media) && isBackupMedia(part.media))))
     && (value.episodes === undefined || (Array.isArray(value.episodes) && value.episodes.every(isBackupEpisode)))
     && (value.seasons === undefined || (Array.isArray(value.seasons) && value.seasons.every(season =>
       isRecord(season) && Number.isInteger(season.season) && Array.isArray(season.episodes) && season.episodes.every(isBackupEpisode))));
@@ -553,7 +561,8 @@ function isBackupMedia(value: unknown): value is MediaItem {
 function isBackupProgress(value: unknown): value is WatchProgress {
   return isRecord(value) && isProgress(value) && value.percentage <= 100
     && (value.resumeByPercentage === undefined || typeof value.resumeByPercentage === 'boolean')
-    && (['season', 'episode'] as const).every(key => value[key] === undefined || Number.isInteger(value[key]));
+    && (value.season === undefined || Number.isInteger(value.season))
+    && (value.episode === undefined || Number.isFinite(value.episode));
 }
 
 export function exportWatchBackup(): string {
@@ -652,6 +661,38 @@ export function importWatchBackup(backup: WatchRecords): void {
   mergeWatchBackup(backup);
   queueTraktImport(theiaStore.getState().history.filter((entry) => !before.history.includes(entry)
     && entry.progress.updatedAt >= (before.progress[entry.progress.episodeId || entry.media.id]?.updatedAt ?? 0)));
+}
+
+export function migrateTraktAnimeHistory(profileId: string): void {
+  const viewer = getProfileState(profileId);
+  if (!viewer) return;
+  const migrations = viewer.history.flatMap(entry => {
+    const media = rekeyTraktAnime(entry.media, entry.progress);
+    return media === entry.media ? [] : [{ entry, media }];
+  });
+  const favorites = viewer.favorites.map(media => rekeyTraktAnime(media));
+  if (!migrations.length && favorites.every((media, index) => media === viewer.favorites[index])) return;
+  updateProfileState(profileId, state => {
+    const progress = { ...state.progress };
+    const history = new Map(state.history.map(entry => [entry.progress.episodeId || entry.media.id, entry]));
+    for (const { entry, media } of migrations) {
+      const oldKey = entry.progress.episodeId || entry.media.id;
+      const episodeId = entry.progress.episodeId ? `${media.id}:${entry.progress.season}:${entry.progress.episode}` : undefined;
+      const key = episodeId || media.id;
+      const oldProgress = progress[oldKey] ?? entry.progress;
+      const updated = { ...oldProgress, episodeId, mediaId: media.id };
+      if ((progress[key]?.updatedAt ?? -1) <= updated.updatedAt) progress[key] = updated;
+      delete progress[oldKey];
+      const existing = history.get(key);
+      if (!existing || existing.lastWatchedAt < entry.lastWatchedAt) history.set(key, {
+        ...entry, media, progress: updated,
+        dismissedFromContinueWatching: existing?.dismissedFromContinueWatching ?? entry.dismissedFromContinueWatching,
+      });
+      history.delete(oldKey);
+    }
+    return { progress, history: [...history.values()].sort((a, b) => b.lastWatchedAt - a.lastWatchedAt),
+      favorites: [...new Map(favorites.map(media => [media.id, media])).values()] };
+  });
 }
 
 export function removeSyncedHistory(
