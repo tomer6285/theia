@@ -1,4 +1,4 @@
-import { fetchProviderResponse } from '../network/request';
+import { fetchProviderResponse, fetchWithTimeout } from '../network/request';
 import type { Episode, MediaItem, StreamSource, SubtitleTrack } from '../types';
 import { getAnimeEpisodeSummaries, getAnimeSearchTitles } from './anizip';
 
@@ -60,6 +60,23 @@ function watchUrl(miruroId: string, episode: number): URL {
   const url = new URL(`/watch/${encodeURIComponent(miruroId)}/x`, origin);
   url.searchParams.set('ep', String(episode));
   return url;
+}
+
+async function getAnimeSynopsis(aniListId: string | undefined, signal?: AbortSignal) {
+  if (!aniListId || !/^[1-9]\d*$/.test(aniListId)) return;
+  const descriptor = `anilist:${aniListId}`;
+  try {
+    const url = `https://metadata.anibridge.eliasbenb.dev/api/metadata/${encodeURIComponent(descriptor)}`;
+    const response = await fetchWithTimeout(url, {}, signal);
+    if (!response.ok) return;
+    const { metadata } = await response.json();
+    if (metadata?.id?.descriptor === descriptor && typeof metadata.synopsis === 'string') {
+      return metadata.synopsis.replace(/<\/?(?:br|p)\b[^>]*>/gi, ' ')
+        .replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim() || undefined;
+    }
+  } catch {
+    // A synopsis is optional when metadata is unavailable.
+  }
 }
 
 export function parseMiruroEpisodes(html: string, mediaId: string): Episode[] {
@@ -145,17 +162,19 @@ export const miruro = {
       media = { ...media, ...match };
       miruroId = match.anime?.miruroId;
     }
-    if (!miruroId || media.type === 'movie') return media;
-    const [html, summaries] = await Promise.all([
+    const synopsis = media.description || getAnimeSynopsis(media.anime?.aniListId, signal);
+    if (!miruroId || media.type === 'movie') return { ...media, description: await synopsis };
+    const [html, summaries, description] = await Promise.all([
       page(watchUrl(miruroId, 1), signal),
       getAnimeEpisodeSummaries(media.anime?.aniListId, signal),
+      synopsis,
     ]);
     const previousEpisodes = new Map(media.episodes?.map(episode => [episode.id, episode]));
     const episodes = parseMiruroEpisodes(html, media.id).map(episode => {
       const overview = summaries.get(String(episode.episode)) ?? previousEpisodes.get(episode.id)?.overview;
       return overview ? { ...episode, overview } : episode;
     });
-    return { ...media, episodes, seasons: episodes.length ? [{ season: 1, episodes }] : [] };
+    return { ...media, description, episodes, seasons: episodes.length ? [{ season: 1, episodes }] : [] };
   },
   async streams(miruroId: string, episode: number, signal?: AbortSignal) {
     return parseMiruroStreams(await page(watchUrl(miruroId, episode), signal));

@@ -70,7 +70,7 @@ export const SeasonSelector: React.FC<SeasonSelectorProps> = ({
         }}
       >
         {/* Season Dropdown Menu Button */}
-        <div ref={dropdownRef} style={{ position: 'relative' }}>
+        {seasons.length > 1 && <div ref={dropdownRef} style={{ position: 'relative' }}>
           <button
             type="button"
             onClick={() => setIsDropdownOpen((prev) => !prev)}
@@ -225,7 +225,7 @@ export const SeasonSelector: React.FC<SeasonSelectorProps> = ({
               })}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Live Search / Filter Input */}
         {onSearchChange && (
