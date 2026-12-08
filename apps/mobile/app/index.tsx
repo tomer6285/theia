@@ -12,12 +12,15 @@ import {
   StyleSheet,
   SafeAreaView,
 } from 'react-native';
-import { useCardArtwork, useWatchState } from '@theia/ui';
+import { useCardArtwork, usePosterFilter, useWatchState } from '@theia/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MediaItem, cinemeta, filterScreenCatalog, searchCatalog, SearchCatalog } from '@theia/core';
 
-function SearchPoster({ media }: { media: MediaItem }) {
-  const artwork = useCardArtwork(media);
+function SearchPoster({ media, onArtworkUnavailable }: {
+  media: MediaItem;
+  onArtworkUnavailable?: (media: MediaItem) => void;
+}) {
+  const artwork = useCardArtwork(media, onArtworkUnavailable);
   return artwork.url
     ? <Image key={artwork.url} source={{ uri: artwork.url }} onError={artwork.onError} style={styles.poster} />
     : <View style={styles.poster} />;
@@ -25,7 +28,7 @@ function SearchPoster({ media }: { media: MediaItem }) {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { history, favorites } = useWatchState();
+  const { history, favorites, settings } = useWatchState();
   const { animeQuery } = useLocalSearchParams<{ animeQuery?: string }>();
   const [query, setQuery] = useState(animeQuery ?? '');
   const [catalog, setCatalog] = useState<SearchCatalog>(animeQuery ? 'anime' : 'screen');
@@ -34,6 +37,9 @@ export default function HomeScreen() {
     query: string; catalog: SearchCatalog; items: MediaItem[]; error?: boolean;
   }>();
   const current = search?.query === query && search.catalog === catalog ? search : undefined;
+  const { items: searchResults, onArtworkUnavailable } = usePosterFilter(
+    current?.items, settings.hideResultsWithoutPosters,
+  );
   useEffect(() => {
     if (animeQuery) { setQuery(animeQuery); setCatalog('anime'); }
   }, [animeQuery]);
@@ -150,17 +156,19 @@ export default function HomeScreen() {
         {query.trim().length > 0 && !loading && (
           <View>
             <Text style={styles.sectionTitle}>
-              Results ({current?.items.length ?? 0})
+              Results ({searchResults.length})
             </Text>
             {current?.error && <Text style={styles.catalogLabel}>Couldn’t reach the anime catalog. Try again shortly.</Text>}
+            {!!current?.items.length && !searchResults.length &&
+              <Text style={styles.catalogLabel}>No results with posters.</Text>}
             <View style={styles.grid}>
-              {current?.items.map((item) => (
+              {searchResults.map((item) => (
                 <TouchableOpacity
                   key={item.id}
                   style={styles.card}
                   onPress={() => handleSelectMedia(item)}
                 >
-                  <SearchPoster media={item} />
+                  <SearchPoster media={item} onArtworkUnavailable={onArtworkUnavailable} />
                   <Text style={styles.cardTitle} numberOfLines={1}>
                     {item.title}
                   </Text>

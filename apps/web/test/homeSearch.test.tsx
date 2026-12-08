@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cinemeta, type MediaItem } from '@theia/core';
+import { cinemeta, theiaStore, type MediaItem } from '@theia/core';
 import { App } from '../src/App';
 
 afterEach(() => {
@@ -74,4 +74,42 @@ it('keeps the query when the dropdown switches the catalog', async () => {
   expect(screen.queryByRole('button', { name: 'View One Piece Live Action' })).toBeNull();
   expect(search).toHaveBeenCalledWith('One Piece');
   search.mockRestore();
+});
+
+it('hides search results without working artwork when the setting is enabled', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
+  vi.spyOn(cinemeta, 'search').mockResolvedValue([
+    { id: 'tt1', title: 'Missing poster', type: 'movie' },
+    { id: 'tt2', title: 'Broken poster', type: 'movie', poster: '/broken.jpg', background: '/fallback.jpg' },
+    { id: 'tt3', title: 'Available poster', type: 'movie', poster: '/available.jpg' },
+  ]);
+
+  render(<App />);
+  const search = async () => {
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'poster' } });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+  };
+
+  try {
+    await search();
+    expect(screen.getByRole('heading', { name: 'Results (3)' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide results without posters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    await search();
+
+    expect(screen.getByRole('heading', { name: 'Results (2)' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'View Missing poster' })).toBeNull();
+    const broken = within(screen.getByRole('button', { name: 'View Broken poster' }));
+    fireEvent.error(broken.getByRole('presentation'));
+    expect(broken.getByRole('presentation').getAttribute('src')).toBe('/fallback.jpg');
+    fireEvent.error(broken.getByRole('presentation'));
+    expect(screen.getByRole('heading', { name: 'Results (1)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'View Available poster' })).toBeTruthy();
+  } finally {
+    act(() => theiaStore.getState().updateSettings({ hideResultsWithoutPosters: false }));
+  }
 });

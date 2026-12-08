@@ -1,5 +1,5 @@
 import React, { useState, useSyncExternalStore } from 'react';
-import { Button, ScrollView, Text } from 'react-native';
+import { Button, ScrollView, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWatchState } from '@theia/ui';
 import { HouseholdProfiles } from '../src/HouseholdProfiles';
@@ -8,7 +8,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
   connectTrakt, describeWatchBackup, disconnectTrakt, exportWatchBackup, importWatchBackup,
-  readWatchBackup, reportTraktError, syncTrakt, traktStatus, WATCH_BACKUP_FILENAME,
+  readWatchBackup, reportTraktError, syncTrakt, traktStatus, WATCH_BACKUP_FILENAME, theiaStore,
 } from '@theia/core';
 
 export default function SettingsScreen() {
@@ -18,6 +18,7 @@ export default function SettingsScreen() {
 
 function ViewerSettings({ profileId }: { profileId: string }) {
   const router = useRouter();
+  const { settings } = useWatchState();
   const status = useSyncExternalStore(traktStatus.subscribe, traktStatus.getState);
   const [busy, setBusy] = useState(false);
   const [backup, setBackup] = useState<ReturnType<typeof readWatchBackup>>();
@@ -51,6 +52,11 @@ function ViewerSettings({ profileId }: { profileId: string }) {
 
   return <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
     <HouseholdProfiles onSwitch={() => { if (router.canDismiss()) router.dismissAll(); else router.replace('/'); }} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Text style={{ color: '#fff' }}>Hide results without posters</Text>
+      <Switch accessibilityLabel="Hide results without posters" value={settings.hideResultsWithoutPosters}
+        onValueChange={hideResultsWithoutPosters => theiaStore.getState().updateSettings({ hideResultsWithoutPosters })} />
+    </View>
     <Text style={{ color: '#fff', fontSize: 20, fontWeight: 'bold' }}>Watch backup</Text>
     <Button title="Export JSON" disabled={busy} onPress={() => void run(exportBackup, () => setMessage('Could not export the watch backup.'))} />
     <Button title="Import JSON" disabled={busy} onPress={() => void run(selectBackup, () => setMessage('Choose a valid Theia watch backup.'))} />

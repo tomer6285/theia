@@ -89,6 +89,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   proxyUrl: '',
   autoPlayNext: true,
   autoResume: true,
+  hideResultsWithoutPosters: false,
   volume: 100,
   muted: false,
   subtitleOffset: 0,
@@ -135,7 +136,7 @@ function parseStoredState(raw: unknown): Partial<PersistedState> {
     if (!isRecord(parsed)) return {};
     const settings = { ...DEFAULT_SETTINGS };
     if (isRecord(parsed.settings)) {
-      for (const key of ['autoPlayNext', 'autoResume', 'muted'] as const) {
+      for (const key of ['autoPlayNext', 'autoResume', 'hideResultsWithoutPosters', 'muted'] as const) {
         if (typeof parsed.settings[key] === 'boolean') settings[key] = parsed.settings[key];
       }
       for (const key of ['preferredLanguages', 'preferredSubtitles', 'serverPriority'] as const) {
