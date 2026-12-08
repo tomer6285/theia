@@ -192,7 +192,7 @@ export const SettingsView: React.FC = () => {
       {/* App Info */}
       <div style={{ marginTop: 16, borderTop: `1px solid ${colors.border.subtle}`, paddingTop: 18 }}>
         <div style={{ fontSize: '12px', color: colors.text.muted, lineHeight: '1.6' }}>
-          <strong>Theia v0.1.0</strong><br />
+          <strong>Theia v0.1.1</strong><br />
           Your library and watch progress are saved on this device.
         </div>
       </div>
