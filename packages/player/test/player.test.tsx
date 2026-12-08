@@ -638,3 +638,46 @@ it('tries only the selected anime audio servers and retries from the last positi
   setupVideo(retry);
   expect(retry.currentTime).toBe(42);
 });
+
+it('switches anime audio at the current timestamp and preserves pause', () => {
+  const anime = { ...media, id: 'anilist:1', anime: { aniListId: '1' } };
+  const sub = { ...stream, audio: 'sub' as const };
+  const dub = { ...stream, id: 'dub', audio: 'dub' as const, url: 'https://cdn.example/dub.mp4' };
+  const selectStream = vi.fn();
+  const play = vi.mocked(HTMLMediaElement.prototype.play);
+  const { container, getByRole } = render(<VideoPlayer media={anime} stream={sub} availableStreams={[dub]}
+    onSelectStream={selectStream} />);
+  const first = container.querySelector('video')!;
+  setupVideo(first);
+  fireEvent.canPlay(first);
+  first.currentTime = 42;
+  Object.defineProperty(first, 'readyState', { value: 2 });
+  play.mockClear();
+
+  fireEvent.change(getByRole('combobox', { name: 'Anime audio' }), { target: { value: 'dub' } });
+  const dubbed = container.querySelector('video')!;
+  expect(dubbed.src).toBe(dub.url);
+  expect(selectStream).toHaveBeenLastCalledWith(dub);
+  setupVideo(dubbed);
+  fireEvent.canPlay(dubbed);
+  expect(dubbed.currentTime).toBe(42);
+  expect(play).not.toHaveBeenCalled();
+
+  Object.defineProperties(dubbed, { readyState: { value: 2 }, paused: { value: false } });
+  dubbed.currentTime = 50;
+  fireEvent.change(getByRole('combobox', { name: 'Anime audio' }), { target: { value: 'sub' } });
+  const subbed = container.querySelector('video')!;
+  expect(subbed.src).toBe(sub.url);
+  setupVideo(subbed);
+  expect(subbed.currentTime).toBe(50);
+  expect(play).toHaveBeenCalledTimes(1);
+});
+
+it('hides the anime audio picker when the episode has only one audio option', () => {
+  const anime = { ...media, id: 'anilist:1', anime: { aniListId: '1' } };
+  const { container, queryByRole } = render(<VideoPlayer media={anime} stream={{ ...stream, audio: 'sub' }} />);
+  const video = container.querySelector('video')!;
+  setupVideo(video);
+  fireEvent.canPlay(video);
+  expect(queryByRole('combobox', { name: 'Anime audio' })).toBeNull();
+});

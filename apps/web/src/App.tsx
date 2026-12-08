@@ -148,12 +148,14 @@ const ViewerApp: React.FC = () => {
           onBack={handleBack}
           onNextEpisode={handleNextEpisode}
           hasNextEpisode={hasNextEpisode}
-          onSelectStream={(newStream) =>
-            setActivePlayingSession({
-              ...activePlayingSession,
-              stream: newStream,
-            })
-          }
+          onSelectStream={stream => {
+            if (activePlayingSession.media.anime) {
+              nextController.current?.abort();
+              setNextLoading(false);
+              setNextError('');
+            }
+            setActivePlayingSession(current => current && { ...current, stream });
+          }}
         />
         </Suspense>
         {(nextLoading || nextError) && <div className="episode-status" role={nextError ? 'alert' : 'status'}>

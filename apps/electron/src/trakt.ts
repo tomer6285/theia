@@ -57,8 +57,10 @@ export function installTraktHandlers(
     checkSender(event);
     const url = new URL(input);
     const oauth = url.origin === 'https://auth.trakt.tv' && url.pathname === '/oauth/token' && method === 'POST';
+    const catalog = method === 'GET'
+      && /^\/(search\/(tmdb\/[1-9]\d*|imdb\/tt\d+)|movies\/[a-z0-9-]+|shows\/[a-z0-9-]+(\/seasons\/\d+\/episodes\/\d+)?)$/.test(url.pathname);
     if (!oauth && (url.origin !== 'https://api.trakt.tv' || !methods.has(method)
-      || !/^\/(users\/settings|sync\/(playback(\/\d+)?|last_activities|history(\/remove)?|favorites(\/remove)?)|scrobble\/(start|pause|stop)|shows\/tt\d+\/seasons\/\d+\/episodes\/\d+)$/.test(url.pathname))) {
+      || (!catalog && !/^\/(users\/settings|sync\/(playback(\/\d+)?|last_activities|history(\/remove)?|favorites(\/remove)?)|scrobble\/(start|pause|stop))$/.test(url.pathname)))) {
       throw new Error('Invalid Trakt API request.');
     }
     const response = await net.fetch(url.href, { method, headers, body, redirect: 'error', signal: AbortSignal.timeout(12000) });

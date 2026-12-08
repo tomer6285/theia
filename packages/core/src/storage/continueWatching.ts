@@ -1,7 +1,9 @@
-import { Episode, WatchHistoryItem, WatchProgress } from '../types';
+import { getAnimeCollectionPart } from '../metadata/animeCollections';
+import { Episode, MediaItem, WatchHistoryItem, WatchProgress } from '../types';
 
 export interface ContinueWatchingItem extends WatchHistoryItem {
   nextEpisode?: Episode;
+  collection?: { media: MediaItem; partLabel: string };
 }
 
 export const CONTINUE_WATCHING_MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000;
@@ -23,7 +25,7 @@ export function getContinueWatching(
   const canResume = (progress: WatchProgress) => progress.positionSeconds > 0
     || (progress.resumeByPercentage && progress.percentage > 0);
 
-  return recent.flatMap((item) => {
+  const eligible: ContinueWatchingItem[] = recent.flatMap((item): ContinueWatchingItem[] => {
     if (seen.has(item.media.id)) return [];
     seen.add(item.media.id);
     if (item.dismissedFromContinueWatching || item.lastWatchedAt < now - CONTINUE_WATCHING_MAX_AGE_MS) return [];
@@ -39,5 +41,20 @@ export function getContinueWatching(
     const saved = checkpoints.get(next.id);
     if (saved && !saved.completed && canResume(saved)) return [{ ...item, progress: saved }];
     return [{ ...item, progress, nextEpisode: next }];
+  });
+
+  const seenCollections = new Set<string>();
+  return eligible.flatMap(item => {
+    const part = getAnimeCollectionPart(item.media);
+    if (!part) return [item];
+    if (seenCollections.has(part.id)) return [];
+    seenCollections.add(part.id);
+    return [{
+      ...item,
+      collection: {
+        media: part.buildCollection([{ label: part.label, media: item.media }]),
+        partLabel: part.label,
+      },
+    }];
   });
 }

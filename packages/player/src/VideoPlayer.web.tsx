@@ -7,7 +7,7 @@ import React, { useRef, useState, useEffect, useCallback } from 'react';
 import Hls from 'hls.js';
 import { theiaStore, proxyResourceUrl, refreshTraktResume, traktResumePosition, isTraktConnected } from '@theia/core';
 import { colors, TouchSlider, SubtitleStepper } from '@theia/ui';
-import { VideoPlayerProps, AspectRatioMode } from './types';
+import { VideoPlayerProps, AspectRatioMode, AnimeAudio } from './types';
 import { playerStyles, PlayerIcon } from './playerChrome';
 import { GestureCoordinator } from './gestures/coordinator';
 
@@ -20,6 +20,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   onNextEpisode,
   hasNextEpisode = false,
   onSelectStream,
+  animeAudio,
   onPlaybackFailure,
   onRetryPlayback,
   autoPlay = true,
@@ -189,6 +190,18 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     url.searchParams.set('startAt', String(Math.floor(Math.max(0, embedStart))));
     return url.href;
   }, [embedSession, embedStart]);
+
+  const audioSelector = animeAudio && <select className="player-audio" aria-label="Anime audio"
+    value={stream.audio} onChange={event => {
+      const video = videoRef.current;
+      const ready = video && video.readyState > 0;
+      const position = ready ? video.currentTime : stream.format === 'embed'
+        ? lastPosition.current?.time ?? embedStart : requestedTime.current;
+      animeAudio.onChange(event.target.value as AnimeAudio, position,
+        ready && !playbackError ? !video.paused : autoPlay);
+    }}>
+    {animeAudio.options.map(audio => <option key={audio} value={audio}>{audio === 'sub' ? 'Subbed' : 'Dubbed'}</option>)}
+  </select>;
 
   useEffect(() => {
     if (!supportsEmbedProgress(stream)) return;
@@ -667,6 +680,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
           <p>{playbackError}</p>
           <div className="player-recovery-actions">
             <button type="button" className="player-primary" onClick={onRetryPlayback ?? (() => setRetryCount((count) => count + 1))}>{media.anime ? 'Try again' : 'Retry stream'}</button>
+            {audioSelector}
             {availableStreams.length > 1 && <button type="button" className="player-secondary" onClick={() => {
               setPlaybackError(null); setIsStreamSelectorOpen(true);
             }}>Choose server</button>}
@@ -981,6 +995,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
               <h2>{media.title}</h2>
             </div>
           </div>
+          {audioSelector}
           {availableStreams.length > 1 && <button type="button" className="player-secondary" aria-label="Choose server" aria-expanded={isStreamSelectorOpen}
             onClick={() => setIsStreamSelectorOpen((prev) => !prev)}><PlayerIcon name="server" /><span>{stream.name}</span></button>}
         </div>
@@ -1047,6 +1062,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
                 {hasNextEpisode && onNextEpisode && <button type="button" className="player-text-button" onClick={onNextEpisode}><PlayerIcon name="next" /><span>Next episode</span></button>}
               </div>
               <div className="player-toolbar-group">
+                {!playbackError && audioSelector}
                 {audioTracks.length > 1 && <select className="player-audio" aria-label="Audio language" value={audioTrack}
                   onChange={(event) => { if (hlsRef.current) hlsRef.current.audioTrack = Number(event.target.value); }}>
                   {audioTrack < 0 && <option value={-1}>Audio language</option>}

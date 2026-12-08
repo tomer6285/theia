@@ -183,7 +183,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
             setIsPendingPlay(false);
             if (best) {
               const saved = theiaStore.getState().getProgress(media.id, selectedEpisode?.id);
-              onPlay(media, best, candidates, selectedEpisode, resumeImmediately && saved && !saved.completed ? saved.positionSeconds || undefined : undefined);
+              onPlay(media, best, resolved, selectedEpisode, resumeImmediately && saved && !saved.completed ? saved.positionSeconds || undefined : undefined);
               onClose();
             }
           }
@@ -212,7 +212,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
   const handleStartPlayback = (startOver = false) => {
     if (isChangingPart) return;
     if (selectedStream) {
-      onPlay(media, selectedStream, availableStreams, selectedEpisode, startOver ? 0 : progress && !progress.completed ? progress.positionSeconds || undefined : undefined);
+      onPlay(media, selectedStream, streams, selectedEpisode, startOver ? 0 : progress && !progress.completed ? progress.positionSeconds || undefined : undefined);
       onClose();
     } else if (isResolvingStreams) {
       pendingPlayRef.current = true;

@@ -1,6 +1,6 @@
 import { fetchProviderResponse } from '../network/request';
 import type { Episode, MediaItem, StreamSource, SubtitleTrack } from '../types';
-import { getAnimeEpisodeSummaries } from './anizip';
+import { getAnimeEpisodeSummaries, getAnimeSearchTitles } from './anizip';
 
 const origin = 'https://miruro.cx';
 const quoted = '"(?:[^"\\\\]|\\\\.)*"';
@@ -130,8 +130,17 @@ export const miruro = {
   async details(media: MediaItem, signal?: AbortSignal): Promise<MediaItem | null> {
     let miruroId = media.anime?.miruroId;
     if (!miruroId) {
-      const match = (await this.search(media.title, signal)).find(result =>
-        result.id === media.id && result.type === media.type);
+      const findRelease = async (query: string) => (await this.search(query, signal))
+        .find(result => result.id === media.id && result.type === media.type);
+      let match = await findRelease(media.title);
+      if (!match && !signal?.aborted) {
+        const titles = await getAnimeSearchTitles(media.anime?.aniListId, signal);
+        for (const title of new Set(titles)) {
+          if (title === media.title || signal?.aborted) continue;
+          match = await findRelease(title);
+          if (match) break;
+        }
+      }
       if (!match) return null;
       media = { ...media, ...match };
       miruroId = match.anime?.miruroId;

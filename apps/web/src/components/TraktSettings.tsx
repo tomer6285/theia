@@ -1,5 +1,6 @@
 import React, { useId, useState, useSyncExternalStore } from 'react';
-import { connectTrakt, disconnectTrakt, reportTraktError, syncTrakt, theiaStore, traktStatus } from '@theia/core';
+import { connectTrakt, disconnectTrakt, linkAnimeToTrakt, reportTraktError, syncTrakt, theiaStore, traktAnimeLinkOptions, traktStatus } from '@theia/core';
+import { useWatchState } from '@theia/ui';
 import styles from './TraktSettings.module.css';
 
 export function TraktSettings() {
@@ -55,6 +56,53 @@ export function TraktSettings() {
         </button>}
       </div>
     </div>
+    {status.connected && <AnimeTraktLinkForm />}
     {status.error && <p className={styles.error} role="status">{status.error}</p>}
   </section>;
+}
+
+function AnimeTraktLinkForm() {
+  const { history, activeProfileId } = useWatchState();
+  return <AnimeTraktLinkFields key={activeProfileId} options={traktAnimeLinkOptions(history)} profileId={activeProfileId} />;
+}
+
+function AnimeTraktLinkFields({ options, profileId }: {
+  options: ReturnType<typeof traktAnimeLinkOptions>;
+  profileId: string;
+}) {
+  const [key, setKey] = useState('');
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  if (!options.length) return null;
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setMessage('');
+    try {
+      await linkAnimeToTrakt(key, url, profileId);
+      setMessage('Trakt link saved.');
+      setUrl('');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not save the Trakt link.');
+    } finally { setBusy(false); }
+  };
+
+  return <details className={styles.link}>
+    <summary>Link an anime entry manually</summary>
+    <form onSubmit={event => void save(event)}>
+      <label>Anime from watch history
+        <select value={key} onChange={event => setKey(event.target.value)} required>
+          <option value="">Choose a movie or episode</option>
+          {options.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
+        </select>
+      </label>
+      <label>Trakt movie or episode URL
+        <input type="url" value={url} onChange={event => setUrl(event.target.value)} required />
+      </label>
+      <div className={styles.actions}><button type="submit" disabled={busy || !key || !url.trim()}>Save link</button></div>
+      {message && <span role="status">{message}</span>}
+    </form>
+  </details>;
 }

@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { MediaItem, theiaStore } from '@theia/core';
 import { colors } from '@theia/ui';
 
-export function ContinueWatchingActions({ media, children }: React.PropsWithChildren<{ media: MediaItem }>) {
+export function ContinueWatchingActions({ media, dismissId = media.id, children }: React.PropsWithChildren<{
+  media: MediaItem;
+  dismissId?: string;
+}>) {
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -64,7 +67,7 @@ export function ContinueWatchingActions({ media, children }: React.PropsWithChil
         border: `1px solid ${colors.border.subtle}`, borderRadius: 10, boxShadow: '0 8px 28px #0008' }}>
       <button role="menuitem" type="button" style={style} onClick={() => { theiaStore.getState().toggleFavorite(media); close(); }}>
         {theiaStore.getState().isFavorite(media.id) ? 'Remove from favorites' : 'Add to favorites'}</button>
-      <button role="menuitem" type="button" style={style} onClick={() => { theiaStore.getState().dismissContinueWatching(media.id); close(); }}>
+      <button role="menuitem" type="button" style={style} onClick={() => { theiaStore.getState().dismissContinueWatching(dismissId); close(); }}>
         Remove from Continue Watching</button>
     </div>}
   </div>;

@@ -1,5 +1,5 @@
 import React, { useState, useSyncExternalStore } from 'react';
-import { Button, ScrollView, Switch, Text, View } from 'react-native';
+import { Button, FlatList, Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWatchState } from '@theia/ui';
 import { HouseholdProfiles } from '../src/HouseholdProfiles';
@@ -8,7 +8,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
   connectTrakt, describeWatchBackup, disconnectTrakt, exportWatchBackup, importWatchBackup,
-  readWatchBackup, reportTraktError, syncTrakt, traktStatus, WATCH_BACKUP_FILENAME, theiaStore,
+  linkAnimeToTrakt, readWatchBackup, reportTraktError, syncTrakt, traktAnimeLinkOptions, traktStatus, WATCH_BACKUP_FILENAME, theiaStore,
 } from '@theia/core';
 
 export default function SettingsScreen() {
@@ -18,7 +18,7 @@ export default function SettingsScreen() {
 
 function ViewerSettings({ profileId }: { profileId: string }) {
   const router = useRouter();
-  const { settings } = useWatchState();
+  const { settings, history } = useWatchState();
   const status = useSyncExternalStore(traktStatus.subscribe, traktStatus.getState);
   const [busy, setBusy] = useState(false);
   const [backup, setBackup] = useState<ReturnType<typeof readWatchBackup>>();
@@ -77,8 +77,61 @@ function ViewerSettings({ profileId }: { profileId: string }) {
           ? `Last synced ${new Date(status.lastSync).toLocaleString()}` : 'Connected to Trakt'}</Text>
         <Button title="Sync now" disabled={busy || status.syncing} onPress={() => void run(syncTrakt, reportTrakt)} />
         <Button title="Disconnect" disabled={busy} onPress={() => void run(disconnectTrakt, reportTrakt)} />
+        <AnimeTraktLinks options={traktAnimeLinkOptions(history)} profileId={profileId} />
       </> : <Button title="Connect Trakt" disabled={busy} onPress={() => void run(connectTrakt, reportTrakt)} />}
       {!!status.error && <Text accessibilityLiveRegion="polite" style={{ color: '#fff' }}>{status.error}</Text>}
     </>}
   </ScrollView>;
+}
+
+
+function AnimeTraktLinks({ options, profileId }: {
+  options: ReturnType<typeof traktAnimeLinkOptions>;
+  profileId: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState<(typeof options)[number]>();
+  const [url, setUrl] = useState('');
+  const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
+  if (!options.length) return null;
+
+  const close = () => { setOpen(false); setChoice(undefined); setUrl(''); setMessage(''); };
+  const save = async () => {
+    if (!choice) return;
+    setSaving(true);
+    setMessage('');
+    try {
+      await linkAnimeToTrakt(choice.key, url, profileId);
+      setMessage('Trakt link saved.');
+      setUrl('');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not save the Trakt link.');
+    } finally { setSaving(false); }
+  };
+
+  return <>
+    <Button title="Link an anime entry manually" onPress={() => setOpen(true)} />
+    <Modal visible={open} animationType="slide" onRequestClose={close}>
+      <View style={{ flex: 1, padding: 24, gap: 12, backgroundColor: '#121215' }}>
+        <Text style={{ color: '#fff', fontSize: 20, fontWeight: 'bold' }}>Link an anime entry</Text>
+        {choice ? <>
+          <Text style={{ color: '#fff' }}>{choice.label}</Text>
+          <TextInput accessibilityLabel="Trakt movie or episode URL" placeholder="Trakt movie or episode URL"
+            placeholderTextColor="#a1a1aa" autoCapitalize="none" autoCorrect={false} keyboardType="url"
+            value={url} onChangeText={setUrl}
+            style={{ color: '#fff', backgroundColor: '#26262a', minHeight: 44, padding: 10 }} />
+          <Button title="Save link" disabled={saving || !url.trim()} onPress={() => void save()} />
+          <Button title="Choose another entry" disabled={saving} onPress={() => {
+            setChoice(undefined); setUrl(''); setMessage('');
+          }} />
+        </> : <FlatList data={options} keyExtractor={option => option.key} renderItem={({ item }) =>
+          <Pressable accessibilityRole="button" onPress={() => setChoice(item)} style={{ minHeight: 44, padding: 10 }}>
+            <Text style={{ color: '#fff' }}>{item.label}</Text>
+          </Pressable>} />}
+        {!!message && <Text accessibilityLiveRegion="polite" style={{ color: '#fff' }}>{message}</Text>}
+        <Button title="Close" disabled={saving} onPress={close} />
+      </View>
+    </Modal>
+  </>;
 }

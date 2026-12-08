@@ -266,11 +266,114 @@ it.each(['default', 'secondary'])('syncs matched anime progress both ways for th
     expect(theiaStore.getState().history.map(item => item.progress.episodeId)).toEqual([episode.id]);
     expect(theiaStore.getState().getProgress(media.id, episode.id)?.percentage).toBe(42);
 
-    trackTraktPlayback('pause', { ...media, id: 'anilist:21', anime: { aniListId: '21' } }, episode, 60);
+    trackTraktPlayback('pause', { ...media, id: 'anilist:999999', anime: { aniListId: '999999' } },
+      { ...episode, id: 'anilist:999999:1:2' }, 60);
     trackTraktPlayback('pause', media, episode, 60);
     await syncTrakt();
     expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/scrobble/pause'))).toHaveLength(1);
   } finally {
     await disconnectTrakt();
   }
+});
+
+it('maps anime seasons in both directions, reconciles old IMDb history, and backfills local progress', async () => {
+  vi.resetModules();
+  const core = await import('../src/storage');
+  const anime: MediaItem = { id: 'anilist:131681', type: 'series', title: 'Attack on Titan Final Season Part 2',
+    anime: { aniListId: '131681', miruroId: 'final-season' } };
+  const series = { title: 'Attack on Titan', ids: { imdb: 'tt2560140', tmdb: 1429, trakt: 14290 } };
+  const date = new Date(Date.now() - 1000).toISOString();
+  const watched = { show: series, episode: { season: 4, number: 19, ids: { trakt: 419 } }, watched_at: date };
+  const remote = { show: series, episode: { season: 4, number: 18, ids: { trakt: 418 } }, paused_at: date, progress: 45 };
+  const posted: unknown[] = [];
+  const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/sync/last_activities') return Response.json({ all: date });
+    if (url.pathname === '/sync/playback') return Response.json([remote]);
+    if (url.pathname === '/sync/history' && init?.method === 'GET') return Response.json([watched]);
+    if (url.pathname === '/sync/favorites') return Response.json([]);
+    if (url.pathname === '/search/tmdb/1429') return Response.json([{ show: series }]);
+    if (url.pathname === '/shows/14290/seasons/4/episodes/17') return Response.json({ season: 4, number: 17, ids: { trakt: 417 } });
+    if (url.pathname === '/scrobble/pause') {
+      posted.push(JSON.parse(String(init?.body)));
+      return Response.json({});
+    }
+    throw new Error(`Unexpected Trakt request: ${url.pathname}`);
+  });
+  const redirectUri = 'https://example.com/';
+  const store = core.theiaStore.getState();
+  // Simulate history recorded before catalog sync shipped.
+  store.updateProgress({ ...sample, mediaId: anime.id, episodeId: `${anime.id}:1:1`, season: 1, episode: 1 }, anime);
+  store.updateProgress({ ...sample, mediaId: anime.id, episodeId: `${anime.id}:1:3`, season: 1, episode: 3,
+    completed: true, positionSeconds: 100 }, anime);
+  store.updateProgress({ ...sample, mediaId: 'tt2560140', episodeId: 'tt2560140:4:18', season: 4, episode: 18,
+    resumeByPercentage: true }, { id: 'tt2560140', title: series.title, type: 'series' });
+  const credentials = memoryStorage();
+  credentials.setItem('theia_trakt_sync_v1', JSON.stringify({
+    account: 'catalog-example',
+    tokens: { access_token: 'access', refresh_token: 'refresh', expires_in: 3600, expiresAt: Date.now() + 3_600_000 },
+  }));
+  await core.configureTrakt({
+    clientId: 'client-id', redirectUri, credentials, storage: memoryStorage(), fetch,
+    authorize: async () => undefined, makeProof: async () => ({ state: 'correct', verifier: 'verifier', challenge: 'challenge' }),
+  });
+  try {
+    await core.syncTrakt();
+    expect(posted).toEqual([{
+      show: { ids: { trakt: 14290 } }, episode: { season: 4, number: 17, ids: { trakt: 417 } }, progress: 25,
+    }]);
+    expect(core.theiaStore.getState().getProgress(anime.id, `${anime.id}:1:2`))
+      .toMatchObject({ season: 1, episode: 2, percentage: 45, resumeByPercentage: true });
+    expect(core.theiaStore.getState().getProgress('tt2560140', 'tt2560140:4:18')).toBeUndefined();
+    expect(core.theiaStore.getState().history.map(item => item.progress.episodeId).sort())
+      .toEqual([1, 2, 3].map(number => `${anime.id}:1:${number}`));
+    expect(core.theiaStore.getState().history.find(item => item.progress.episode === 3)?.media.anime?.miruroId).toBe('final-season');
+    await core.syncTrakt();
+    expect(posted).toHaveLength(1);
+  } finally { await core.disconnectTrakt(); }
+});
+
+it('uses a manually linked Trakt movie in both sync directions', async () => {
+  vi.resetModules();
+  const core = await import('../src/storage');
+  const media: MediaItem = { id: 'miruro:manual-title', title: 'Manual anime movie', type: 'movie',
+    anime: { miruroId: 'manual-title' } };
+  const movie = { title: media.title, ids: { imdb: 'tt987654321', trakt: 23456 } };
+  const date = new Date(Date.now() - 1000).toISOString();
+  const requests: unknown[] = [];
+  const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
+    switch (new URL(String(input)).pathname) {
+      case '/oauth/token': return Response.json({ access_token: 'access', refresh_token: 'refresh', expires_in: 3600 });
+      case '/users/settings': return Response.json({ user: { ids: { slug: 'manual-example' } } });
+      case '/sync/last_activities': return Response.json({ all: date });
+      case '/sync/playback': return Response.json([{ id: 1, movie, paused_at: date, progress: 55 }]);
+      case '/sync/history':
+      case '/sync/favorites': return Response.json([]);
+      case '/movies/manual-anime-movie': return Response.json(movie);
+      case '/scrobble/pause':
+        requests.push(JSON.parse(String(init?.body)));
+        return Response.json({});
+      default: throw new Error(`Unexpected Trakt request: ${String(input)}`);
+    }
+  });
+  const redirectUri = 'https://example.com/';
+  await core.configureTrakt({
+    clientId: 'client-id', redirectUri, credentials: memoryStorage(), storage: memoryStorage(), fetch,
+    authorize: async () => undefined, makeProof: async () => ({ state: 'correct', verifier: 'verifier', challenge: 'challenge' }),
+  });
+  core.theiaStore.getState().updateProgress({ ...sample, mediaId: media.id }, media);
+  await core.connectTrakt();
+  try {
+    await core.finishTraktAuthorization(redirectUri + '?code=code&state=correct');
+    await core.syncTrakt();
+    await expect(core.linkAnimeToTrakt(media.id, 'https://example.com/movies/manual-anime-movie'))
+      .rejects.toThrow('Paste the Trakt link for the movie.');
+    await core.linkAnimeToTrakt(media.id, 'https://trakt.tv/movies/manual-anime-movie');
+    expect(core.theiaStore.getState().history.map(item => item.media.id)).toEqual([media.id]);
+    expect(core.theiaStore.getState().getProgress(media.id)?.percentage).toBe(55);
+    expect(requests).toEqual([]);
+    core.trackTraktPlayback('pause', media, undefined, 65);
+    await core.syncTrakt();
+    expect(requests).toEqual([{ movie: { ids: { trakt: 23456 } }, progress: 65 }]);
+  } finally { await core.disconnectTrakt(); }
 });

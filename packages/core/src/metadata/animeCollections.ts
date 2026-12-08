@@ -2,6 +2,7 @@ import { imdbPosterUrl } from './animeMappings';
 import type { MediaItem } from '../types';
 
 type Release = { order: number; label: string };
+type CollectionParts = NonNullable<MediaItem['animeParts']>;
 
 const jojoId = 'anime-collection:jojo';
 const jojoPoster = imdbPosterUrl('tt2359704');
@@ -29,7 +30,7 @@ const steelBallRunStages = new Map<string, Release>([
 function groupReleases(
   items: MediaItem[],
   releases: Map<string, Release>,
-  buildCollection: (parts: NonNullable<MediaItem['animeParts']>) => MediaItem,
+  buildCollection: (parts: CollectionParts) => MediaItem,
   minimumResults: number,
 ): MediaItem[] {
   const parts = items.flatMap(media => {
@@ -44,7 +45,7 @@ function groupReleases(
   return items.flatMap(item => item === firstResult ? [collection] : memberIds.has(item.id) ? [] : [item]);
 }
 
-function steelBallRunCollection(parts: NonNullable<MediaItem['animeParts']>): MediaItem {
+function steelBallRunCollection(parts: CollectionParts): MediaItem {
   const primary = parts[0].media;
   return {
     id: steelBallRunId,
@@ -58,8 +59,8 @@ function steelBallRunCollection(parts: NonNullable<MediaItem['animeParts']>): Me
   };
 }
 
-export function groupAnimeSearchResults(items: MediaItem[]): MediaItem[] {
-  const main = groupReleases(items, jojoParts, parts => ({
+function jojoCollection(parts: CollectionParts): MediaItem {
+  return {
     id: jojoId,
     title: "JoJo's Bizarre Adventure",
     type: 'series',
@@ -67,9 +68,27 @@ export function groupAnimeSearchResults(items: MediaItem[]): MediaItem[] {
     catalogPoster: jojoPoster,
     poster: parts[0].media.poster,
     animeParts: parts,
-  }), 2);
+  };
+}
 
-  return groupReleases(main, steelBallRunStages, steelBallRunCollection, 1);
+const collections = [
+  { id: jojoId, releases: jojoParts, buildCollection: jojoCollection, minimumResults: 2 },
+  { id: steelBallRunId, releases: steelBallRunStages, buildCollection: steelBallRunCollection, minimumResults: 1 },
+];
+
+export function getAnimeCollectionPart(media: MediaItem) {
+  if (media.type !== 'series') return;
+  const aniListId = media.anime?.aniListId ?? /^anilist:(\d+)$/.exec(media.id)?.[1];
+  if (!aniListId) return;
+  for (const collection of collections) {
+    const release = collection.releases.get(aniListId);
+    if (release) return { id: collection.id, label: release.label, buildCollection: collection.buildCollection };
+  }
+}
+
+export function groupAnimeSearchResults(items: MediaItem[]): MediaItem[] {
+  return collections.reduce((results, { releases, buildCollection, minimumResults }) =>
+    groupReleases(results, releases, buildCollection, minimumResults), items);
 }
 
 export function currentAnimeCollection(media: MediaItem): MediaItem {

@@ -130,7 +130,7 @@ describe('Miruro catalog', () => {
     await expect(searchCatalog('Blocked', 'anime')).rejects.toThrow('Miruro is unavailable');
   });
 
-  it('only opts verified anime entries into Trakt matching', () => {
+  it('retains the built-in IMDb matches as fallbacks', () => {
     expect(animeTraktMatch('1', 'series')).toMatchObject({ imdbId: 'tt0213338', episodes: 26 });
     expect(animeFromTrakt('tt16183464', 'movie')).toMatchObject({ aniListId: '141902' });
     expect(animeTraktMatch('21', 'series')).toBeUndefined();

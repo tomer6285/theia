@@ -1,4 +1,5 @@
 import { rekeyTraktAnime } from '../metadata/animeMappings';
+import { getAnimeCollectionPart } from '../metadata/animeCollections';
 import { queueTraktImport, removeTraktWatch } from "./trakt";
 import { createStore } from 'zustand/vanilla';
 import { WatchProgress, MediaItem, UserSettings } from '../types';
@@ -499,7 +500,7 @@ export const theiaStore = createStore<WatchState>((set, get) => ({
 
   dismissContinueWatching: (mediaId) => {
     set((state) => {
-      const history = state.history.map((item) => item.media.id === mediaId
+      const history = state.history.map((item) => item.media.id === mediaId || getAnimeCollectionPart(item.media)?.id === mediaId
         ? { ...item, dismissedFromContinueWatching: true } : item);
       saveState({ ...state, history });
       return { history };
@@ -663,29 +664,38 @@ export function importWatchBackup(backup: WatchRecords): void {
     && entry.progress.updatedAt >= (before.progress[entry.progress.episodeId || entry.media.id]?.updatedAt ?? 0)));
 }
 
-export function migrateTraktAnimeHistory(profileId: string): void {
+type AnimeHistoryIdentity = { media: MediaItem; season?: number; episode?: number };
+
+export function migrateTraktAnimeHistory(
+  profileId: string,
+  identities: ReadonlyMap<string, AnimeHistoryIdentity> = new Map(),
+): void {
   const viewer = getProfileState(profileId);
   if (!viewer) return;
   const migrations = viewer.history.flatMap(entry => {
-    const media = rekeyTraktAnime(entry.media, entry.progress);
-    return media === entry.media ? [] : [{ entry, media }];
+    const { progress } = entry;
+    const mapped = identities.get(progress.episodeId || entry.media.id);
+    const media = mapped?.media ?? rekeyTraktAnime(entry.media, progress);
+    return media === entry.media ? [] : [{
+      entry, media, season: mapped?.season ?? progress.season, episode: mapped?.episode ?? progress.episode,
+    }];
   });
   const favorites = viewer.favorites.map(media => rekeyTraktAnime(media));
   if (!migrations.length && favorites.every((media, index) => media === viewer.favorites[index])) return;
   updateProfileState(profileId, state => {
     const progress = { ...state.progress };
     const history = new Map(state.history.map(entry => [entry.progress.episodeId || entry.media.id, entry]));
-    for (const { entry, media } of migrations) {
+    for (const { entry, media, season, episode } of migrations) {
       const oldKey = entry.progress.episodeId || entry.media.id;
-      const episodeId = entry.progress.episodeId ? `${media.id}:${entry.progress.season}:${entry.progress.episode}` : undefined;
+      const episodeId = entry.progress.episodeId ? `${media.id}:${season}:${episode}` : undefined;
       const key = episodeId || media.id;
       const oldProgress = progress[oldKey] ?? entry.progress;
-      const updated = { ...oldProgress, episodeId, mediaId: media.id };
+      const updated = { ...oldProgress, episodeId, mediaId: media.id, season, episode };
       if ((progress[key]?.updatedAt ?? -1) <= updated.updatedAt) progress[key] = updated;
       delete progress[oldKey];
       const existing = history.get(key);
       if (!existing || existing.lastWatchedAt < entry.lastWatchedAt) history.set(key, {
-        ...entry, media, progress: updated,
+        ...entry, media: existing?.media ?? media, progress: updated,
         dismissedFromContinueWatching: existing?.dismissedFromContinueWatching ?? entry.dismissedFromContinueWatching,
       });
       history.delete(oldKey);

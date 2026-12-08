@@ -65,6 +65,7 @@ To enable Trakt on your domain (for example, `https://theia.example.com`):
 
 - Choose **Anime** in the dropdown beside the search field’s clear button to search Miruro. **Movies & TV** uses Cinemeta and filters titles with known anime IDs. Theia offers **Try Anime** when a Movies & TV result has no streams.
 - Theia keeps anime watch progress locally and syncs it with Trakt where it has a verified movie or episode match. If you restrict the playback proxy by hostname, include `miruro.cx` and the trusted CDN hosts used for the streams and subtitles you play.
+- Anime watch sync uses a bundled snapshot of [AniBridge mappings](https://github.com/anibridge/anibridge-mappings). It resolves movie and episode matches through Trakt and leaves ambiguous entries in local history. You can link a movie or individual episode from Trakt settings. To refresh the bundled mappings, run `node scripts/update-anime-trakt-mappings.cjs`.
 
 - **Switch servers anytime:** If a stream fails or buffers, pick another server from the player.
 - **Subtitles & audio:** Use the built-in player controls to switch audio tracks or adjust subtitles. External embedded players manage their own controls and won’t update your watch progress in Theia.

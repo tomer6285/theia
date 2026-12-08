@@ -44,7 +44,7 @@ it('selects dubbed audio next to the title and hides the individual servers', as
   expect(screen.queryByText(/Sub server|Dub server/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Dubbed' }));
   fireEvent.click(screen.getByRole('button', { name: /Watch Now/ }));
-  expect(play).toHaveBeenCalledWith(anime, dub, [dub], anime.episodes![0], undefined);
+  expect(play).toHaveBeenCalledWith(anime, dub, [sub, dub], anime.episodes![0], undefined);
 });
 
 it('labels dubbed audio as unavailable for a sub-only episode', async () => {

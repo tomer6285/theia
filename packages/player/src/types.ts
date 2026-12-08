@@ -2,6 +2,7 @@ import { StreamSource, MediaItem, Episode, SubtitleTrack } from '@theia/core';
 import type { RefObject } from 'react';
 
 export type AspectRatioMode = 'fit' | 'fill' | '16:9';
+export type AnimeAudio = NonNullable<StreamSource['audio']>;
 
 export interface CompletionPolicy {
   minimumPercentage: number;
@@ -23,6 +24,10 @@ export interface VideoPlayerProps {
   onPlaybackFailure?: (positionSeconds: number) => boolean;
   onRetryPlayback?: () => void;
   onSelectStream?: (stream: StreamSource) => void;
+  animeAudio?: {
+    options: AnimeAudio[];
+    onChange: (audio: AnimeAudio, position: number | undefined, autoPlay: boolean) => void;
+  };
   autoPlay?: boolean;
   initialTime?: number;
 }

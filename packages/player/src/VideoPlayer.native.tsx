@@ -12,6 +12,7 @@ import { VideoPlayerProps } from './types';
 export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
   media, episode, stream, onBack, onNextEpisode, hasNextEpisode = false,
   autoPlay = true, initialTime, completionPolicy, onPlaybackFailure, onRetryPlayback,
+  animeAudio,
 }) => {
   const [audio, setAudio] = useState(() => ({
     volume: theiaStore.getState().settings.volume / 100,
@@ -61,6 +62,17 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
     setError(media.anime ? 'This episode could not be played. Please try again.'
       : 'This stream could not be played. Try again or choose another server.');
   };
+  const audioSelector = animeAudio && <View style={[styles.audioOptions, !error && styles.audioOverlay]}>
+    {animeAudio.options.map(option => <Pressable key={option} accessibilityRole="button"
+      accessibilityState={{ selected: option === stream.audio }} style={styles.audioOption}
+      onPress={() => {
+        const status = latest.current;
+        animeAudio.onChange(option, status?.isLoaded ? status.positionMillis / 1000 : start.current,
+          status?.isLoaded && !error ? status.shouldPlay : autoPlay);
+      }}>
+      <Text style={[styles.text, option === stream.audio && styles.selectedAudio]}>{option === 'sub' ? 'Subbed' : 'Dubbed'}</Text>
+    </Pressable>)}
+  </View>;
   const save = (status: AVPlaybackStatus, force = false) => {
     if (!status.isLoaded) return;
     // Native controls report audio changes through playback status, even before duration is known.
@@ -141,8 +153,10 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
       </View> : null}
       {onBack && <Pressable accessibilityRole="button" accessibilityLabel="Back to details"
         style={styles.back} onPress={onBack}><Text style={styles.text}>‹ Back</Text></Pressable>}
+      {!error && audioSelector}
       {error ? <View style={styles.error} accessibilityRole="alert">
         <Text style={styles.text}>{error}</Text>
+        {audioSelector}
         <Pressable accessibilityRole="button" style={styles.retry} onPress={onRetryPlayback ?? (() => { setError(''); setAttempt(attempt + 1); })}>
           <Text style={styles.text}>{media.anime ? 'Try again' : 'Retry'}</Text>
         </Pressable>
@@ -162,6 +176,10 @@ const styles = StyleSheet.create({
   caption: { color: '#fff', backgroundColor: '#000c', paddingHorizontal: 8, paddingVertical: 4,
     fontSize: 18, textAlign: 'center' },
   back: { position: 'absolute', top: 16, left: 16, padding: 14, borderRadius: 14, backgroundColor: '#18181bcc' },
+  audioOptions: { flexDirection: 'row', borderRadius: 14, backgroundColor: '#18181bcc' },
+  audioOverlay: { position: 'absolute', top: 16, right: 16 },
+  audioOption: { padding: 14 },
+  selectedAudio: { color: '#67e8f9', fontWeight: '700' },
   text: { color: '#fff', fontSize: 16 },
   error: { position: 'absolute', top: '30%', left: '15%', right: '15%', padding: 24, borderRadius: 16, backgroundColor: '#18181b', gap: 16 },
   retry: { padding: 12, backgroundColor: '#0e7490', borderRadius: 12, alignItems: 'center' },
