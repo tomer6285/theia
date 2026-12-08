@@ -1,4 +1,5 @@
 import { rekeyTraktAnime } from '../metadata/animeMappings';
+import { getAnimeCollectionPart } from '../metadata/animeCollections';
 import { queueTraktImport, removeTraktWatch } from "./trakt";
 import { createStore } from 'zustand/vanilla';
 import { WatchProgress, MediaItem, UserSettings } from '../types';
@@ -113,6 +114,12 @@ const isProgress = (value: unknown): value is WatchProgress =>
     (key) => typeof value[key] === 'number' && Number.isFinite(value[key]) && value[key] >= 0
   ) && typeof value.completed === 'boolean';
 
+// Long episodes can reach 95% before the player's remaining-time or credits cutoff.
+function completeNearEndEpisode(progress: WatchProgress): WatchProgress {
+  return progress.episodeId && !progress.completed && progress.percentage >= 95
+    ? { ...progress, completed: true } : progress;
+}
+
 function isWatchlist(value: unknown): value is Watchlist {
   return isRecord(value) && typeof value.id === 'string' && !!value.id.trim()
     && typeof value.name === 'string' && !!value.name.trim()
@@ -154,10 +161,12 @@ function parseStoredState(raw: unknown): Partial<PersistedState> {
     return {
       settings,
       progress: isRecord(parsed.progress)
-        ? Object.fromEntries(Object.entries(parsed.progress).filter(([, value]) => isProgress(value))) : {},
+        ? Object.fromEntries(Object.entries(parsed.progress).flatMap(([key, value]) =>
+          isProgress(value) ? [[key, completeNearEndEpisode(value)]] : [])) : {},
       history: Array.isArray(parsed.history) ? parsed.history.filter((h) =>
         isRecord(h) && isMedia(h.media) && isProgress(h.progress) && Number.isFinite(h.lastWatchedAt)
-      ).sort((a, b) => b.lastWatchedAt - a.lastWatchedAt) : [],
+      ).map(entry => ({ ...entry, progress: completeNearEndEpisode(entry.progress) }))
+        .sort((a, b) => b.lastWatchedAt - a.lastWatchedAt) : [],
       favorites: Array.isArray(parsed.favorites) ? parsed.favorites.filter(isMedia) : [],
       watchlists: readStoredWatchlists(parsed.watchlists),
       subtitleOffsets: isRecord(parsed.subtitleOffsets)
@@ -372,7 +381,7 @@ export const theiaStore = createStore<WatchState>((set, get) => ({
   updateProgress: (progress, media, profileId = get().activeProfileId) => {
     if (!isProgress(progress) || progress.durationSeconds <= 0) return;
     const positionSeconds = Math.min(progress.positionSeconds, progress.durationSeconds);
-    progress = { ...progress, positionSeconds, percentage: positionSeconds / progress.durationSeconds * 100 };
+    progress = completeNearEndEpisode({ ...progress, positionSeconds, percentage: positionSeconds / progress.durationSeconds * 100 });
     updateProfileState(profileId, (state) => {
       const key = progress.episodeId || progress.mediaId;
       const updatedProgress = { ...state.progress, [key]: progress };
@@ -499,7 +508,7 @@ export const theiaStore = createStore<WatchState>((set, get) => ({
 
   dismissContinueWatching: (mediaId) => {
     set((state) => {
-      const history = state.history.map((item) => item.media.id === mediaId
+      const history = state.history.map((item) => item.media.id === mediaId || getAnimeCollectionPart(item.media)?.id === mediaId
         ? { ...item, dismissedFromContinueWatching: true } : item);
       saveState({ ...state, history });
       return { history };
@@ -623,7 +632,7 @@ export function mergeWatchBackup(
   updateProfileState(profileId, (state) => {
     const progress = new Map(Object.entries(state.progress));
     for (const [key, incoming] of Object.entries(backup.progress)) {
-      if ((progress.get(key)?.updatedAt ?? -1) < incoming.updatedAt) progress.set(key, incoming);
+      if ((progress.get(key)?.updatedAt ?? -1) < incoming.updatedAt) progress.set(key, completeNearEndEpisode(incoming));
     }
     const history = new Map(state.history.map((entry) => [entry.progress.episodeId || entry.media.id, entry]));
     for (const incoming of backup.history) {
@@ -632,6 +641,7 @@ export function mergeWatchBackup(
       if (!existing || incoming.lastWatchedAt > existing.lastWatchedAt) {
         history.set(key, {
           ...incoming,
+          progress: completeNearEndEpisode(incoming.progress),
           dismissedFromContinueWatching: existing?.dismissedFromContinueWatching ?? incoming.dismissedFromContinueWatching,
         });
       }
@@ -663,29 +673,38 @@ export function importWatchBackup(backup: WatchRecords): void {
     && entry.progress.updatedAt >= (before.progress[entry.progress.episodeId || entry.media.id]?.updatedAt ?? 0)));
 }
 
-export function migrateTraktAnimeHistory(profileId: string): void {
+type AnimeHistoryIdentity = { media: MediaItem; season?: number; episode?: number };
+
+export function migrateTraktAnimeHistory(
+  profileId: string,
+  identities: ReadonlyMap<string, AnimeHistoryIdentity> = new Map(),
+): void {
   const viewer = getProfileState(profileId);
   if (!viewer) return;
   const migrations = viewer.history.flatMap(entry => {
-    const media = rekeyTraktAnime(entry.media, entry.progress);
-    return media === entry.media ? [] : [{ entry, media }];
+    const { progress } = entry;
+    const mapped = identities.get(progress.episodeId || entry.media.id);
+    const media = mapped?.media ?? rekeyTraktAnime(entry.media, progress);
+    return media === entry.media ? [] : [{
+      entry, media, season: mapped?.season ?? progress.season, episode: mapped?.episode ?? progress.episode,
+    }];
   });
   const favorites = viewer.favorites.map(media => rekeyTraktAnime(media));
   if (!migrations.length && favorites.every((media, index) => media === viewer.favorites[index])) return;
   updateProfileState(profileId, state => {
     const progress = { ...state.progress };
     const history = new Map(state.history.map(entry => [entry.progress.episodeId || entry.media.id, entry]));
-    for (const { entry, media } of migrations) {
+    for (const { entry, media, season, episode } of migrations) {
       const oldKey = entry.progress.episodeId || entry.media.id;
-      const episodeId = entry.progress.episodeId ? `${media.id}:${entry.progress.season}:${entry.progress.episode}` : undefined;
+      const episodeId = entry.progress.episodeId ? `${media.id}:${season}:${episode}` : undefined;
       const key = episodeId || media.id;
       const oldProgress = progress[oldKey] ?? entry.progress;
-      const updated = { ...oldProgress, episodeId, mediaId: media.id };
+      const updated = { ...oldProgress, episodeId, mediaId: media.id, season, episode };
       if ((progress[key]?.updatedAt ?? -1) <= updated.updatedAt) progress[key] = updated;
       delete progress[oldKey];
       const existing = history.get(key);
       if (!existing || existing.lastWatchedAt < entry.lastWatchedAt) history.set(key, {
-        ...entry, media, progress: updated,
+        ...entry, media: existing?.media ?? media, progress: updated,
         dismissedFromContinueWatching: existing?.dismissedFromContinueWatching ?? entry.dismissedFromContinueWatching,
       });
       history.delete(oldKey);

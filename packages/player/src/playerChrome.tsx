@@ -121,7 +121,7 @@ export const playerStyles = `
 .video-player button:focus-visible { outline:2px solid #c9e7ed; outline-offset:3px; }
 .player-notice { position:absolute; bottom:150px; z-index:55; margin:0 20px; padding:12px 18px; border:1px solid #ffffff20; border-radius:8px; background:#15191ff2; color:#d3d7df; font-size:12px; }
 .player-embed-header { position:absolute; inset:0 0 auto; z-index:40; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:24px 88px 32px 24px; background:linear-gradient(#05070add,transparent); pointer-events:none; }
-.player-embed-header button { pointer-events:auto; }
+.player-embed-header button,.player-embed-header select { pointer-events:auto; }
 .player-servers { position:absolute; right:clamp(16px,4vw,48px); bottom:150px; width:300px; max-width:calc(100% - 32px); max-height:calc(100% - 180px); box-sizing:border-box; overflow:auto; padding:16px; border:1px solid #ffffff1c; border-radius:12px; background:#14181ff5; box-shadow:0 16px 60px #0008; backdrop-filter:blur(24px); z-index:50; color:#f5f5f7; }
 .player-servers.is-embed { bottom:auto; top:88px; max-height:calc(100% - 104px); }
 .player-servers-heading { display:flex; align-items:center; justify-content:space-between; padding:0 0 12px 8px; border-bottom:1px solid #ffffff10; margin-bottom:8px; }

@@ -46,6 +46,50 @@ it('keeps saved progress and history when dismissed, and returns after watching 
   expect(screen.getByRole('button', { name: 'Resume Example Show S1 E1' })).toBeTruthy();
 });
 
+it('groups JoJo releases, resumes the most recent part, and dismisses all parts together', () => {
+  vi.useFakeTimers();
+  try {
+    const stardust: MediaItem = {
+      ...media, id: 'anilist:20474', title: 'Stardust Crusaders',
+      episodes: [{ id: 'stardust:1', season: 1, episode: 1, title: 'Stardust episode' }],
+    };
+    const stoneOcean: MediaItem = {
+      ...media, id: 'anilist:131942', title: 'Stone Ocean', anime: { aniListId: '131942' },
+      episodes: [{ id: 'stone-ocean:1', season: 1, episode: 1, title: 'Stone Ocean episode' }],
+    };
+    const steelBallRun: MediaItem = { ...media, id: 'anilist:190327', title: 'Steel Ball Run' };
+    const store = theiaStore.getState();
+    const stardustProgress = { ...progress, mediaId: stardust.id, episodeId: 'stardust:1' };
+    const stoneOceanProgress = { ...progress, mediaId: stoneOcean.id, episodeId: 'stone-ocean:1' };
+    store.updateProgress(stardustProgress, stardust);
+    vi.setSystemTime(Date.now() + 1);
+    store.updateProgress(stoneOceanProgress, stoneOcean);
+    store.updateProgress({ ...progress, mediaId: steelBallRun.id, episodeId: 'steel-ball-run:1' }, steelBallRun);
+    const select = vi.fn();
+    const play = vi.fn();
+    render(<ContinueWatchingView onSelectMedia={select} onQuickPlay={play} />);
+
+    const card = screen.getByRole('button', { name: "View JoJo's Bizarre Adventure" });
+    expect(screen.getByText('Part 6 · Stone Ocean')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'View Stardust Crusaders' })).toBeNull();
+    fireEvent.click(card);
+    expect(select).toHaveBeenCalledWith(stoneOcean, 'stone-ocean:1');
+    fireEvent.click(screen.getByRole('button', { name: "Resume JoJo's Bizarre Adventure Part 6 · Stone Ocean S1 E1" }));
+    expect(play).toHaveBeenCalledWith(stoneOcean, 'stone-ocean:1');
+
+    fireEvent.contextMenu(card);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Continue Watching' }));
+    expect(screen.queryByRole('button', { name: "View JoJo's Bizarre Adventure" })).toBeNull();
+    expect(screen.getByRole('button', { name: 'View Steel Ball Run' })).toBeTruthy();
+    expect(theiaStore.getState().getProgress(stardust.id, 'stardust:1')?.positionSeconds).toBe(90);
+    expect(theiaStore.getState().getProgress(stoneOcean.id, 'stone-ocean:1')?.positionSeconds).toBe(90);
+
+    act(() => store.updateProgress(stardustProgress, stardust));
+    expect(screen.getByRole('button', { name: "View JoJo's Bizarre Adventure" })).toBeTruthy();
+    expect(screen.getByText('Part 3 · Stardust Crusaders')).toBeTruthy();
+  } finally { vi.useRealTimers(); }
+});
+
 it('offers the next episode with zero progress after completion', () => {
   theiaStore.getState().updateProgress({ ...progress, positionSeconds: 6000, completed: true }, media);
   const play = vi.fn();

@@ -76,6 +76,12 @@ export default function PlayerScreen() {
 
   return <View style={styles.container}>
     <VideoPlayer key={session.episode?.id || session.media.id} {...session}
+      onSelectStream={stream => {
+        controllerRef.current?.abort();
+        setLoadingNext(false);
+        setError('');
+        setSession(current => current && { ...current, stream });
+      }}
       onBack={() => router.back()} hasNextEpisode={Boolean(nextEpisode)} onNextEpisode={loadNext} />
     {(loadingNext || error) ? <View style={[StyleSheet.absoluteFill, styles.message]}>
       {loadingNext ? <ActivityIndicator color="#06b6d4" /> : <Text style={styles.text}>{error}</Text>}

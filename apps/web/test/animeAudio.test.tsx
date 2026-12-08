@@ -17,7 +17,7 @@ const dub: StreamSource = { ...sub, id: 'dub', name: 'Dub server', audio: 'dub',
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it('loads and displays a description for a previously saved anime episode', async () => {
+it('shows the anime synopsis and episode descriptions without a single-season picker', async () => {
   vi.spyOn(providerManager, 'resolveStreams').mockResolvedValue([sub]);
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url === 'https://api.ani.zip/mappings?anilist_id=1') {
@@ -25,13 +25,20 @@ it('loads and displays a description for a previously saved anime episode', asyn
         '1': { episode: '1', summary: 'Spike and Jet follow a bounty to Tijuana.' },
       } });
     }
+    if (url === 'https://metadata.anibridge.eliasbenb.dev/api/metadata/anilist%3A1') {
+      return Response.json({ metadata: { id: { descriptor: 'anilist:1' }, synopsis: 'A crew of <i>bounty hunters</i><br>travels the solar system.' } });
+    }
     if (url === 'https://miruro.cx/watch/bebop/x?ep=1') return new Response('[{number:1}]');
     throw new Error(`Unexpected URL ${url}`);
   }));
-  const saved = { ...anime, anime: { ...anime.anime, aniListId: '1' } };
+  const saved = { ...anime, anime: { ...anime.anime, aniListId: '1' },
+    episodes: [{ ...anime.episodes![0], overview: 'Previously saved episode description.' }] };
   render(<MediaDetailModal media={saved} isOpen onClose={vi.fn()} onPlay={vi.fn()} />);
+  expect(await screen.findByText('A crew of bounty hunters travels the solar system.')).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Episodes' }));
   expect(await screen.findByText('Spike and Jet follow a bounty to Tijuana.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Season 1/ })).toBeNull();
+  expect(screen.getByRole('textbox', { name: /Filter episodes/ })).toBeTruthy();
 });
 
 it('selects dubbed audio next to the title and hides the individual servers', async () => {
@@ -44,7 +51,7 @@ it('selects dubbed audio next to the title and hides the individual servers', as
   expect(screen.queryByText(/Sub server|Dub server/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Dubbed' }));
   fireEvent.click(screen.getByRole('button', { name: /Watch Now/ }));
-  expect(play).toHaveBeenCalledWith(anime, dub, [dub], anime.episodes![0], undefined);
+  expect(play).toHaveBeenCalledWith(anime, dub, [sub, dub], anime.episodes![0], undefined);
 });
 
 it('labels dubbed audio as unavailable for a sub-only episode', async () => {

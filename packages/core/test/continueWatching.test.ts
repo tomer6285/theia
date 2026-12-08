@@ -12,6 +12,22 @@ const media: MediaItem = { id: 'show', title: 'Show', type: 'series', episodes: 
 ] };
 const item = (episodeId: string, lastWatchedAt: number, completed = false): WatchHistoryItem => ({ media, lastWatchedAt,
   progress: { mediaId: media.id, episodeId, positionSeconds: 50, durationSeconds: 100, percentage: 50, completed, updatedAt: lastWatchedAt } });
+it('completes new and previously saved episodes at 95 percent', async () => {
+  const entry = item('one', 100);
+  entry.progress = { ...entry.progress, positionSeconds: 2850, durationSeconds: 3000, percentage: 95 };
+  const store = theiaStore.getState();
+  store.updateProgress({ ...entry.progress, positionSeconds: 2849 }, media);
+  expect(store.getProgress(media.id, 'one')?.completed).toBe(false);
+  store.updateProgress(entry.progress, media);
+  expect(store.getProgress(media.id, 'one')?.completed).toBe(true);
+
+  const adapter = new DefaultStorageAdapter();
+  adapter.setItem('theia_store', JSON.stringify({ progress: { one: entry.progress }, history: [entry] }));
+  await setStorageAdapter(adapter);
+  expect(theiaStore.getState().getProgress(media.id, 'one')).toMatchObject({ completed: true, updatedAt: 100 });
+  expect(getContinueWatching(theiaStore.getState().history)[0]?.nextEpisode?.id).toBe('two');
+});
+
 it('keeps one entry per series using latest activity even when input is unsorted', () => {
   expect(getContinueWatching([item('one', 1), item('two', 2)]).map(x => x.progress.episodeId)).toEqual(['two']);
 });

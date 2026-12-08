@@ -78,7 +78,8 @@ export const ContinueWatchingView: React.FC<ContinueWatchingViewProps> = ({ onSe
         </div>
       ) : (
         <div className="media-grid">
-          {inProgress.map(({ media, progress, nextEpisode }) => {
+          {inProgress.map(({ media, progress, nextEpisode, collection }) => {
+            const cardMedia = collection?.media ?? media;
             const episodeId = nextEpisode?.id || progress.episodeId;
             const episode = nextEpisode || media.episodes?.find((item) => item.id === progress.episodeId);
             const season = nextEpisode?.season ?? progress.season;
@@ -88,9 +89,10 @@ export const ContinueWatchingView: React.FC<ContinueWatchingViewProps> = ({ onSe
             const percentage = nextEpisode ? 0 : Math.min(100, Math.max(0, progress.percentage));
             const resume = () => (onQuickPlay || onSelectMedia)(media, episodeId);
             return (
-              <ContinueWatchingActions key={media.id} media={media}>
-                <HistoryMediaCard media={media} variant="continue" width="100%"
+              <ContinueWatchingActions key={cardMedia.id} media={media} dismissId={cardMedia.id}>
+                <HistoryMediaCard media={cardMedia} variant="continue" width="100%"
                   onPress={() => onSelectMedia(media, episodeId)} />
+                {collection && <div style={{ fontSize: 13, color: colors.text.secondary }}>{collection.partLabel}</div>}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12,
                   fontSize: 13, color: colors.text.secondary, minWidth: 0 }}>
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
@@ -99,13 +101,13 @@ export const ContinueWatchingView: React.FC<ContinueWatchingViewProps> = ({ onSe
                     <span style={{ flexShrink: 0 }}>{formatRemaining(progress.durationSeconds, progress.positionSeconds)}</span>
                   )}
                 </div>
-                <div role="progressbar" aria-label={`${media.title} playback progress`}
+                <div role="progressbar" aria-label={`${cardMedia.title} playback progress`}
                   aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percentage)}
                   style={{ height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: colors.border.default }}>
                   <div style={{ height: '100%', width: `${percentage}%`, backgroundColor: colors.accent.primary }} />
                 </div>
                 <button type="button" onClick={resume}
-                  aria-label={`${nextEpisode ? 'Play' : 'Resume'} ${media.title}${episodeLabel ? ` ${episodeLabel}` : ''}`}
+                  aria-label={`${nextEpisode ? 'Play' : 'Resume'} ${cardMedia.title}${collection ? ` ${collection.partLabel}` : ''}${episodeLabel ? ` ${episodeLabel}` : ''}`}
                   style={{ minHeight: 44, border: 'none', borderRadius: 10, backgroundColor: colors.accent.primary,
                     color: colors.text.inverse, fontSize: 13, fontWeight: 750, cursor: 'pointer' }}>
                   <span aria-hidden="true">▶ </span>{nextEpisode ? 'Play' : 'Resume'}{episodeLabel ? ` ${episodeLabel}` : ''}

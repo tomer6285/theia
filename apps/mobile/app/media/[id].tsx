@@ -106,7 +106,7 @@ function MediaDetail({ initialItem, libraryItem, episodeId, partsPicker }: {
     if (!candidates[0]) return;
     router.push({ pathname: '/player', params: {
       media: JSON.stringify(media), stream: JSON.stringify(candidates[0]),
-      sources: media.anime ? JSON.stringify(candidates.slice(1)) : undefined,
+      sources: media.anime ? JSON.stringify(animeStreams) : undefined,
       episode: episode ? JSON.stringify(episode) : undefined,
     } });
   };

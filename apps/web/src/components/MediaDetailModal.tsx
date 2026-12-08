@@ -114,7 +114,8 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
     async function loadFullMeta() {
       const needsDetails =
         initialMedia.anime
-          ? !initialMedia.anime.miruroId || (initialMedia.type === 'series' && (
+          ? !initialMedia.anime.miruroId || (initialMedia.anime.aniListId && !initialMedia.description)
+          || (initialMedia.type === 'series' && (
             !initialMedia.episodes || (initialMedia.anime.aniListId && initialMedia.episodes.length > 0
               && !initialMedia.episodes.some(episode => episode.overview))
           ))
@@ -183,7 +184,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
             setIsPendingPlay(false);
             if (best) {
               const saved = theiaStore.getState().getProgress(media.id, selectedEpisode?.id);
-              onPlay(media, best, candidates, selectedEpisode, resumeImmediately && saved && !saved.completed ? saved.positionSeconds || undefined : undefined);
+              onPlay(media, best, resolved, selectedEpisode, resumeImmediately && saved && !saved.completed ? saved.positionSeconds || undefined : undefined);
               onClose();
             }
           }
@@ -212,7 +213,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
   const handleStartPlayback = (startOver = false) => {
     if (isChangingPart) return;
     if (selectedStream) {
-      onPlay(media, selectedStream, availableStreams, selectedEpisode, startOver ? 0 : progress && !progress.completed ? progress.positionSeconds || undefined : undefined);
+      onPlay(media, selectedStream, streams, selectedEpisode, startOver ? 0 : progress && !progress.completed ? progress.positionSeconds || undefined : undefined);
       onClose();
     } else if (isResolvingStreams) {
       pendingPlayRef.current = true;
