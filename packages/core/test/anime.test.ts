@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProviderManager } from '../src/providers/manager';
 import { parseMiruroEpisodes, parseMiruroSearch, parseMiruroStreams } from '../src/metadata/miruro';
 import { animeFromTrakt, animeTraktMatch, isConfirmedAnime } from '../src/metadata/animeMappings';
-import { searchCatalog } from '../src/metadata/catalog';
+import { getMediaDetails, searchCatalog } from '../src/metadata/catalog';
 import { currentAnimeCollection, groupAnimeSearchResults } from '../src/metadata/animeCollections';
 
 const animeIndex = [
@@ -38,6 +38,38 @@ describe('Miruro catalog', () => {
     const poster = 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx14719-VT5dRzTBSZ0w.jpg';
     const html = `items:[{id:"jojo",external_ids:{anilist:["14719"]},title:{english:"JoJo's Bizarre Adventure"},format:"TV",cover_url:"${poster}"}],entityItems:[]`;
     expect(parseMiruroSearch(html)).toMatchObject([{ id: 'anilist:14719', poster }]);
+  });
+
+  it('adds descriptions by AniZip episode key while preserving Miruro episode identity', async () => {
+    const media = parseMiruroSearch(searchPage)[0];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === 'https://miruro.cx/watch/one-piece/x?ep=1') return new Response(episodePage);
+      if (url !== 'https://api.ani.zip/mappings?anilist_id=21') throw new Error(`Unexpected URL ${url}`);
+      return Response.json({ mappings: { anilist_id: 21 }, episodes: {
+        '1': { episode: '1', seasonNumber: 2, episodeNumber: 25, summary: ' First episode. ', overview: 'Different order.' },
+        '2': { episode: '2', episodeNumber: 1, overview: 'Description in a different order.' },
+        S1: { episode: 'S1', episodeNumber: 1.5, summary: 'An unrelated special.' },
+      } });
+    }));
+    const details = await getMediaDetails(media);
+    const expected = parseMiruroEpisodes(episodePage, media.id);
+    expected[0].overview = 'First episode.';
+    expect(details?.episodes).toEqual(expected);
+    expect(details?.seasons).toEqual([{ season: 1, episodes: expected }]);
+  });
+
+  it.each([
+    ['unavailable', () => new Response(null, { status: 503 })],
+    ['invalid JSON', () => new Response('<html>')],
+    ['the wrong release', () => Response.json({ mappings: { anilist_id: 1 }, episodes: {
+      '1': { episode: '1', summary: 'An episode from a different release.' },
+    } })],
+  ])('keeps Miruro episodes when AniZip returns %s', async (_case, metadataResponse) => {
+    const media = parseMiruroSearch(searchPage)[0];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      url.startsWith('https://api.ani.zip/') ? metadataResponse() : new Response(episodePage),
+    ));
+    expect((await getMediaDetails(media))?.episodes).toEqual(parseMiruroEpisodes(episodePage, media.id));
   });
 
   it('keeps both audio choices when the URL is shared and routes anime only to Miruro', async () => {

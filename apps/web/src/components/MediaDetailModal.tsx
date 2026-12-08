@@ -114,7 +114,10 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
     async function loadFullMeta() {
       const needsDetails =
         initialMedia.anime
-          ? !initialMedia.anime.miruroId || (initialMedia.type === 'series' && !initialMedia.episodes)
+          ? !initialMedia.anime.miruroId || (initialMedia.type === 'series' && (
+            !initialMedia.episodes || (initialMedia.anime.aniListId && initialMedia.episodes.length > 0
+              && !initialMedia.episodes.some(episode => episode.overview))
+          ))
           : (!initialMedia.episodes && initialMedia.type === 'series') || !initialMedia.tmdbId;
 
       if (needsDetails) {

@@ -1,5 +1,6 @@
 import { fetchProviderResponse } from '../network/request';
 import type { Episode, MediaItem, StreamSource, SubtitleTrack } from '../types';
+import { getAnimeEpisodeSummaries } from './anizip';
 
 const origin = 'https://miruro.cx';
 const quoted = '"(?:[^"\\\\]|\\\\.)*"';
@@ -136,7 +137,15 @@ export const miruro = {
       miruroId = match.anime?.miruroId;
     }
     if (!miruroId || media.type === 'movie') return media;
-    const episodes = parseMiruroEpisodes(await page(watchUrl(miruroId, 1), signal), media.id);
+    const [html, summaries] = await Promise.all([
+      page(watchUrl(miruroId, 1), signal),
+      getAnimeEpisodeSummaries(media.anime?.aniListId, signal),
+    ]);
+    const previousEpisodes = new Map(media.episodes?.map(episode => [episode.id, episode]));
+    const episodes = parseMiruroEpisodes(html, media.id).map(episode => {
+      const overview = summaries.get(String(episode.episode)) ?? previousEpisodes.get(episode.id)?.overview;
+      return overview ? { ...episode, overview } : episode;
+    });
     return { ...media, episodes, seasons: episodes.length ? [{ season: 1, episodes }] : [] };
   },
   async streams(miruroId: string, episode: number, signal?: AbortSignal) {

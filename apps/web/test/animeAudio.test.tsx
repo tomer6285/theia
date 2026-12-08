@@ -15,7 +15,24 @@ const sub: StreamSource = {
 };
 const dub: StreamSource = { ...sub, id: 'dub', name: 'Dub server', audio: 'dub', url: 'https://cdn.example/dub.m3u8' };
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('loads and displays a description for a previously saved anime episode', async () => {
+  vi.spyOn(providerManager, 'resolveStreams').mockResolvedValue([sub]);
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === 'https://api.ani.zip/mappings?anilist_id=1') {
+      return Response.json({ mappings: { anilist_id: 1 }, episodes: {
+        '1': { episode: '1', summary: 'Spike and Jet follow a bounty to Tijuana.' },
+      } });
+    }
+    if (url === 'https://miruro.cx/watch/bebop/x?ep=1') return new Response('[{number:1}]');
+    throw new Error(`Unexpected URL ${url}`);
+  }));
+  const saved = { ...anime, anime: { ...anime.anime, aniListId: '1' } };
+  render(<MediaDetailModal media={saved} isOpen onClose={vi.fn()} onPlay={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Episodes' }));
+  expect(await screen.findByText('Spike and Jet follow a bounty to Tijuana.')).toBeTruthy();
+});
 
 it('selects dubbed audio next to the title and hides the individual servers', async () => {
   vi.spyOn(providerManager, 'resolveStreams').mockResolvedValue([sub, dub]);
