@@ -358,7 +358,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = ({
           )}
           {inProgress && (
             <span style={{ color: colors.accent.primary, fontWeight: 600 }}>
-              {Math.round(progress.percentage)}% watched
+              {Math.floor(progress.percentage)}% watched
             </span>
           )}
         </div>

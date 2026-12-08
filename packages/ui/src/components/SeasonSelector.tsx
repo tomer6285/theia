@@ -23,7 +23,6 @@ export const SeasonSelector: React.FC<SeasonSelectorProps> = ({
 }) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const pillTrackRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -300,71 +299,6 @@ export const SeasonSelector: React.FC<SeasonSelectorProps> = ({
         )}
       </div>
 
-      {/* Horizontal Pill Track for Quick Season Switching */}
-      {seasons.length > 1 && (
-        <div
-          ref={pillTrackRef}
-          className="touch-scroll-row"
-          style={{
-            display: 'flex',
-            gap: 8,
-            overflowX: 'auto',
-            paddingBottom: 4,
-            scrollbarWidth: 'none',
-            scrollSnapType: 'x proximity',
-          }}
-        >
-          {seasons.map((s) => {
-            const isSelected = s.season === selectedSeason;
-            const stats = getSeasonProgressStats(s);
-            const label = s.season === 0 ? 'Specials' : `S${s.season}`;
-
-            return (
-              <button
-                key={s.season}
-                type="button"
-                onClick={() => onSelectSeason(s.season)}
-                style={{
-                  flexShrink: 0,
-                  scrollSnapAlign: 'start',
-                  padding: '7px 14px',
-                  borderRadius: 12,
-                  backgroundColor: isSelected
-                    ? colors.accent.primary
-                    : 'rgba(28, 28, 34, 0.7)',
-                  border: isSelected
-                    ? `1.5px solid ${colors.accent.primary}`
-                    : `1.5px solid ${colors.border.subtle}`,
-                  color: isSelected ? '#000' : colors.text.secondary,
-                  fontSize: '12.5px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  boxShadow: isSelected ? `0 0 14px ${colors.accent.primary}55` : 'none',
-                  transition: 'background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease',
-                  userSelect: 'none',
-                }}
-              >
-                <span>{label}</span>
-                {stats.isAllCompleted && !isSelected && (
-                  <span style={{ fontSize: '11px', color: '#10b981' }}>✓</span>
-                )}
-                <span
-                  style={{
-                    fontSize: '11px',
-                    opacity: isSelected ? 0.8 : 0.6,
-                    fontWeight: 600,
-                  }}
-                >
-                  {s.episodes.length}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 };
