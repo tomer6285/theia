@@ -5,14 +5,15 @@ import { AppState, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av';
 import { WebView } from 'react-native-webview';
 import { parseSubtitles, proxyResourceUrl, refreshTraktResume, theiaStore, traktResumePosition, isTraktConnected, type SubtitleCue } from '@theia/core';
-import { AnimePlayback } from './AnimePlayback';
+import { PlaybackWatchdog } from './recovery';
+import { PlaybackRecovery } from './PlaybackRecovery';
 import { VideoPlayerProps } from './types';
 
 /** Native playback uses Expo's video engine; provider embeds use an isolated WebView. */
 export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
   media, episode, stream, onBack, onNextEpisode, hasNextEpisode = false,
   autoPlay = true, initialTime, completionPolicy, onPlaybackFailure, onRetryPlayback,
-  animeAudio,
+  animeAudio, recoveryMessage,
 }) => {
   const [audio, setAudio] = useState(() => ({
     volume: theiaStore.getState().settings.volume / 100,
@@ -55,13 +56,25 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
   const scrobble = React.useMemo(() => createScrobbleSession(media, episode, profileId), [media.id, episode?.id, profileId]);
   const lastSaved = useRef(0);
   const latest = useRef<AVPlaybackStatus | null>(null);
+  const failRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (stream.format === 'embed') return;
+    const watchdog = new PlaybackWatchdog();
+    const interval = setInterval(() => {
+      const status = latest.current;
+      if (watchdog.tick(Date.now(), status?.isLoaded ? status.positionMillis / 1000 : start.current,
+        AppState.currentState !== 'background' && resumeReady && (status?.isLoaded ? status.shouldPlay && !status.didJustFinish : autoPlay))) failRef.current();
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [stream.url, resumeReady, autoPlay, attempt]);
   const failStream = () => {
     const status = latest.current;
     const position = status?.isLoaded ? status.positionMillis / 1000 : start.current;
-    if (onPlaybackFailure?.(position)) return;
+    if (onPlaybackFailure?.(position, status?.isLoaded ? status.shouldPlay : autoPlay)) return;
     setError(media.anime ? 'This episode could not be played. Please try again.'
       : 'This stream could not be played. Try again or choose another server.');
   };
+  failRef.current = failStream;
   const audioSelector = animeAudio && <View style={[styles.audioOptions, !error && styles.audioOverlay]}>
     {animeAudio.options.map(option => <Pressable key={option} accessibilityRole="button"
       accessibilityState={{ selected: option === stream.audio }} style={styles.audioOption}
@@ -83,6 +96,7 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
         setAudio({ volume: status.volume, muted: status.isMuted });
       }
     }
+    latest.current = status;
     if (!status.durationMillis) return;
     if (!resumeReady) {
       if (!preparing.current) {
@@ -154,6 +168,7 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
       {onBack && <Pressable accessibilityRole="button" accessibilityLabel="Back to details"
         style={styles.back} onPress={onBack}><Text style={styles.text}>‹ Back</Text></Pressable>}
       {!error && audioSelector}
+      {recoveryMessage && !error && !latest.current?.isLoaded && <Text style={styles.text}>{recoveryMessage}</Text>}
       {error ? <View style={styles.error} accessibilityRole="alert">
         <Text style={styles.text}>{error}</Text>
         {audioSelector}
@@ -165,9 +180,7 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
   );
 };
 
-export const VideoPlayer: React.FC<VideoPlayerProps> = props => props.media.anime
-  ? <AnimePlayback key={props.episode?.id || props.media.id} Player={VideoPlayerNative} {...props} />
-  : <VideoPlayerNative {...props} />;
+export const VideoPlayer: React.FC<VideoPlayerProps> = props => <PlaybackRecovery key={props.episode?.id || props.media.id} Player={VideoPlayerNative} {...props} />;
 export default VideoPlayerNative;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },

@@ -3,9 +3,9 @@ import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import { theiaStore } from '@theia/core';
-import { VideoPlayerNative } from '../src/VideoPlayer.native';
+import { VideoPlayer, VideoPlayerNative } from '../src/VideoPlayer.native';
 
-const callbacks = vi.hoisted(() => ({ audio: null as any, status: null as any, background: null as any, remove: vi.fn() }));
+const callbacks = vi.hoisted(() => ({ player: null as any, audio: null as any, status: null as any, background: null as any, remove: vi.fn() }));
 vi.mock('react-native', () => ({
   View: 'div', Text: 'span', Pressable: 'button', StyleSheet: { create: (s: unknown) => s },
   AppState: { addEventListener: (_: string, callback: unknown) => {
@@ -15,7 +15,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('expo-av', () => ({
   ResizeMode: { CONTAIN: 'contain' },
-  Video: (props: any) => { callbacks.audio = { volume: props.volume, muted: props.isMuted }; callbacks.status = props.onPlaybackStatusUpdate; return null; },
+  Video: (props: any) => { callbacks.player = props; callbacks.audio = { volume: props.volume, muted: props.isMuted }; callbacks.status = props.onPlaybackStatusUpdate; return null; },
 }));
 vi.mock('react-native-webview', () => ({ WebView: () => null }));
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -49,4 +49,18 @@ it('restores native audio and saves native control changes before progress is av
   first.unmount();
   render(<VideoPlayerNative {...props} />);
   expect(callbacks.audio).toEqual({ volume: 0.61, muted: true });
+});
+
+
+it('recovers native playback at the latest timestamp and preserves pause intent', () => {
+  const stream = { id: 'first', provider: 'test', name: 'First', quality: 'auto',
+    format: 'mp4' as const, url: 'https://cdn.example/first' };
+  render(<VideoPlayer media={{ id: 'native-recovery', title: 'Movie', type: 'movie' }} stream={stream}
+    availableStreams={[{ ...stream, id: 'second', url: 'https://cdn.example/second' }]} initialTime={10} />);
+  act(() => callbacks.status({ isLoaded: true, durationMillis: 100000, positionMillis: 42000,
+    shouldPlay: false, isPlaying: false, didJustFinish: false }));
+  act(() => callbacks.player.onError());
+  expect(callbacks.player.source.uri).toBe('https://cdn.example/second');
+  expect(callbacks.player.positionMillis).toBe(42000);
+  expect(callbacks.player.shouldPlay).toBe(false);
 });

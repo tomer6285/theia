@@ -1,3 +1,4 @@
+import { PlaybackWatchdog } from './recovery';
 import { createScrobbleSession } from './scrobble';
 import { isPlaybackCompleted } from './completion';
 import { readEmbedProgress, supportsEmbedProgress } from './embedProgress';
@@ -27,10 +28,13 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   initialTime,
   completionPolicy,
   fullscreenTargetRef,
+  playbackChoices,
+  recoveryMessage,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const audioRenditions = useRef<Array<{ lang?: string; name: string }>>([]);
   const [audioTracks, setAudioTracks] = useState<Array<{ id: number; label: string }>>([]);
   const [audioTrack, setAudioTrack] = useState(-1);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -153,16 +157,34 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   const resumeRequest = useRef(0);
   const lastPosition = useRef<{ key: string; time: number } | null>(null);
   const requestedTime = useRef(0);
+  const lastValidTime = useRef<number>();
+  const playbackIntent = useRef(autoPlay);
 
   const failStream = () => {
     const video = videoRef.current;
     const position = video && Number.isFinite(video.currentTime) && video.readyState > 0
-      ? video.currentTime : requestedTime.current;
+      ? video.currentTime : lastValidTime.current ?? requestedTime.current;
     setIsBuffering(false);
-    if (onPlaybackFailure?.(position)) return;
+    if (onPlaybackFailure?.(position, playbackIntent.current)) return;
     setPlaybackError(media.anime ? 'This episode could not be played. Please try again.'
       : 'This stream could not be played. Retry or choose another server.');
   };
+
+  const failRef = useRef(failStream);
+  failRef.current = failStream;
+  useEffect(() => {
+    if (stream.format === 'embed') return;
+    const watchdog = new PlaybackWatchdog();
+    playbackIntent.current = autoPlay;
+    const video = videoRef.current;
+    const interval = setInterval(() => {
+      if (!video) return;
+      if (watchdog.tick(Date.now(), video.currentTime, playbackIntent.current && !video.ended, video.seeking)) failRef.current();
+    }, 1000);
+    return () => {
+      clearInterval(interval);
+    };
+  }, [stream.url, retryCount, autoPlay]);
 
   const saveVideoProgress = useCallback((video: HTMLVideoElement | null) => {
     if (!video || !Number.isFinite(video.duration) || video.duration <= 0 || video.currentTime <= 0) return;
@@ -265,6 +287,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     requestedTime.current = lastPosition.current?.key === mediaKey ? lastPosition.current.time
       : initialTime !== undefined ? Math.max(0, initialTime)
       : settings.autoResume && saved && !saved.completed ? saved.positionSeconds : 0;
+    lastValidTime.current = undefined;
     setCurrentTime(requestedTime.current);
     setDuration(0);
     setAudioTracks([]);
@@ -292,8 +315,14 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       // The subtitle controller enables captions after choosing the preferred language.
       hls.subtitleDisplay = false;
       hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, (_, data) => {
+        audioRenditions.current = data.audioTracks;
         setAudioTracks(data.audioTracks.map((track, index) => ({ id: index, label: track.name || track.lang || `Track ${index + 1}` })));
-        const index = preferredTrackIndex(data.audioTracks, settings.preferredLanguages);
+        const choice = playbackChoices?.current.audio;
+        const exact = choice && data.audioTracks.findIndex(track => track.name === choice.name &&
+          preferredTrackIndex([track], [choice.language]) === 0);
+        const matching = choice ? preferredTrackIndex(data.audioTracks, [choice.language]) : -1;
+        const index = typeof exact === 'number' && exact >= 0 ? exact : matching >= 0 ? matching
+          : preferredTrackIndex(data.audioTracks, settings.preferredLanguages);
         if (index >= 0 && hls) hls.audioTrack = index;
       });
       hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, (_, data) => setAudioTrack(data.id));
@@ -340,7 +369,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   }, [saveProgress, scrobble]);
 
   const subtitles = useVideoSubtitles({ videoRef, hlsRef, stream,
-    sessionKey: `${mediaKey}:${stream.id}:${stream.url}:${retryCount}`, offsetMs: subtitleOffsetMs });
+    sessionKey: `${mediaKey}:${stream.id}:${stream.url}:${retryCount}`, playbackChoices, offsetMs: subtitleOffsetMs });
 
   useEffect(() => {
     if (!isPlaying || !isHUDVisible || isSubModalOpen || isStreamSelectorOpen || keyboardFocus) return;
@@ -407,6 +436,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
 
   // Video event handlers
   const handleTimeUpdate = () => {
+    if (videoRef.current && Number.isFinite(videoRef.current.currentTime)) lastValidTime.current = videoRef.current.currentTime;
     if (!videoRef.current) return;
     const video = videoRef.current;
     const curr = video.currentTime;
@@ -624,8 +654,9 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
               theiaStore.getState().updateSettings({ volume: value, muted: video.muted });
             }
           }}
-          onPlay={() => setIsPlaying(true)}
+          onPlay={() => { playbackIntent.current = true; setIsPlaying(true); }}
           onPause={({ currentTarget: video }) => {
+            playbackIntent.current = false;
             setIsPlaying(false);
             saveProgress();
             scrobble('pause', video.currentTime, video.duration);
@@ -655,7 +686,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             if (requestedTime.current > 0 && Number.isFinite(video.duration)) {
               video.currentTime = Math.min(requestedTime.current, Math.max(0, video.duration - 1));
             }
-            if (autoPlay) void video.play().catch(() => { setIsPlaying(false); setIsBuffering(false); });
+            if (autoPlay) void video.play().catch(() => { playbackIntent.current = false; setIsPlaying(false); setIsBuffering(false); });
           }}
           onCanPlay={() => setIsBuffering(false)}
           onWaiting={() => setIsBuffering(true)}
@@ -689,6 +720,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         </div>
       )}
       {fullscreenError && <div role="status" className="player-notice">{fullscreenError}</div>}
+      {recoveryMessage && isBuffering && !playbackError && <div role="status" className="player-notice">{recoveryMessage}</div>}
       {subtitles.error && <div role="status" className="player-notice">{subtitles.error}</div>}
       {isBuffering && !playbackError && stream.format !== 'embed' && (
         <div className="player-buffering" role="status">
@@ -1007,7 +1039,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             <button type="button" className="player-icon" aria-label="Close server selector" onClick={() => setIsStreamSelectorOpen(false)}><PlayerIcon name="close" /></button></div>
           {availableStreams.map((source, index) => (
             <button type="button" key={source.id} className="player-server-option" aria-pressed={source.id === stream.id}
-              onClick={() => { onSelectStream?.(source); setIsStreamSelectorOpen(false); }}>
+              onClick={() => { onSelectStream?.(source, videoRef.current?.currentTime, videoRef.current ? !videoRef.current.paused : autoPlay); setIsStreamSelectorOpen(false); }}>
               <span className="player-server-number">{String(index + 1).padStart(2, '0')}</span>
               <span className="player-server-label">{source.name}<small>{source.id === stream.id ? 'Currently playing' : 'Switch to this source'}</small></span>
               {source.id === stream.id && <PlayerIcon name="check" />}
@@ -1064,7 +1096,12 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
               <div className="player-toolbar-group">
                 {!playbackError && audioSelector}
                 {audioTracks.length > 1 && <select className="player-audio" aria-label="Audio language" value={audioTrack}
-                  onChange={(event) => { if (hlsRef.current) hlsRef.current.audioTrack = Number(event.target.value); }}>
+                  onChange={(event) => { if (hlsRef.current) {
+                    const index = Number(event.target.value);
+                    const track = audioRenditions.current[index];
+                    if (track && playbackChoices) playbackChoices.current.audio = { language: track.lang || track.name, name: track.name };
+                    hlsRef.current.audioTrack = index;
+                  } }}>
                   {audioTrack < 0 && <option value={-1}>Audio language</option>}
                   {audioTracks.map((track) => <option key={track.id} value={track.id}>{track.label}</option>)}
                 </select>}

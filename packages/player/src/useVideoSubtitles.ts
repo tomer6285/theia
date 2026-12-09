@@ -1,3 +1,5 @@
+import type { PlaybackChoices } from './recovery';
+import { preferredTrackIndex } from './languages';
 import { useEffect, useRef, useState, RefObject } from 'react';
 import Hls from 'hls.js';
 import type { SubtitleTracksUpdatedData } from 'hls.js';
@@ -6,12 +8,13 @@ import { preferredSubtitleIndex, SubtitleTiming } from './subtitles';
 
 type Choice = SubtitleTrack & { source: 'external' | 'hls' | 'native'; index?: number; forced?: boolean; nativeTrack?: TextTrack };
 
-export function useVideoSubtitles({ videoRef, hlsRef, stream, sessionKey, offsetMs }: {
+export function useVideoSubtitles({ videoRef, hlsRef, stream, sessionKey, offsetMs, playbackChoices }: {
   videoRef: RefObject<HTMLVideoElement>;
   hlsRef: RefObject<Hls | null>;
   stream: StreamSource;
   sessionKey: string;
   offsetMs: number;
+  playbackChoices?: React.MutableRefObject<PlaybackChoices>;
 }) {
   const [tracks, setTracks] = useState<Choice[]>([]);
   const [selectedId, setSelectedId] = useState('');
@@ -81,7 +84,13 @@ export function useVideoSubtitles({ videoRef, hlsRef, stream, sessionKey, offset
         // An explicit Off must survive rendition/audio-group changes.
         apply(manualChoice);
       } else {
-        const index = preferredSubtitleIndex(choices, preferences);
+        const saved = playbackChoices?.current.subtitles;
+        const exact = saved && choices.findIndex(track => track.label === saved.label &&
+          Boolean(track.forced) === Boolean(saved.forced) && preferredTrackIndex([{ lang: track.language }], [saved.language]) === 0);
+        const matching = saved ? preferredSubtitleIndex(choices.filter(track => Boolean(track.forced) === Boolean(saved.forced)), [saved.language]) : -1;
+        const compatible = saved && matching >= 0 ? choices.filter(track => Boolean(track.forced) === Boolean(saved.forced))[matching] : undefined;
+        const index = saved === null ? -1 : typeof exact === 'number' && exact >= 0 ? exact
+          : compatible ? choices.indexOf(compatible) : preferredSubtitleIndex(choices, saved ? [saved.language, ...preferences] : preferences);
         apply(choices[index]?.id || '');
       }
     };
@@ -89,6 +98,7 @@ export function useVideoSubtitles({ videoRef, hlsRef, stream, sessionKey, offset
       manualChoice = id;
       apply(id);
       const choice = choices.find((track) => track.id === id);
+      if (playbackChoices) playbackChoices.current.subtitles = choice ? { language: choice.language, label: choice.label, forced: choice.forced } : null;
       if (!id) theiaStore.getState().updateSettings({ preferredSubtitles: [] });
       else if (choice?.language) {
         const others = theiaStore.getState().settings.preferredSubtitles.filter((language) =>

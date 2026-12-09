@@ -21,9 +21,11 @@ export interface VideoPlayerProps {
   onBack?: () => void;
   onNextEpisode?: () => void;
   hasNextEpisode?: boolean;
-  onPlaybackFailure?: (positionSeconds: number) => boolean;
+  playbackChoices?: React.MutableRefObject<import('./recovery').PlaybackChoices>;
+  recoveryMessage?: string;
+  onPlaybackFailure?: (positionSeconds: number, autoPlay?: boolean) => boolean;
   onRetryPlayback?: () => void;
-  onSelectStream?: (stream: StreamSource) => void;
+  onSelectStream?: (stream: StreamSource, position?: number, autoPlay?: boolean) => void;
   animeAudio?: {
     options: AnimeAudio[];
     onChange: (audio: AnimeAudio, position: number | undefined, autoPlay: boolean) => void;

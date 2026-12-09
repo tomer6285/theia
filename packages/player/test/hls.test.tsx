@@ -145,3 +145,39 @@ it('cleans subtitle listeners when switching streams and selects the new manifes
   expect(next.subtitleTrack).toBe(0);
   expect(next.subtitleDisplay).toBe(true);
 });
+
+it('restores audio and subtitle variants on a replacement with reordered tracks', async () => {
+  const { VideoPlayer } = await import('../src/VideoPlayer');
+  const { container } = render(<VideoPlayer media={media} stream={stream}
+    availableStreams={[{ ...stream, id: 'backup', url: 'https://cdn.example/backup.m3u8' }]} initialTime={37} />);
+  const first = instances[0];
+  await act(async () => {
+    first.emit('tracks', { audioTracks: [{ name: 'Italian', lang: 'ita' }, { name: 'English', lang: 'eng' }] });
+    first.emit('subtitles', { subtitleTracks });
+  });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Audio language' }), { target: { value: '0' } });
+  fireEvent.click(screen.getByTitle('Subtitles & Sync'));
+  fireEvent.click(screen.getByRole('button', { name: 'English [Forced]' }));
+  fireEvent.error(container.querySelector('video')!);
+  const second = instances[1];
+  await act(async () => {
+    second.emit('tracks', { audioTracks: [{ name: 'English', lang: 'en' }, { name: 'Italian', lang: 'it' }] });
+    second.emit('subtitles', { subtitleTracks: [subtitleTracks[2], subtitleTracks[1]] });
+  });
+  expect(second.audioTrack).toBe(1);
+  expect(second.subtitleTrack).toBe(1);
+  expect(second.config).toMatchObject({ startPosition: 37 });
+});
+
+it('preserves explicit subtitles Off across automatic recovery', async () => {
+  const { VideoPlayer } = await import('../src/VideoPlayer');
+  const { container } = render(<VideoPlayer media={media} stream={stream}
+    availableStreams={[{ ...stream, id: 'backup', url: 'https://cdn.example/backup.m3u8' }]} />);
+  await act(async () => instances[0].emit('subtitles', { subtitleTracks }));
+  fireEvent.click(screen.getByTitle('Subtitles & Sync'));
+  fireEvent.click(screen.getByRole('button', { name: 'Off' }));
+  fireEvent.error(container.querySelector('video')!);
+  await act(async () => instances[1].emit('subtitles', { subtitleTracks }));
+  expect(instances[1].subtitleTrack).toBe(-1);
+  expect(instances[1].subtitleDisplay).toBe(false);
+});
