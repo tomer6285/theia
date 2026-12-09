@@ -1,3 +1,4 @@
+import { useSkipSegments } from './useSkipSegments';
 import { createScrobbleSession } from './scrobble';
 import { isPlaybackCompleted } from './completion';
 import React, { useEffect, useRef, useState } from 'react';
@@ -49,6 +50,10 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
   const start = useRef(initialTime ?? (theiaStore.getState().settings.autoResume && saved && !saved.completed
     ? saved.positionSeconds : 0));
   const video = useRef<Video>(null);
+  const skipping = useSkipSegments(stream, episode?.id || media.id, async seconds => {
+    if (!video.current) throw new Error('Video is not ready');
+    await video.current.setPositionAsync(seconds * 1000);
+  });
   const usesTrakt = isTraktConnected(profileId);
   const [resumeReady, setResumeReady] = useState(stream.format === 'embed' || initialTime !== undefined || (!saved?.resumeByPercentage && !usesTrakt));
   const preparing = useRef(false);
@@ -118,6 +123,7 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
     latest.current = status;
     const position = status.positionMillis / 1000;
     const duration = status.durationMillis / 1000;
+    if (!force) skipping.tick(position, duration, status.isPlaying && !status.isBuffering);
     if (subtitleCues.length) {
       const time = position - preferences.subtitleOffset / 1000;
       setCaption(subtitleCues.filter(cue => time >= cue.start && time < cue.end)
@@ -154,7 +160,7 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
           setSupportMultipleWindows onError={() => setError('This server could not be loaded.')}
           onShouldStartLoadWithRequest={(request) => /^https?:\/\//.test(request.url)} />
       ) : (
-        <Video ref={resumeReady ? undefined : video} key={`${episode?.id || media.id}-${stream.url}-${attempt}`}
+        <Video ref={video} key={`${episode?.id || media.id}-${stream.url}-${attempt}`}
           source={{ uri: stream.url, headers: stream.headers,
             overrideFileExtensionAndroid: stream.format === 'hls' ? 'm3u8' : undefined }}
           style={styles.video} useNativeControls resizeMode={ResizeMode.CONTAIN}
@@ -162,6 +168,17 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
           shouldPlay={autoPlay && resumeReady} positionMillis={Math.max(0, start.current) * 1000}
           onPlaybackStatusUpdate={status => save(status)} onError={failStream} />
       )}
+      {stream.format !== 'embed' && !error && (skipping.active || skipping.notice) && <View style={styles.skip}>
+        {skipping.notice ? <>
+          <Text accessibilityLiveRegion="polite" style={styles.text}>{skipping.notice.segment.type === 'intro' ? 'Intro' : 'Recap'} skipped</Text>
+          <Pressable accessibilityRole="button" style={styles.retry} onPress={() => void skipping.undo()}>
+            <Text style={styles.text}>Undo skip</Text>
+          </Pressable>
+        </> : skipping.active && <Pressable accessibilityRole="button" style={styles.retry}
+          onPress={() => skipping.skip(latest.current?.isLoaded ? latest.current.positionMillis / 1000 : 0)}>
+          <Text style={styles.text}>Skip {skipping.active.type}</Text>
+        </Pressable>}
+      </View>}
       {caption ? <View pointerEvents="none" style={styles.captions}>
         <Text style={styles.caption}>{caption}</Text>
       </View> : null}
@@ -183,6 +200,7 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
 export const VideoPlayer: React.FC<VideoPlayerProps> = props => <PlaybackRecovery key={props.episode?.id || props.media.id} Player={VideoPlayerNative} {...props} />;
 export default VideoPlayerNative;
 const styles = StyleSheet.create({
+  skip: { position: 'absolute', right: 24, bottom: '24%', flexDirection: 'row', alignItems: 'center', gap: 12 },
   container: { flex: 1, backgroundColor: '#000' },
   video: { flex: 1, width: '100%', height: '100%', backgroundColor: '#000' },
   captions: { position: 'absolute', bottom: '12%', left: '8%', right: '8%', alignItems: 'center' },

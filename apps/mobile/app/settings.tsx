@@ -57,6 +57,18 @@ function ViewerSettings({ profileId }: { profileId: string }) {
       <Switch accessibilityLabel="Hide results without posters" value={settings.hideResultsWithoutPosters}
         onValueChange={hideResultsWithoutPosters => theiaStore.getState().updateSettings({ hideResultsWithoutPosters })} />
     </View>
+    <Text style={{ color: '#fff', fontSize: 20, fontWeight: 'bold' }}>Intro and recap skipping</Text>
+    <Text style={{ color: '#a1a1aa' }}>Skipping requires reliable timestamps for the current stream.</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <Text style={{ color: '#fff', flex: 1 }}>Show intro and recap skip buttons</Text>
+      <Switch accessibilityLabel="Show intro and recap skip buttons" value={settings.showSkipButtons}
+        onValueChange={showSkipButtons => theiaStore.getState().updateSettings({ showSkipButtons })} />
+    </View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <Text style={{ color: '#fff', flex: 1 }}>Automatically skip intros and recaps</Text>
+      <Switch accessibilityLabel="Automatically skip intros and recaps" value={settings.autoSkipIntroRecap}
+        onValueChange={autoSkipIntroRecap => theiaStore.getState().updateSettings({ autoSkipIntroRecap })} />
+    </View>
     <Text style={{ color: '#fff', fontSize: 20, fontWeight: 'bold' }}>Watch backup</Text>
     <Button title="Export JSON" disabled={busy} onPress={() => void run(exportBackup, () => setMessage('Could not export the watch backup.'))} />
     <Button title="Import JSON" disabled={busy} onPress={() => void run(selectBackup, () => setMessage('Choose a valid Theia watch backup.'))} />

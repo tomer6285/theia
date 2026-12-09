@@ -1,22 +1,24 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { theiaStore } from '@theia/core';
 import { VideoPlayer, VideoPlayerNative } from '../src/VideoPlayer.native';
 
-const callbacks = vi.hoisted(() => ({ player: null as any, audio: null as any, status: null as any, background: null as any, remove: vi.fn() }));
+const callbacks = vi.hoisted(() => ({ player: null as any, audio: null as any, status: null as any, background: null as any, remove: vi.fn(), seek: vi.fn().mockResolvedValue({}) }));
 vi.mock('react-native', () => ({
-  View: 'div', Text: 'span', Pressable: 'button', StyleSheet: { create: (s: unknown) => s },
+  View: 'div', Text: 'span', Pressable: ({ onPress, children }: any) => <button onClick={onPress}>{children}</button>, StyleSheet: { create: (s: unknown) => s },
   AppState: { addEventListener: (_: string, callback: unknown) => {
     callbacks.background = callback;
     return { remove: callbacks.remove };
   } },
 }));
-vi.mock('expo-av', () => ({
+vi.mock('expo-av', async () => {
+  const { forwardRef, useImperativeHandle } = await import('react');
+  return ({
   ResizeMode: { CONTAIN: 'contain' },
-  Video: (props: any) => { callbacks.player = props; callbacks.audio = { volume: props.volume, muted: props.isMuted }; callbacks.status = props.onPlaybackStatusUpdate; return null; },
-}));
+  Video: forwardRef((props: any, ref) => { useImperativeHandle(ref, () => ({ setPositionAsync: callbacks.seek })); callbacks.player = props; callbacks.audio = { volume: props.volume, muted: props.isMuted }; callbacks.status = props.onPlaybackStatusUpdate; return null; }),
+}); });
 vi.mock('react-native-webview', () => ({ WebView: () => null }));
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -63,4 +65,20 @@ it('recovers native playback at the latest timestamp and preserves pause intent'
   expect(callbacks.player.source.uri).toBe('https://cdn.example/second');
   expect(callbacks.player.positionMillis).toBe(42000);
   expect(callbacks.player.shouldPlay).toBe(false);
+});
+
+
+it('seeks and undoes native intro skips using the live video ref', async () => {
+  theiaStore.getState().updateSettings({ showSkipButtons: true, autoSkipIntroRecap: false });
+  callbacks.seek.mockClear();
+  const { getByRole } = render(<VideoPlayerNative initialTime={0}
+    media={{ id: 'native-skip', title: 'Show', type: 'series' }}
+    stream={{ id: 'skip', provider: 'test', name: 'Direct', quality: 'auto', format: 'mp4', url: 'https://cdn.example/skip',
+      skipSegments: [{ type: 'intro', startSeconds: 10, endSeconds: 30, source: 'test' }] }} />);
+  act(() => callbacks.status({ isLoaded: true, durationMillis: 100000, positionMillis: 15000, isPlaying: false }));
+  fireEvent.click(getByRole('button', { name: 'Skip intro' }));
+  expect(callbacks.seek).toHaveBeenCalledWith(30000);
+  await waitFor(() => expect(getByRole('button', { name: 'Undo skip' })).toBeTruthy());
+  fireEvent.click(getByRole('button', { name: 'Undo skip' }));
+  expect(callbacks.seek).toHaveBeenLastCalledWith(15000);
 });

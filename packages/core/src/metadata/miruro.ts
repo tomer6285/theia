@@ -1,3 +1,4 @@
+import { readSkipSegments } from '../skipSegments';
 import { fetchProviderResponse, fetchWithTimeout } from '../network/request';
 import type { Episode, MediaItem, StreamSource, SubtitleTrack } from '../types';
 import { getAnimeEpisodeSummaries, getAnimeSearchTitles } from './anizip';
@@ -117,6 +118,14 @@ export function parseMiruroStreams(html: string): StreamSource[] {
         const referer = urlFor(field(server, 'Referer')) || origin + '/';
         const sourceOrigin = urlFor(field(server, 'Origin'));
         const headers = { Referer: referer, Origin: new URL(sourceOrigin ?? referer).origin };
+        const markers: Record<string, { start: number; end: number }> = {};
+        for (const type of ['intro', 'recap']) {
+          const block = new RegExp(`\\b${type}:\\s*\\{([^{}]*)\\}`).exec(server)?.[1];
+          if (!block) continue;
+          const start = /\bstart:\s*(\d+(?:\.\d+)?)(?=\s*[,}])/.exec(block + '}')?.[1];
+          const end = /\bend:\s*(\d+(?:\.\d+)?)(?=\s*[,}])/.exec(block + '}')?.[1];
+          if (start !== undefined && end !== undefined) markers[type] = { start: Number(start), end: Number(end) };
+        }
         const entries = /\bstreams:\s*\[([^\]]*)\]/.exec(server)?.[1] ?? '';
         for (const entry of entries.split(/,(?=\s*\{url:")/)) {
           const url = urlFor(field(entry, 'url'));
@@ -129,6 +138,7 @@ export function parseMiruroStreams(html: string): StreamSource[] {
           streams.push({
             id: `miruro:${mode}:${url}`, provider: 'miruro', name: `${name} · ${mode === 'dub' ? 'Dub' : 'Sub'}`,
             audio: mode === 'dub' ? 'dub' : 'sub', quality: field(entry, 'quality') || 'auto', url, format, headers, subtitles,
+            skipSegments: readSkipSegments(markers, 'miruro'),
             requiresProxy: true, priority: mode === 'ssub' ? 55 : mode === 'sub' ? 54 : 50,
           });
         }

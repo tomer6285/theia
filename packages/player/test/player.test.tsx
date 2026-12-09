@@ -742,3 +742,72 @@ it('does not recover while playback is intentionally paused', () => {
     expect(container.querySelector('video')!.src).toBe(stream.url);
   } finally { vi.useRealTimers(); }
 });
+
+describe('intro and recap skipping', () => {
+  const marked: StreamSource = { ...stream, skipSegments: [
+    { type: 'recap', startSeconds: 0, endSeconds: 10, source: 'test' },
+    { type: 'intro', startSeconds: 10, endSeconds: 30, source: 'test' },
+  ] };
+  beforeEach(() => theiaStore.getState().updateSettings({ showSkipButtons: true, autoSkipIntroRecap: false }));
+  const progress = (video: HTMLVideoElement, time: number, playing = false) => {
+    Object.defineProperty(video, 'paused', { configurable: true, value: !playing });
+    video.currentTime = time;
+    fireEvent.timeUpdate(video);
+  };
+  it('shows the correct manual action only within a validated segment and supports undo', async () => {
+    const { container, getByRole, queryByRole } = render(<VideoPlayerWeb media={media} stream={marked} />);
+    const video = container.querySelector('video')!;
+    setupVideo(video);
+    Object.defineProperty(video, 'readyState', { configurable: true, value: 4 });
+    progress(video, 5);
+    expect(getByRole('button', { name: 'Skip recap' })).toBeTruthy();
+    progress(video, 15);
+    fireEvent.click(getByRole('button', { name: 'Skip intro' }));
+    await waitFor(() => expect(getByRole('button', { name: 'Undo skip' })).toBeTruthy());
+    expect(video.currentTime).toBe(30);
+    fireEvent.click(getByRole('button', { name: 'Undo skip' }));
+    expect(video.currentTime).toBe(15);
+    progress(video, 30);
+    expect(queryByRole('button', { name: 'Skip intro' })).toBeNull();
+  });
+  it('auto-skips only during playback and lets undo replay the segment', async () => {
+    theiaStore.getState().updateSettings({ autoSkipIntroRecap: true, showSkipButtons: false });
+    const { container, getByRole, queryByRole } = render(<VideoPlayerWeb media={media} stream={marked} />);
+    const video = container.querySelector('video')!;
+    setupVideo(video);
+    Object.defineProperty(video, 'readyState', { configurable: true, value: 4 });
+    progress(video, 15);
+    expect(video.currentTime).toBe(15);
+    expect(queryByRole('button', { name: 'Skip intro' })).toBeNull();
+    progress(video, 16, true);
+    await waitFor(() => expect(getByRole('button', { name: 'Undo skip' })).toBeTruthy());
+    expect(video.currentTime).toBe(30);
+    fireEvent.click(getByRole('button', { name: 'Undo skip' }));
+    progress(video, 17, true);
+    expect(video.currentTime).toBe(17);
+  });
+  it('lets viewers seek backward into a segment without automatically skipping again', () => {
+    theiaStore.getState().updateSettings({ autoSkipIntroRecap: true });
+    const { container } = render(<VideoPlayerWeb media={media} stream={marked} />);
+    const video = container.querySelector('video')!;
+    setupVideo(video);
+    Object.defineProperty(video, 'readyState', { configurable: true, value: 4 });
+    progress(video, 40, true);
+    progress(video, 15, true);
+    expect(video.currentTime).toBe(15);
+    progress(video, 16, true);
+    expect(video.currentTime).toBe(16);
+  });
+  it('does not skip when markers are absent or invalid after a server switch', () => {
+    theiaStore.getState().updateSettings({ autoSkipIntroRecap: true });
+    const { container, rerender, queryByRole } = render(<VideoPlayerWeb media={media} stream={marked} />);
+    const video = container.querySelector('video')!;
+    setupVideo(video);
+    progress(video, 15);
+    rerender(<VideoPlayerWeb media={media} stream={{ ...stream, id: 'other', url: stream.url + '?other' }} />);
+    setupVideo(video);
+    progress(video, 16, true);
+    expect(video.currentTime).toBe(16);
+    expect(queryByRole('button', { name: 'Skip intro' })).toBeNull();
+  });
+});
