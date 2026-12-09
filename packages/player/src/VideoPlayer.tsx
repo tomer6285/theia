@@ -1,6 +1,6 @@
 import React from 'react';
 import { VideoPlayerProps } from './types';
-import { AnimePlayback } from './AnimePlayback';
+import { PlaybackRecovery } from './PlaybackRecovery';
 import { VideoPlayerWeb } from './VideoPlayer.web';
 
 /**
@@ -9,9 +9,7 @@ import { VideoPlayerWeb } from './VideoPlayer.web';
  * while this component provides the universal fallback.
  */
 export const VideoPlayer: React.FC<VideoPlayerProps> = (props) => {
-  return props.media.anime
-    ? <AnimePlayback key={props.episode?.id || props.media.id} Player={VideoPlayerWeb} {...props} />
-    : <VideoPlayerWeb {...props} />;
+  return <PlaybackRecovery key={props.episode?.id || props.media.id} Player={VideoPlayerWeb} {...props} />;
 };
 
 export default VideoPlayer;

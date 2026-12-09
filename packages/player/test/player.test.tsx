@@ -398,7 +398,7 @@ it('switches servers and lets Escape dismiss the picker without leaving playback
   expect(back).not.toHaveBeenCalled();
   fireEvent.click(getByRole('button', { name: 'Choose server' }));
   fireEvent.click(getByRole('button', { name: /Alternate server/ }));
-  expect(select).toHaveBeenCalledWith(other);
+  expect(select).toHaveBeenCalledWith(other, 0, false);
   expect(queryByRole('dialog', { name: 'Playback servers' })).toBeNull();
 });
 
@@ -680,4 +680,65 @@ it('hides the anime audio picker when the episode has only one audio option', ()
   setupVideo(video);
   fireEvent.canPlay(video);
   expect(queryByRole('combobox', { name: 'Anime audio' })).toBeNull();
+});
+
+
+it('recovers movies at the same timestamp, skips embeds, and stops after exhausting servers', () => {
+  const second = { ...stream, id: 'two', url: 'https://cdn.example/two.mp4' };
+  const third = { ...stream, id: 'three', url: 'https://cdn.example/three.mp4' };
+  const embed = { ...stream, id: 'embed', format: 'embed' as const };
+  const { container, getByRole } = render(<VideoPlayer media={media} stream={stream}
+    availableStreams={[stream, embed, second, third]} initialTime={42} />);
+  const firstVideo = container.querySelector('video')!;
+  setupVideo(firstVideo);
+  fireEvent.error(firstVideo);
+  const replacement = container.querySelector('video')!;
+  expect(replacement.src).toBe(second.url);
+  // Failure before metadata must retain the original resume point.
+  fireEvent.error(replacement);
+  const finalVideo = container.querySelector('video')!;
+  expect(finalVideo.src).toBe(third.url);
+  setupVideo(finalVideo);
+  expect(finalVideo.currentTime).toBe(42);
+  fireEvent.error(finalVideo);
+  expect(getByRole('alert').textContent).toContain('could not be played');
+});
+
+it('automatically replaces a server that never starts', () => {
+  vi.useFakeTimers();
+  try {
+    const second = { ...stream, id: 'two', url: 'https://cdn.example/two.mp4' };
+    const { container } = render(<VideoPlayer media={media} stream={stream} availableStreams={[second]} initialTime={18} />);
+    act(() => { vi.advanceTimersByTime(22000); });
+    const video = container.querySelector('video')!;
+    expect(video.src).toBe(second.url);
+    setupVideo(video);
+    expect(video.currentTime).toBe(18);
+  } finally { vi.useRealTimers(); }
+});
+
+it('retains the last observed position when an error resets media readiness', () => {
+  const second = { ...stream, id: 'two', url: 'https://cdn.example/two.mp4' };
+  const { container } = render(<VideoPlayer media={media} stream={stream} availableStreams={[second]} />);
+  const video = container.querySelector('video')!;
+  setupVideo(video, 42);
+  video.currentTime = 42;
+  fireEvent.timeUpdate(video);
+  video.currentTime = 0;
+  fireEvent.error(video);
+  const replacement = container.querySelector('video')!;
+  setupVideo(replacement);
+  expect(replacement.currentTime).toBe(42);
+});
+
+it('does not recover while playback is intentionally paused', () => {
+  vi.useFakeTimers();
+  try {
+    const second = { ...stream, id: 'two', url: 'https://cdn.example/two.mp4' };
+    const { container } = render(<VideoPlayer media={media} stream={stream} availableStreams={[second]} />);
+    const video = container.querySelector('video')!;
+    fireEvent.pause(video);
+    act(() => { vi.advanceTimersByTime(60000); });
+    expect(container.querySelector('video')!.src).toBe(stream.url);
+  } finally { vi.useRealTimers(); }
 });
