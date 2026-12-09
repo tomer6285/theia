@@ -1,3 +1,4 @@
+import { readSkipSegments } from '../skipSegments';
 import { fetchProviderResponse } from '../network/request';
 import { IProvider, ProviderQuery, StreamSource, SubtitleTrack } from '../types';
 import { encryptVidlinkToken } from '../crypto/vidlink';
@@ -75,6 +76,7 @@ export class VidLinkProvider implements IProvider {
                     'Origin': this.baseUrl,
                   },
                   subtitles,
+                  skipSegments: readSkipSegments({ intro: data.stream?.intro ?? data.intro, recap: data.stream?.recap ?? data.recap }, this.id),
                   requiresProxy: true,
                   priority: 100,
                 });
@@ -103,6 +105,7 @@ export class VidLinkProvider implements IProvider {
                         'Origin': this.baseUrl,
                       },
                       subtitles,
+                      skipSegments: readSkipSegments({ intro: q.intro ?? data.stream?.intro ?? data.intro, recap: q.recap ?? data.stream?.recap ?? data.recap }, this.id),
                       requiresProxy: true,
                       priority: 95,
                     });

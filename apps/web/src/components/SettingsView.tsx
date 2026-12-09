@@ -12,6 +12,8 @@ export const SettingsView: React.FC = () => {
   const [proxyUrl, setProxyUrl] = useState(settings.proxyUrl || '');
   const [autoPlayNext, setAutoPlayNext] = useState(settings.autoPlayNext);
   const [autoResume, setAutoResume] = useState(settings.autoResume);
+  const [showSkipButtons, setShowSkipButtons] = useState(settings.showSkipButtons);
+  const [autoSkipIntroRecap, setAutoSkipIntroRecap] = useState(settings.autoSkipIntroRecap);
   const [hideResultsWithoutPosters, setHideResultsWithoutPosters] = useState(settings.hideResultsWithoutPosters);
   const [validationError, setValidationError] = useState('');
   const savedTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -32,6 +34,8 @@ export const SettingsView: React.FC = () => {
       proxyUrl: normalized,
       autoPlayNext,
       autoResume,
+      showSkipButtons,
+      autoSkipIntroRecap,
       hideResultsWithoutPosters,
     });
     setSavedToast(true);
@@ -122,6 +126,12 @@ export const SettingsView: React.FC = () => {
         />
         <TouchSwitch label="Resume playback" description="Continue from your saved position when you return."
           checked={autoResume} onChange={setAutoResume} />
+        <TouchSwitch label="Show intro and recap skip buttons"
+          description="Show a skip button when reliable timestamps are available."
+          checked={showSkipButtons} onChange={setShowSkipButtons} />
+        <TouchSwitch label="Automatically skip intros and recaps"
+          description="Skip without pressing a button when reliable timestamps are available."
+          checked={autoSkipIntroRecap} onChange={setAutoSkipIntroRecap} />
       </div>
 
       <section style={{

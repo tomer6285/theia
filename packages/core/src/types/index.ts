@@ -56,7 +56,16 @@ export interface SubtitleTrack {
 
 export type StreamFormat = 'hls' | 'mp4' | 'embed';
 
+export interface SkipSegment {
+  type: 'intro' | 'recap';
+  startSeconds: number;
+  endSeconds: number;
+  /** Provider or verified metadata source for this stream's timeline. */
+  source: string;
+}
+
 export interface StreamSource {
+  skipSegments?: SkipSegment[];
   id: string;
   provider: 'vidlink' | 'vixsrc' | 'vidora' | string;
   name: string;
@@ -118,6 +127,8 @@ export interface UserSettings {
   proxyUrl: string;
   autoPlayNext: boolean;
   autoResume: boolean;
+  showSkipButtons: boolean;
+  autoSkipIntroRecap: boolean;
   hideResultsWithoutPosters: boolean;
   volume: number; // player volume, 0–100
   muted: boolean;

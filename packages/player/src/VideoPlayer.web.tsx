@@ -1,3 +1,4 @@
+import { useSkipSegments } from './useSkipSegments';
 import { PlaybackWatchdog } from './recovery';
 import { createScrobbleSession } from './scrobble';
 import { isPlaybackCompleted } from './completion';
@@ -152,6 +153,12 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const mediaKey = episode?.id || media.id;
+  const skipping = useSkipSegments(stream, mediaKey, seconds => {
+    const video = videoRef.current;
+    if (!video || video.readyState === 0) throw new Error('Video is not ready');
+    video.currentTime = seconds;
+    setCurrentTime(seconds);
+  });
   const profileId = useRef(theiaStore.getState().activeProfileId).current;
   const scrobble = React.useMemo(() => createScrobbleSession(media, episode, profileId), [mediaKey, profileId]);
   const resumeRequest = useRef(0);
@@ -442,6 +449,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     const curr = video.currentTime;
     if (!video.paused && !video.seeking) scrobble('progress', curr, video.duration);
     setCurrentTime(curr);
+    skipping.tick(curr, video.duration, !video.paused && !video.ended, video.seeking);
 
     // Trigger next episode banner if 30s or less remain
     if (duration > 60 && duration - curr <= 30 && hasNextEpisode) {
@@ -969,6 +977,20 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         <PlayerIcon name={isLocked ? 'lock' : 'unlock'} />
       </button>
 
+      {stream.format !== 'embed' && !isLocked && !playbackError && (skipping.active || skipping.notice) && (
+        <div style={{ position: 'absolute', right: 24, bottom: 240, zIndex: 36, display: 'flex', gap: 12, alignItems: 'center' }}
+          onClick={event => event.stopPropagation()}>
+          {skipping.notice ? <>
+            <span role="status" style={{ color: '#fff', background: '#09090be6', padding: 10 }}>
+              {skipping.notice.segment.type === 'intro' ? 'Intro' : 'Recap'} skipped
+            </span>
+            <button type="button" className="player-secondary" onClick={() => void skipping.undo()}>Undo skip</button>
+          </> : skipping.active && <button type="button" className="player-secondary"
+            onClick={() => skipping.skip(videoRef.current?.currentTime ?? currentTime)}>
+            Skip {skipping.active.type}
+          </button>}
+        </div>
+      )}
       {/* Next Episode Floating Overlay Banner (last 30s) */}
       {showNextOverlay && hasNextEpisode && !isLocked && (
         <div

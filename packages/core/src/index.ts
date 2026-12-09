@@ -5,3 +5,4 @@ export * from './providers';
 export * from './subtitles';
 export * from './storage';
 export * from './network/config';
+export * from './skipSegments';
