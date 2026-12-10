@@ -240,3 +240,19 @@ input:focus-visible, textarea:focus-visible { outline-offset: 2px; }
 .anime-parts-picker { display: flex; align-items: center; gap: 12px; color: #a1a1aa; font-size: 14px; font-weight: 600; }
 .anime-parts-picker select { min-width: 0; max-width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #3f3f46;
   border-radius: 8px; background: #1c1c22; color: #f4f4f5; }
+
+.tv-mode { font-size: 20px; }
+.tv-mode .app-content { max-width: 1800px; }
+.tv-mode .app-content > div:first-child { padding: 40px 48px 150px !important; max-width: none !important; }
+.tv-mode .catalog-view { padding: 40px 48px 150px; gap: 40px; }
+.tv-mode .touch-scroll-row { gap: 28px !important; padding: 10px; scroll-padding: 10px; }
+.tv-mode .media-card { width: 230px !important; flex-shrink: 0; scroll-margin: 16px; }
+.tv-mode .media-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 28px; }
+.tv-mode :is(p, span, label, input, select, button, textarea) { font-size: max(20px, 1em) !important; }
+.tv-mode :is(button, input, select, [role="button"]) { min-height: 56px; scroll-margin: 24px; }
+.tv-mode :focus { outline: 4px solid #67e8f9 !important; outline-offset: 5px !important; box-shadow: 0 0 0 8px #09090bcc !important; }
+.tv-mode .bottom-nav { width: min(100%, 1000px); gap: 12px; }
+.tv-mode .bottom-nav-tab { height: 80px; }
+.tv-mode .media-detail { max-height: 90vh !important; padding: 24px; }
+.tv-mode .player-toolbar { gap: 24px; }
+.tv-mode .player-toolbar-group { gap: 16px; }

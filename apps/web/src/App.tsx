@@ -11,11 +11,14 @@ import { LibraryView } from './components/LibraryView';
 import { SettingsView } from './components/SettingsView';
 import { MediaDetailModal } from './components/MediaDetailModal';
 import { ProfilePicker } from './components/HouseholdProfiles';
+import { useTVNavigation } from './tvNavigation';
 import { DesktopUpdateBanner } from './components/DesktopUpdates';
 
 const getActiveProfileId = () => theiaStore.getState().activeProfileId;
 
 export const App: React.FC = () => {
+  const tvMode = useSyncExternalStore(theiaStore.subscribe, () => Boolean(theiaStore.getState().settings.tvMode));
+  useTVNavigation(tvMode);
   const [showPicker, setShowPicker] = useState(() => theiaStore.getState().profiles.length > 1);
   const activeProfileId = useSyncExternalStore(theiaStore.subscribe, getActiveProfileId);
   return <>
@@ -68,6 +71,7 @@ const ViewerApp: React.FC = () => {
     initialTime?: number;
   } | null>(null);
 
+  const playbackStarting = useRef(false);
   const handleStartPlay = (
     media: MediaItem,
     stream: StreamSource,
@@ -75,6 +79,7 @@ const ViewerApp: React.FC = () => {
     episode?: Episode,
     initialTime?: number
   ) => {
+    playbackStarting.current = true;
     setActivePlayingSession({
       media,
       stream,
@@ -88,6 +93,7 @@ const ViewerApp: React.FC = () => {
     nextController.current?.abort();
     setNextLoading(false);
     setNextError('');
+    playbackStarting.current = false;
     setActivePlayingSession(null);
   };
 
@@ -133,12 +139,12 @@ const ViewerApp: React.FC = () => {
   })();
 
   // If playing, render fullscreen VideoPlayer
-  if (activePlayingSession) {
-    return (
+  const player = activePlayingSession ? (
       <div ref={playbackRef} style={{ position: 'fixed', inset: 0, zIndex: 1000, backgroundColor: '#000' }}>
         <Suspense fallback={<div role="status" className="player-loading">Loading player…</div>}>
         <VideoPlayer
           key={activePlayingSession.episode?.id || activePlayingSession.media.id}
+          tvMode={Boolean(theiaStore.getState().settings.tvMode)}
           fullscreenTargetRef={playbackRef}
           media={activePlayingSession.media}
           stream={activePlayingSession.stream}
@@ -164,11 +170,12 @@ const ViewerApp: React.FC = () => {
           <TouchPill label="Back to browsing" onClick={handleBack} />
         </div>}
       </div>
-    );
-  }
+    ) : null;
 
   return (
-    <main id="main-content" className="app-content" style={{ minHeight: '100%', flex: 1, backgroundColor: '#09090b', color: '#f4f4f5' }}>
+    <>
+    {player}
+    <main {...({ inert: activePlayingSession ? '' : undefined } as Record<string, string | undefined>)} id="main-content" className="app-content" style={{ minHeight: '100%', flex: 1, backgroundColor: '#09090b', color: '#f4f4f5' }}>
       {activeTab === 'home' && (
         <HomeView
           key={homeResetKey}
@@ -221,12 +228,13 @@ const ViewerApp: React.FC = () => {
           initialEpisodeId={selectedEpisodeId}
           resumeImmediately={resumeImmediately}
           isOpen={true}
-          onClose={() => setSelectedMedia(null)}
+          onClose={() => { if (!playbackStarting.current) setSelectedMedia(null); }}
           onPlay={handleStartPlay}
           onSearchAnime={handleSearchAnime}
         />
       )}
     </main>
+    </>
   );
 };
 

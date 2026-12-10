@@ -54,6 +54,8 @@ export const SettingsView: React.FC = () => {
         </p>
       </div>
 
+      <TouchSwitch label="TV mode" description="Larger controls and directional remote navigation on this device."
+        checked={Boolean(settings.tvMode)} onChange={(tvMode) => theiaStore.getState().updateSettings({ tvMode })} />
       <HouseholdProfiles />
       <DesktopUpdateSettings />
       <WatchBackupSettings />

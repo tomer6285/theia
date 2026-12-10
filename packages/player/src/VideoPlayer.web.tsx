@@ -8,12 +8,13 @@ import { preferredTrackIndex } from './languages';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import Hls from 'hls.js';
 import { theiaStore, proxyResourceUrl, refreshTraktResume, traktResumePosition, isTraktConnected } from '@theia/core';
-import { colors, TouchSlider, SubtitleStepper } from '@theia/ui';
+import { colors, TouchSlider, SubtitleStepper, useModal } from '@theia/ui';
 import { VideoPlayerProps, AspectRatioMode, AnimeAudio } from './types';
 import { playerStyles, PlayerIcon } from './playerChrome';
 import { GestureCoordinator } from './gestures/coordinator';
 
 export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
+  tvMode = false,
   stream,
   availableStreams = [],
   media,
@@ -32,6 +33,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
   playbackChoices,
   recoveryMessage,
 }) => {
+  const playerFocusRef = useRef<HTMLElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -476,6 +478,14 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     if (togglePlayback) handleTogglePlay();
   };
 
+  const serverDialogRef = useModal(isStreamSelectorOpen, () => setIsStreamSelectorOpen(false));
+  useEffect(() => {
+    if (!tvMode) return;
+    playerFocusRef.current = document.activeElement as HTMLElement;
+    (containerRef.current?.querySelector<HTMLElement>('.player-play') || containerRef.current?.querySelector<HTMLElement>('button'))?.focus();
+    return () => { const previous = playerFocusRef.current; requestAnimationFrame(() => { if (previous?.isConnected) previous.focus(); }); };
+  }, [tvMode]);
+
   // Capture shortcuts before focused buttons can turn Space into another click.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -485,6 +495,25 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       if (!player || (target !== document.body && target !== document.documentElement && !player.contains(target))) return;
       if (isLocked || isSubModalOpen || isStreamSelectorOpen) return;
       const key = event.key.toLowerCase();
+      if (tvMode) {
+        if (['escape', 'browserback', 'goback', 'backspace'].includes(key)) {
+          event.preventDefault(); event.stopImmediatePropagation(); onBack?.(); return;
+        }
+        if (key.startsWith('arrow') || key === 'enter') {
+          setIsHUDVisible(true);
+          if (!isHUDVisible) {
+            event.preventDefault(); event.stopImmediatePropagation();
+            requestAnimationFrame(() => containerRef.current?.querySelector<HTMLElement>('.player-play')?.focus());
+            return;
+          }
+          if (target.matches('.player-timeline') && ['arrowleft', 'arrowright'].includes(key)) {
+            event.preventDefault(); event.stopImmediatePropagation();
+            const video = videoRef.current;
+            if (video) { const time = Math.max(0, Math.min(duration, video.currentTime + (key === 'arrowleft' ? -10 : 10))); video.currentTime = time; setCurrentTime(time); }
+          }
+          return;
+        }
+      }
       const volumeKey = key === 'arrowup' || key === 'arrowdown';
       const control = target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="dialog"]');
       if (control && !(volumeKey && control.matches('input.player-volume') && !control.closest('[role="dialog"]'))) return;
@@ -1055,7 +1084,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         </div>
       )}
       {isStreamSelectorOpen && (
-        <div className={`player-servers ${stream.format === 'embed' ? 'is-embed' : ''}`} role="dialog" aria-label="Playback servers"
+        <div ref={serverDialogRef} tabIndex={-1} className={`player-servers ${stream.format === 'embed' ? 'is-embed' : ''}`} role="dialog" aria-label="Playback servers"
           onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setIsStreamSelectorOpen(false); } }}>
           <div className="player-servers-heading"><div><span className="player-eyebrow">PLAYBACK</span><h3>Choose a server</h3></div>
             <button type="button" className="player-icon" aria-label="Close server selector" onClick={() => setIsStreamSelectorOpen(false)}><PlayerIcon name="close" /></button></div>

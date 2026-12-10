@@ -23,7 +23,7 @@ export function useModal(isOpen: boolean, onClose: () => void) {
     )).filter((element) => !element.closest('[hidden], [aria-hidden="true"]'));
     (focusable()[0] || dialog).focus();
     const keydown = (event: KeyboardEvent) => {
-      if (modalStack[modalStack.length - 1] !== token) return;
+      if (modalStack[modalStack.length - 1] !== token || dialog.closest('[inert]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();

@@ -811,3 +811,30 @@ describe('intro and recap skipping', () => {
     expect(queryByRole('button', { name: 'Skip intro' })).toBeNull();
   });
 });
+
+it('uses TV arrows for navigation and seeks only on the timeline, closing menus before playback', () => {
+  const back = vi.fn();
+  const { container, getByRole, queryByRole } = render(<VideoPlayerWeb tvMode media={media} stream={stream}
+    availableStreams={[stream, { ...stream, id: 'two' }]} onBack={back} />);
+  const video = container.querySelector('video')!;
+  setupVideo(video, 30);
+  video.currentTime = 30;
+  const mute = getByRole('button', { name: 'Mute' });
+  mute.focus();
+  fireEvent.keyDown(mute, { key: 'ArrowRight' });
+  fireEvent.keyDown(mute, { key: 'ArrowDown' });
+  expect(video.currentTime).toBe(30);
+  expect(video.volume).toBe(1);
+  const timeline = getByRole('slider', { name: 'Playback position' });
+  timeline.focus();
+  fireEvent.keyDown(timeline, { key: 'ArrowRight' });
+  expect(video.currentTime).toBe(40);
+  const servers = getByRole('button', { name: 'Choose server' });
+  servers.focus(); fireEvent.click(servers);
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(queryByRole('dialog', { name: 'Playback servers' })).toBeNull();
+  expect(document.activeElement).toBe(servers);
+  expect(back).not.toHaveBeenCalled();
+  fireEvent.keyDown(servers, { key: 'Escape' });
+  expect(back).toHaveBeenCalledOnce();
+});

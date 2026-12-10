@@ -11,6 +11,7 @@ export interface CompletionPolicy {
 }
 
 export interface VideoPlayerProps {
+  tvMode?: boolean;
   /** Optional web fullscreen target that can outlive an individual episode player. */
   fullscreenTargetRef?: RefObject<HTMLDivElement>;
   completionPolicy?: Partial<CompletionPolicy>;

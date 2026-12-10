@@ -127,6 +127,7 @@ export interface UserSettings {
   proxyUrl: string;
   autoPlayNext: boolean;
   autoResume: boolean;
+  tvMode?: boolean;
   showSkipButtons: boolean;
   autoSkipIntroRecap: boolean;
   hideResultsWithoutPosters: boolean;
