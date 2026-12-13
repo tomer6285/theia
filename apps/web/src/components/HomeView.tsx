@@ -6,11 +6,28 @@ import { SearchBar, MediaCard } from '@theia/ui';
 
 interface HomeViewProps {
   animeQuery?: string;
-  onSelectMedia: (media: MediaItem) => void;
+  onSelectMedia: (media: MediaItem, episodeId?: string) => void;
   onResume: (media: MediaItem, episodeId?: string) => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({ animeQuery, onSelectMedia, onResume }) => {
+  const input = React.useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.defaultPrevented || event.isComposing ||
+          event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+      if (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable || event.target.closest('input, textarea, select, [role="textbox"]'))) return;
+      if (document.querySelector('[aria-modal="true"], dialog[open], [role="menu"]')) return;
+      event.preventDefault();
+      input.current?.focus({ preventScroll: true });
+      input.current?.select();
+      if (window.scrollY) window.scrollTo(0, 0);
+    };
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
+
   const { settings } = useWatchState();
   const [searchQuery, setSearchQuery] = useState(animeQuery ?? '');
   const [catalog, setCatalog] = useState<SearchCatalog>(animeQuery ? 'anime' : 'screen');
@@ -38,19 +55,23 @@ export const HomeView: React.FC<HomeViewProps> = ({ animeQuery, onSelectMedia, o
 
   return (
     <div className="catalog-view">
-      <header>
-        <h1>{hasSearch ? 'Search' : 'Discover'}</h1>
+      <header className="home-search">
+        <h1 className="visually-hidden">Search and discover</h1>
         <SearchBar
+          inputRef={input}
           initialValue={searchQuery}
           onSearch={(q) => { if (q !== searchQuery) setResult(undefined); setSearchQuery(q); }}
           placeholder={catalog === 'anime' ? 'Search anime…' : 'Search titles…'}
-          trailingControl={<div className="search-catalog">
-            <select aria-label="Search catalog" value={catalog}
-              onChange={event => { setResult(undefined); setCatalog(event.target.value as SearchCatalog); }}>
-              <option value="screen">Movies &amp; TV</option>
-              <option value="anime">Anime</option>
-            </select>
-          </div>}
+          trailingControl={<>
+            <kbd aria-hidden="true">/</kbd>
+            <div className="search-catalog">
+              <select aria-label="Search catalog" value={catalog}
+                onChange={event => { setResult(undefined); setCatalog(event.target.value as SearchCatalog); }}>
+                <option value="screen">Movies &amp; TV</option>
+                <option value="anime">Anime</option>
+              </select>
+            </div>
+          </>}
         />
       </header>
       {!hasSearch && <Discovery onSelect={onSelectMedia} onResume={onResume} />}

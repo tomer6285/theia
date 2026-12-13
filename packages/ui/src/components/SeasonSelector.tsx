@@ -88,7 +88,7 @@ export const SeasonSelector: React.FC<SeasonSelectorProps> = ({
               alignItems: 'center',
               gap: 10,
               cursor: 'pointer',
-              boxShadow: isDropdownOpen ? `0 0 16px ${colors.accent.primary}33` : 'none',
+              boxShadow: isDropdownOpen ? `0 0 16px color-mix(in srgb, ${colors.accent.primary} 20%, transparent)` : 'none',
               transition: 'all 0.2s ease',
             }}
           >
@@ -168,9 +168,9 @@ export const SeasonSelector: React.FC<SeasonSelectorProps> = ({
                       width: '100%',
                       padding: '10px 12px',
                       borderRadius: 10,
-                      backgroundColor: isSelected ? `${colors.accent.primary}22` : 'transparent',
+                      backgroundColor: isSelected ? `color-mix(in srgb, ${colors.accent.primary} 13%, transparent)` : 'transparent',
                       border: isSelected
-                        ? `1px solid ${colors.accent.primary}66`
+                        ? `1px solid color-mix(in srgb, ${colors.accent.primary} 40%, transparent)`
                         : '1px solid transparent',
                       color: isSelected ? colors.accent.primary : colors.text.primary,
                       fontSize: '13px',

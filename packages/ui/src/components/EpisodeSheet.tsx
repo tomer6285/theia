@@ -195,7 +195,7 @@ export const EpisodeSheet: React.FC<EpisodeSheetProps> = ({
                   fontWeight: 800,
                   padding: '2px 8px',
                   borderRadius: 6,
-                  backgroundColor: `${colors.accent.primary}22`,
+                  backgroundColor: `color-mix(in srgb, ${colors.accent.primary} 13%, transparent)`,
                   color: colors.accent.primary,
                 }}
               >

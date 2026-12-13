@@ -33,8 +33,8 @@
   min-height: 44px;
   max-width: 100%;
   padding: 6px 12px;
-  background: #232638;
-  border: 1px solid #484d66;
+  background: var(--raised);
+  border: 1px solid var(--edge);
   border-radius: 8px;
   color: #fafafa;
   font: inherit;
@@ -59,13 +59,13 @@
 }
 
 .items li {
-  border: 1px solid #484d66;
+  border: 1px solid var(--edge);
   border-radius: 12px;
   padding: 8px;
 }
 
 .items .dropTarget {
-  border-color: #b9acff;
+  border-color: var(--iris);
 }
 
 .lists .items .title {

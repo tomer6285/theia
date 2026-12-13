@@ -84,7 +84,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
         ) : (
           <div style={{ height: '100%', display: 'grid', placeItems: 'center', padding: 20,
             textAlign: 'center', color: colors.text.secondary,
-            background: 'linear-gradient(145deg, #222235, #1b1e2d)' }}>
+            background: 'linear-gradient(145deg, #222235, var(--slate, #1b1e2d))' }}>
             <span>{media.title}</span>
           </div>
         )}
@@ -173,7 +173,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
               width: 46,
               height: 46,
               borderRadius: 23,
-              backgroundColor: 'rgba(185, 172, 255, 0.9)',
+              backgroundColor: colors.accent.primary,
               border: '2px solid #ffffff',
               color: '#000000',
               fontSize: '18px',

@@ -32,7 +32,7 @@ export function ContinueWatchingActions({ media, dismissId = media.id, children 
       window.removeEventListener('scroll', dismiss, true);
     };
   }, [position]);
-  const close = () => { setPosition(null); root.current?.querySelector<HTMLElement>('.media-card')?.focus(); };
+  const close = () => { setPosition(null); root.current?.querySelector<HTMLElement>('.resume-details')?.focus(); };
   const style: React.CSSProperties = { background: 'none', border: 'none', color: colors.text.primary,
     textAlign: 'left', padding: '10px 8px', minHeight: 44, cursor: 'pointer', fontSize: 12 };
   return <div ref={root} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0,

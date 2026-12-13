@@ -52,9 +52,9 @@
 .actions button {
   min-height: 44px;
   padding: 0 15px;
-  border: 1px solid #484d66;
+  border: 1px solid var(--edge);
   border-radius: 10px;
-  background: #232638;
+  background: var(--raised);
   color: #f3f3f5;
   font: inherit;
   font-size: 14px;
@@ -69,9 +69,9 @@
 }
 
 .library {
-  --history-accent: #b9acff;
+  --history-accent: var(--iris);
   --history-muted: #a1a9b4;
-  --history-line: #303449;
+  --history-line: var(--line);
   width: 100%;
   margin-inline: auto;
   padding: 32px var(--gutter) 110px;
@@ -114,7 +114,7 @@
 }
 
 .listing, .empty {
-  background: #1b1e2d;
+  background: var(--slate);
   border: 1px solid var(--history-line);
   border-radius: 14px;
 }
@@ -181,7 +181,7 @@
   place-items: center;
   border-radius: 6px;
   overflow: hidden;
-  background: #272e38;
+  background: var(--raised);
   color: #b6c3d5;
   font-weight: 700;
 }
@@ -200,11 +200,11 @@
   border: 0;
   border-radius: 4px;
   overflow: hidden;
-  background: #313640;
+  background: var(--line);
   accent-color: var(--history-accent);
 }
 
-.progress::-webkit-progress-bar { background: #313640; }
+.progress::-webkit-progress-bar { background: var(--line); }
 .progress::-webkit-progress-value { background: var(--history-accent); }
 .progress::-moz-progress-bar { background: var(--history-accent); }
 
@@ -221,7 +221,7 @@
   line-height: 1;
 }
 
-.library .icon:hover, .library .icon[aria-expanded='true'] { background: #292f37; color: #fff; }
+.library .icon:hover, .library .icon[aria-expanded='true'] { background: var(--raised); color: #fff; }
 
 .chevron {
   width: 8px;
@@ -242,13 +242,13 @@
   min-height: 36px;
   padding: 0 9px;
   border-radius: 8px;
-  background: #30294c;
-  color: #c6bcff;
+  background: var(--tint);
+  color: var(--iris);
   font-size: 12px;
   font-weight: 650;
 }
 
-.library .resume:hover { background: #453b66; }
+.library .resume:hover { background: var(--edge); }
 .options { position: relative; }
 
 .menu {
@@ -261,7 +261,7 @@
   padding: 4px;
   border: 1px solid #373f49;
   border-radius: 9px;
-  background: #232830;
+  background: var(--raised);
   box-shadow: 0 8px 20px #0007;
 }
 
@@ -275,7 +275,7 @@
   font-size: 12px;
 }
 
-.menu button:hover { background: #343c46; }
+.menu button:hover { background: var(--edge); }
 .menu .danger { color: #ff9b9b; }
 .episodes { padding: 0 13px 12px 70px; }
 .season h3 { margin: 6px 0; color: var(--history-muted); font-size: 12px; }
@@ -287,7 +287,7 @@
   gap: 10px;
   margin-bottom: 3px;
   padding: 0 4px 0 10px;
-  background: #1c2026;
+  background: var(--slate);
   border-radius: 8px;
 }
 

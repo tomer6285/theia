@@ -114,3 +114,42 @@ it('hides search results without working artwork when the setting is enabled', a
     act(() => theiaStore.getState().updateSettings({ hideResultsWithoutPosters: false }));
   }
 });
+
+it('focuses Home search with slash and leaves editing and dialogs alone', () => {
+  vi.spyOn(cinemeta, 'getPopular').mockResolvedValue([]);
+  render(<App />);
+  const input = screen.getByRole('searchbox');
+  expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+  expect(fireEvent.keyDown(window, { key: '/' })).toBe(false);
+  expect(document.activeElement).toBe(input);
+  expect(fireEvent.keyDown(input, { key: '/' })).toBe(true);
+  input.blur();
+  const modal = document.createElement('dialog');
+  modal.setAttribute('open', '');
+  document.body.append(modal);
+  try {
+    expect(fireEvent.keyDown(window, { key: '/' })).toBe(true);
+    expect(document.activeElement).not.toBe(input);
+  } finally {
+    modal.remove();
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+  expect(fireEvent.keyDown(window, { key: '/' })).toBe(true);
+});
+
+it('keeps the theme across navigation and restores it on startup', async () => {
+  const { restoreTheme } = await import('../src/theme');
+  vi.spyOn(cinemeta, 'getPopular').mockResolvedValue([]);
+  render(<App />);
+  try {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Theme' }), { target: { value: 'Lagoon' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(document.documentElement.dataset.theme).toBe('Lagoon');
+    delete document.documentElement.dataset.theme;
+    restoreTheme();
+    expect(document.documentElement.dataset.theme).toBe('Lagoon');
+  } finally {
+    localStorage.removeItem('theia.theme');
+    delete document.documentElement.dataset.theme;
+  }
+});

@@ -20,7 +20,7 @@
 }
 
 .row + .row {
-  border-top: 1px solid #303449;
+  border-top: 1px solid var(--line);
   padding-bottom: 0;
 }
 
@@ -44,9 +44,9 @@
   min-width: 90px;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid #484d66;
+  border: 1px solid var(--edge);
   border-radius: 10px;
-  background: #232638;
+  background: var(--raised);
   color: #f6f6fc;
   font: inherit;
   font-size: 13px;
@@ -55,17 +55,17 @@
 }
 
 .action:hover {
-  background: #303449;
+  background: var(--line);
 }
 
 .action.accent {
-  border-color: #524777;
-  background: #30294c;
-  color: #b9acff;
+  border-color: var(--edge);
+  background: var(--tint);
+  color: var(--iris);
 }
 
 .action.accent:hover {
-  background: #453b66;
+  background: var(--edge);
 }
 
 .action[aria-disabled='true'] {
@@ -87,7 +87,7 @@
 .confirmation {
   margin-top: 14px;
   padding: 12px;
-  border: 1px solid #303449;
+  border: 1px solid var(--line);
   border-radius: 10px;
 }
 

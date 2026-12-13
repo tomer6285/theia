@@ -1,11 +1,11 @@
 .card {
-  --trakt-accent: #b9acff;
-  --trakt-border: #2b2b32;
-  --trakt-muted: #adb3ca;
+  --trakt-accent: var(--iris);
+  --trakt-border: var(--line);
+  --trakt-muted: var(--mist);
   padding: 22px;
   border: 1px solid var(--trakt-border);
   border-radius: 12px;
-  background: #1b1e2d;
+  background: var(--slate);
   color: #fafafa;
   font-size: 14px;
   line-height: 1.5;
@@ -24,7 +24,7 @@
   width: 46px;
   height: 46px;
   border-radius: 13px;
-  background: #30294c;
+  background: var(--tint);
   color: var(--trakt-accent);
   font-size: 22px;
   line-height: 1;
@@ -65,7 +65,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #969db8;
+  background: var(--muted);
 }
 
 .status[data-connected='true'] .dot {
@@ -85,9 +85,9 @@
   gap: 9px;
   min-height: 44px;
   padding: 0 15px;
-  border: 1px solid #484d66;
+  border: 1px solid var(--edge);
   border-radius: 11px;
-  background: #19191e;
+  background: var(--raised);
   color: inherit;
   font: inherit;
   font-weight: 650;
@@ -163,7 +163,7 @@
   padding: 8px 10px;
   border: 1px solid var(--trakt-border);
   border-radius: 8px;
-  background: #19191e;
+  background: var(--raised);
   color: inherit;
   font: inherit;
 }

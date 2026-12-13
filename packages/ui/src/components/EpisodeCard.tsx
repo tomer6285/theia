@@ -83,7 +83,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = ({
         padding: 12,
         borderRadius: 16,
         backgroundColor: isSelected
-          ? 'rgba(185, 172, 255, 0.08)'
+          ? `color-mix(in srgb, ${colors.accent.primary} 8%, transparent)`
           : isHovered
           ? colors.bg.elevated
           : 'rgba(28, 28, 34, 0.6)',
@@ -93,7 +93,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = ({
           ? `1.5px solid ${colors.border.default}`
           : `1.5px solid ${colors.border.subtle}`,
         boxShadow: isSelected
-          ? `0 0 20px ${colors.accent.primary}33`
+          ? `0 0 20px color-mix(in srgb, ${colors.accent.primary} 20%, transparent)`
           : isHovered
           ? '0 6px 20px rgba(0,0,0,0.5)'
           : 'none',
@@ -290,9 +290,9 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = ({
                   letterSpacing: '0.5px',
                   padding: '2px 7px',
                   borderRadius: 6,
-                  backgroundColor: `${colors.accent.primary}22`,
+                  backgroundColor: `color-mix(in srgb, ${colors.accent.primary} 13%, transparent)`,
                   color: colors.accent.primary,
-                  border: `1px solid ${colors.accent.primary}66`,
+                  border: `1px solid color-mix(in srgb, ${colors.accent.primary} 40%, transparent)`,
                   flexShrink: 0,
                 }}
               >

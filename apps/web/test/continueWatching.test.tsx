@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { mergeWatchBackup, theiaStore } from '@theia/core';
 import type { MediaItem } from '@theia/core';
-import { ContinueWatchingView } from '../src/components/ContinueWatchingView';
+import { ContinueWatchingRail } from '../src/components/ContinueWatchingRail';
 
 const media: MediaItem = {
   id: 'show', title: 'Example Show', type: 'series', year: '2024', rating: 8,
@@ -21,7 +21,7 @@ afterEach(cleanup);
 
 it('shows early progress and resumes the saved episode, with discovery metadata removed', () => {
   const play = vi.fn();
-  render(<ContinueWatchingView onSelectMedia={vi.fn()} onQuickPlay={play} />);
+  render(<ContinueWatchingRail onSelectMedia={vi.fn()} onQuickPlay={play} />);
   expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('2');
   expect(screen.getByText('Pilot')).toBeTruthy();
   expect(screen.queryByText('2024')).toBeNull();
@@ -31,18 +31,18 @@ it('shows early progress and resumes the saved episode, with discovery metadata 
 });
 
 it('keeps saved progress and history when dismissed, and returns after watching again', () => {
-  render(<ContinueWatchingView onSelectMedia={vi.fn()} />);
+  render(<ContinueWatchingRail onSelectMedia={vi.fn()} />);
   fireEvent.contextMenu(screen.getByRole('button', { name: 'View Example Show' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Add to favorites' }));
   expect(theiaStore.getState().isFavorite(media.id)).toBe(true);
   fireEvent.contextMenu(screen.getByRole('button', { name: 'View Example Show' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Continue Watching' }));
-  expect(screen.getByText('Nothing in progress')).toBeTruthy();
+  expect(screen.queryByText('Continue watching')).toBeNull();
   expect(theiaStore.getState().history).toHaveLength(1);
   expect(theiaStore.getState().getProgress(media.id, 'ep1')?.positionSeconds).toBe(90);
   cleanup();
   theiaStore.getState().updateProgress({ ...progress, positionSeconds: 120 }, media);
-  render(<ContinueWatchingView onSelectMedia={vi.fn()} />);
+  render(<ContinueWatchingRail onSelectMedia={vi.fn()} />);
   expect(screen.getByRole('button', { name: 'Resume Example Show S1 E1' })).toBeTruthy();
 });
 
@@ -67,7 +67,7 @@ it('groups JoJo releases, resumes the most recent part, and dismisses all parts 
     store.updateProgress({ ...progress, mediaId: steelBallRun.id, episodeId: 'steel-ball-run:1' }, steelBallRun);
     const select = vi.fn();
     const play = vi.fn();
-    render(<ContinueWatchingView onSelectMedia={select} onQuickPlay={play} />);
+    render(<ContinueWatchingRail onSelectMedia={select} onQuickPlay={play} />);
 
     const card = screen.getByRole('button', { name: "View JoJo's Bizarre Adventure" });
     expect(screen.getByText('Part 6 · Stone Ocean')).toBeTruthy();
@@ -93,14 +93,14 @@ it('groups JoJo releases, resumes the most recent part, and dismisses all parts 
 it('offers the next episode with zero progress after completion', () => {
   theiaStore.getState().updateProgress({ ...progress, positionSeconds: 6000, completed: true }, media);
   const play = vi.fn();
-  render(<ContinueWatchingView onSelectMedia={vi.fn()} onQuickPlay={play} />);
+  render(<ContinueWatchingRail onSelectMedia={vi.fn()} onQuickPlay={play} />);
   expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');
   fireEvent.click(screen.getByRole('button', { name: 'Play Example Show S1 E2' }));
   expect(play).toHaveBeenCalledWith(media, 'ep2');
 });
 
 it('opens from the keyboard and restores focus on Escape', () => {
-  render(<ContinueWatchingView onSelectMedia={vi.fn()} />);
+  render(<ContinueWatchingRail onSelectMedia={vi.fn()} />);
   const card = screen.getByRole('button', { name: 'View Example Show' });
   fireEvent.keyDown(card, { key: 'F10', shiftKey: true });
   expect(screen.getByRole('menu')).toBeTruthy();
@@ -113,7 +113,7 @@ it('opens on touch hold without selecting the title, and cancels a scrolling ges
   vi.useFakeTimers();
   const select = vi.fn();
   try {
-    render(<ContinueWatchingView onSelectMedia={select} />);
+    render(<ContinueWatchingRail onSelectMedia={select} />);
     const card = screen.getByRole('button', { name: 'View Example Show' });
     const pointer = (type: string, x: number) => {
       const event = new Event(type, { bubbles: true });
@@ -136,7 +136,7 @@ it('opens on touch hold without selecting the title, and cancels a scrolling ges
 it('opens details from the title without starting playback', () => {
   const select = vi.fn();
   const play = vi.fn();
-  render(<ContinueWatchingView onSelectMedia={select} onQuickPlay={play} />);
+  render(<ContinueWatchingRail onSelectMedia={select} onQuickPlay={play} />);
   fireEvent.click(screen.getByRole('button', { name: 'View Example Show' }));
   expect(select).toHaveBeenCalledWith(media, 'ep1');
   expect(play).not.toHaveBeenCalled();
@@ -151,7 +151,7 @@ it('uses the episode picker’s completion record when history still has a parti
   expect(theiaStore.getState().history[0].progress.completed).toBe(false);
   expect(theiaStore.getState().getProgress(media.id, 'ep1')?.completed).toBe(true);
   const play = vi.fn();
-  render(<ContinueWatchingView onSelectMedia={vi.fn()} onQuickPlay={play} />);
+  render(<ContinueWatchingRail onSelectMedia={vi.fn()} onQuickPlay={play} />);
   fireEvent.click(screen.getByRole('button', { name: 'Play Example Show S1 E2' }));
   expect(play).toHaveBeenCalledWith(media, 'ep2');
 });
@@ -162,7 +162,7 @@ it('offers Play on the immediate successor during a rewatch', () => {
   store.updateProgress({ ...progress, episodeId: 'ep2', episode: 2, completed: true }, show);
   store.updateProgress({ ...progress, completed: true }, show);
   const play = vi.fn();
-  render(<ContinueWatchingView onSelectMedia={vi.fn()} onQuickPlay={play} />);
+  render(<ContinueWatchingRail onSelectMedia={vi.fn()} onQuickPlay={play} />);
   fireEvent.click(screen.getByRole('button', { name: 'Play Example Show S1 E2' }));
   expect(play).toHaveBeenCalledWith(show, 'ep2');
 });

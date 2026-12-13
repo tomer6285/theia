@@ -932,7 +932,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             style={{
               padding: '10px 22px',
               borderRadius: 14,
-              backgroundColor: '#c8beff',
+              backgroundColor: 'var(--iris, #c8beff)',
               border: 'none',
               color: '#000',
               fontWeight: 800,
@@ -1026,7 +1026,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             style={{
               padding: '10px 18px',
               borderRadius: 12,
-              backgroundColor: '#c8beff',
+              backgroundColor: 'var(--iris, #c8beff)',
               border: 'none',
               color: '#000',
               fontWeight: 800,

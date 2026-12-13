@@ -25,11 +25,11 @@ export function CatalogRail({ label, children }: { label: string; children: Reac
 
     updateArrows();
     rail.addEventListener('scroll', updateArrows, { passive: true });
-    const observer = new ResizeObserver(updateArrows);
-    observer.observe(rail);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateArrows) : null;
+    observer?.observe(rail);
     return () => {
       rail.removeEventListener('scroll', updateArrows);
-      observer.disconnect();
+      observer?.disconnect();
     };
   }, [children.length]);
 

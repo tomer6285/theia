@@ -371,7 +371,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
             style={{
               position: 'absolute',
               inset: 0,
-              background: 'linear-gradient(to top, #1b1e2d 0%, rgba(27, 30, 45, 0.5) 60%, rgba(0,0,0,0.8) 100%)',
+              background: 'linear-gradient(to top, var(--slate) 0%, color-mix(in srgb, var(--slate) 50%, transparent) 60%, rgba(0,0,0,0.8) 100%)',
             }}
           />
 

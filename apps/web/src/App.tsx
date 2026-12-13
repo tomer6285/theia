@@ -6,7 +6,6 @@ import { BottomNav, TabType } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
 import { MoviesView } from './components/MoviesView';
 import { ShowsView } from './components/ShowsView';
-import { ContinueWatchingView } from './components/ContinueWatchingView';
 import { LibraryView } from './components/LibraryView';
 import { SettingsView } from './components/SettingsView';
 import { MediaDetailModal } from './components/MediaDetailModal';
@@ -198,14 +197,6 @@ const ViewerApp: React.FC = () => {
 
       {activeTab === 'shows' && (
         <ShowsView
-          onSelectMedia={handleSelectMedia}
-          onQuickPlay={handleResume}
-        />
-      )}
-
-      {activeTab === 'continue' && (
-        <ContinueWatchingView
-          onDiscover={() => handleChangeTab('home')}
           onSelectMedia={handleSelectMedia}
           onQuickPlay={handleResume}
         />

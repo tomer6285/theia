@@ -58,7 +58,7 @@ export const TouchPill: React.FC<TouchPillProps> = ({
         backgroundColor: active ? colors.accent.primary : colors.bg.elevated,
         color: active ? '#000000' : colors.text.primary,
         boxShadow: active
-          ? `0 0 16px ${colors.accent.primary}55, 0 2px 8px rgba(0,0,0,0.3)`
+          ? `0 0 16px color-mix(in srgb, ${colors.accent.primary} 33%, transparent), 0 2px 8px rgba(0,0,0,0.3)`
           : '0 2px 6px rgba(0,0,0,0.2)',
         opacity: disabled ? 0.4 : 1,
         whiteSpace: 'nowrap',

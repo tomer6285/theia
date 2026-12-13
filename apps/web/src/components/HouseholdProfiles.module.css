@@ -31,17 +31,17 @@
   width: 56px;
   height: 56px;
   border-radius: 16px;
-  background: #30294c;
-  color: #c6bcff;
+  background: var(--tint);
+  color: var(--iris);
   font-size: 24px;
   font-weight: 750;
 }
 
 .card {
   padding: 22px;
-  border: 1.5px solid #303449;
+  border: 1.5px solid var(--line);
   border-radius: 12px;
-  background: #1b1e2d;
+  background: var(--slate);
 }
 
 .card h3 {
@@ -62,12 +62,12 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 0;
-  border-bottom: 1px solid #303449;
+  border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 
 .row small {
-  color: #adb3ca;
+  color: var(--mist);
 }
 
 .actions {
@@ -91,9 +91,9 @@
 .card input, .card button, .picker button {
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid #484d66;
+  border: 1px solid var(--edge);
   border-radius: 10px;
-  background: #232638;
+  background: var(--raised);
   color: #f6f6fc;
   font: inherit;
 }
@@ -107,7 +107,7 @@
 }
 
 .card button:hover, .picker button:hover {
-  border-color: #b9acff;
+  border-color: var(--iris);
 }
 
 .card button:disabled {

@@ -20,14 +20,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('switches featured frames and acts on the selected title', async () => {
+it('opens titles directly from the catalog without a featured slideshow', async () => {
   vi.spyOn(cinemeta, 'getPopular').mockImplementation(async type => [type === 'movie' ? film : show]);
   const select = vi.fn();
   render(<Discovery onSelect={select} onResume={vi.fn()} />);
-  fireEvent.click(await screen.findByRole('button', { name: show.title }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save to favorites' }));
-  expect(theiaStore.getState().isFavorite(show.id)).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'View Second show' }));
+  expect(screen.queryByLabelText('Featured titles')).toBeNull();
   expect(select).toHaveBeenCalledWith(show);
 });
 
@@ -40,6 +38,6 @@ it('resumes the saved episode even when the popular catalog is unavailable', asy
   const resume = vi.fn();
   render(<Discovery onSelect={vi.fn()} onResume={resume} />);
   await screen.findByText('Couldn’t load popular titles');
-  fireEvent.click(screen.getByRole('button', { name: /Resume S1 E1/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Resume Second show S1 E1/ }));
   expect(resume).toHaveBeenCalledWith(expect.objectContaining({ id: show.id }), 'pilot');
 });

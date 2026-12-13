@@ -34,7 +34,11 @@
   color: var(--mist);
   cursor: pointer;
 }
-.bottom-nav-tab:last-child { margin-left: auto; }
+.theme-picker { margin-left: auto; position: relative; }
+.theme-picker svg { color: var(--iris); }
+.theme-picker select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.theme-picker:focus-within { outline: 2px solid var(--iris); outline-offset: -3px; }
+.theme-picker option { background: var(--slate); color: white; }
 .bottom-nav-tab:hover { color: white; }
 .bottom-nav-tab[aria-current] { color: var(--iris); box-shadow: inset 0 -3px; }
 @media (max-width: 960px) {

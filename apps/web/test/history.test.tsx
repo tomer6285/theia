@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { cinemeta, CONTINUE_WATCHING_MAX_AGE_MS, getContinueWatching, theiaStore } from '@theia/core';
 import { LibraryView } from '../src/components/LibraryView';
-import { ContinueWatchingView } from '../src/components/ContinueWatchingView';
+import { ContinueWatchingRail } from '../src/components/ContinueWatchingRail';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -18,7 +18,7 @@ it('shares and caches artwork for imported history across both screens', async (
   const poster = 'https://example.com/poster.jpg';
   const getDetails = vi.spyOn(cinemeta, 'getDetails').mockResolvedValue({ ...media, poster });
   const onSelectMedia = vi.fn();
-  const first = render(<ContinueWatchingView onSelectMedia={onSelectMedia} />);
+  const first = render(<ContinueWatchingRail onSelectMedia={onSelectMedia} />);
   expect(screen.getByRole('button', { name: 'View Imported Show' }).querySelector('img')).toBeNull();
   const second = render(<LibraryView onSelectMedia={onSelectMedia} />);
   fireEvent.click(screen.getByText('History', { exact: true }));
@@ -30,7 +30,7 @@ it('shares and caches artwork for imported history across both screens', async (
   await waitFor(() => expectPosters(2));
   first.unmount();
   second.unmount();
-  render(<ContinueWatchingView onSelectMedia={onSelectMedia} />);
+  render(<ContinueWatchingRail onSelectMedia={onSelectMedia} />);
   await waitFor(() => expectPosters(1));
   expect(getDetails).toHaveBeenCalledExactlyOnceWith(media.id, 'series');
   expect(theiaStore.getState().history).toBe(history);
@@ -90,7 +90,7 @@ it('expires an entry while Continue Watching is open without deleting history', 
     percentage: 50, completed: false, updatedAt: Date.now() };
   theiaStore.setState({ history: [{ media, progress,
     lastWatchedAt: Date.now() - CONTINUE_WATCHING_MAX_AGE_MS + 1000 }], progress: { movie: progress } });
-  render(<ContinueWatchingView onSelectMedia={vi.fn()} />);
+  render(<ContinueWatchingRail onSelectMedia={vi.fn()} />);
   expect(screen.getByRole('button', { name: 'Resume Example Movie' })).toBeTruthy();
   act(() => { vi.advanceTimersByTime(1001); });
   expect(screen.queryByRole('button', { name: 'Resume Example Movie' })).toBeNull();
