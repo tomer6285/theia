@@ -45,7 +45,10 @@ function resolveWebIndexPath(): string {
 }
 
 function createWindow() {
+  const icon = path.join(app.getAppPath(), 'assets', 'icon.png');
+  if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(icon);
   mainWindow = new BrowserWindow({
+    icon,
     width: 1280,
     height: 800,
     minWidth: 800,

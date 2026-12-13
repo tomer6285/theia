@@ -35,11 +35,13 @@
   "build": {
     "appId": "com.theia.app",
     "productName": "Theia",
+    "icon": "assets/icon.png",
     "directories": {
       "output": "release"
     },
     "files": [
-      "dist/**/*"
+      "dist/**/*",
+      "assets/icon.png"
     ],
     "linux": {
       "maintainer": "Tomer Chalabi <tomerchalabi@gmail.com>",
