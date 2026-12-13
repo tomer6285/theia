@@ -37,7 +37,7 @@ it('keeps saved progress and history when dismissed, and returns after watching 
   expect(theiaStore.getState().isFavorite(media.id)).toBe(true);
   fireEvent.contextMenu(screen.getByRole('button', { name: 'View Example Show' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Continue Watching' }));
-  expect(screen.getByText('No unwatched titles in progress')).toBeTruthy();
+  expect(screen.getByText('Nothing in progress')).toBeTruthy();
   expect(theiaStore.getState().history).toHaveLength(1);
   expect(theiaStore.getState().getProgress(media.id, 'ep1')?.positionSeconds).toBe(90);
   cleanup();

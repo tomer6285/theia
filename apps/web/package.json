@@ -10,9 +10,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
     "@theia/core": "workspace:*",
     "@theia/player": "workspace:*",
     "@theia/ui": "workspace:*",
+    "lucide-react": "^1.91.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

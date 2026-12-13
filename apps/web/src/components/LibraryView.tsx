@@ -9,10 +9,11 @@ import styles from './HistoryCard.module.css';
 
 interface LibraryViewProps {
   onSelectMedia: (media: MediaItem, episodeId?: string) => void;
+  onDiscover?: () => void;
   onQuickPlay?: (media: MediaItem) => void;
 }
 
-export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectMedia, onQuickPlay }) => {
+export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectMedia, onQuickPlay, onDiscover }) => {
   useWatchState();
   const [activeTab, setActiveTab] = useState<'favorites' | 'history' | 'lists'>('favorites');
   const [confirmClear, setConfirmClear] = useState(false);
@@ -36,6 +37,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectMedia, onQuick
           <div className={styles.empty}>
             <h2>No favorites yet</h2>
             <p>Save a movie or show to find it here.</p>
+            {onDiscover && <button className="discover-link" onClick={onDiscover}>Browse titles</button>}
           </div>
         ) : (
           <div className={styles.favorites}>
@@ -51,6 +53,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectMedia, onQuick
         <div className={styles.empty}>
           <h2>No watch history yet</h2>
           <p>Movies and episodes you watch will appear here.</p>
+            {onDiscover && <button className="discover-link" onClick={onDiscover}>Browse titles</button>}
         </div>
       ) : (
         <section className={styles.listing} aria-label="Recently watched">

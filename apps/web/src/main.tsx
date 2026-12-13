@@ -1,3 +1,4 @@
+import '@fontsource-variable/manrope';
 import { initializeTrakt } from './trakt';
 import { reportTraktError, setDefaultProxyUrl } from '@theia/core';
 import React from 'react';

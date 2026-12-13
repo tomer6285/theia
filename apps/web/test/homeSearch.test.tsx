@@ -50,6 +50,7 @@ it('clears Home search results and discards pending searches when Home is presse
 });
 
 it('keeps the query when the dropdown switches the catalog', async () => {
+  vi.spyOn(cinemeta, 'getPopular').mockResolvedValue([]);
   vi.useFakeTimers();
   const search = vi.spyOn(cinemeta, 'search').mockResolvedValue([
     { id: 'tt0388629', title: 'One Piece Anime', type: 'series' },
@@ -97,7 +98,7 @@ it('hides search results without working artwork when the setting is enabled', a
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Hide results without posters' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Home' }));
     await search();
 

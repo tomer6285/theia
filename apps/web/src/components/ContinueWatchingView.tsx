@@ -8,10 +8,11 @@ import { HistoryMediaCard } from './HistoryMediaCard';
 
 interface ContinueWatchingViewProps {
   onSelectMedia: (media: MediaItem, episodeId?: string) => void;
+  onDiscover?: () => void;
   onQuickPlay?: (media: MediaItem, episodeId?: string) => void;
 }
 
-export const ContinueWatchingView: React.FC<ContinueWatchingViewProps> = ({ onSelectMedia, onQuickPlay }) => {
+export const ContinueWatchingView: React.FC<ContinueWatchingViewProps> = ({ onSelectMedia, onQuickPlay, onDiscover }) => {
   const { history, progress } = useWatchState();
   const [now, setNow] = useState(Date.now);
   const inProgress = getContinueWatching(history, Math.max(now, Date.now()), progress);
@@ -44,11 +45,9 @@ export const ContinueWatchingView: React.FC<ContinueWatchingViewProps> = ({ onSe
   };
 
   return (
-    <div style={{ padding: '20px 20px 110px 20px', display: 'flex', flexDirection: 'column', gap: 24 }}>
+    <div className="catalog-view">
       <div>
-        <h1 style={{ margin: '0 0 6px 0', fontSize: '26px', fontWeight: 900, color: '#fff', letterSpacing: '-0.5px' }}>
-          Continue Watching
-        </h1>
+        <h1>Continue watching</h1>
         <p style={{ margin: 0, fontSize: '14px', color: colors.text.secondary }}>
           Pick up where you left off on titles watched in the past 60 days.
         </p>
@@ -68,13 +67,14 @@ export const ContinueWatchingView: React.FC<ContinueWatchingViewProps> = ({ onSe
             gap: 14,
           }}
         >
-          <span style={{ fontSize: '48px' }}>🎬</span>
+
           <h3 style={{ margin: 0, fontSize: '20px', color: '#fff', fontWeight: 800 }}>
-            No unwatched titles in progress
+            Nothing in progress
           </h3>
           <p style={{ margin: 0, fontSize: '14px', color: colors.text.secondary, maxWidth: 320, lineHeight: 1.5 }}>
             Movies and shows watched on supported servers save their progress here.
           </p>
+          {onDiscover && <button className="discover-link" onClick={onDiscover}>Browse titles</button>}
         </div>
       ) : (
         <div className="media-grid">

@@ -1,7 +1,7 @@
 .card {
   padding: 22px;
   border: 1.5px solid;
-  border-radius: 20px;
+  border-radius: 12px;
 }
 
 .card h3 {
@@ -20,13 +20,13 @@
 }
 
 .row + .row {
-  border-top: 1px solid #27272a;
+  border-top: 1px solid #303449;
   padding-bottom: 0;
 }
 
 .row h4 {
   margin-bottom: 3px;
-  color: #f4f4f5;
+  color: #f6f6fc;
   font-size: 14px;
   font-weight: 650;
 }
@@ -44,10 +44,10 @@
   min-width: 90px;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid #3f3f46;
+  border: 1px solid #484d66;
   border-radius: 10px;
-  background: #1c1c22;
-  color: #f4f4f5;
+  background: #232638;
+  color: #f6f6fc;
   font: inherit;
   font-size: 13px;
   font-weight: 650;
@@ -55,17 +55,17 @@
 }
 
 .action:hover {
-  background: #27272a;
+  background: #303449;
 }
 
 .action.accent {
-  border-color: #275562;
-  background: #122b34;
-  color: #48d1ea;
+  border-color: #524777;
+  background: #30294c;
+  color: #b9acff;
 }
 
 .action.accent:hover {
-  background: #173944;
+  background: #453b66;
 }
 
 .action[aria-disabled='true'] {
@@ -87,7 +87,7 @@
 .confirmation {
   margin-top: 14px;
   padding: 12px;
-  border: 1px solid #27272a;
+  border: 1px solid #303449;
   border-radius: 10px;
 }
 

@@ -37,10 +37,11 @@ const ViewerApp: React.FC = () => {
   const [animeQuery, setAnimeQuery] = useState<string>();
   const [homeResetKey, setHomeResetKey] = useState(0);
   const handleChangeTab = (tab: TabType) => {
-    if (tab === 'home' && activeTab === 'home') {
+    if (tab === 'home') {
       setAnimeQuery(undefined);
       setHomeResetKey((key) => key + 1);
     }
+    if (window.scrollY) window.scrollTo(0, 0);
     setActiveTab(tab);
   };
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
@@ -50,6 +51,11 @@ const ViewerApp: React.FC = () => {
     setResumeImmediately(false);
     setSelectedMedia(media);
     setSelectedEpisodeId(episodeId);
+  };
+
+  const handleResume = (media: MediaItem, episodeId?: string) => {
+    handleSelectMedia(media, episodeId);
+    setResumeImmediately(true);
   };
 
   const handleSearchAnime = (query: string) => {
@@ -168,50 +174,52 @@ const ViewerApp: React.FC = () => {
   }
 
   return (
-    <main id="main-content" className="app-content" style={{ minHeight: '100%', flex: 1, backgroundColor: '#09090b', color: '#f4f4f5' }}>
+    <main id="main-content" className="app-content">
+      <BottomNav
+        activeTab={activeTab}
+        onChangeTab={handleChangeTab}
+      />
+
       {activeTab === 'home' && (
         <HomeView
           key={homeResetKey}
           animeQuery={animeQuery}
           onSelectMedia={handleSelectMedia}
-          onQuickPlay={handleSelectMedia}
+          onResume={handleResume}
         />
       )}
 
       {activeTab === 'movies' && (
         <MoviesView
           onSelectMedia={handleSelectMedia}
-          onQuickPlay={handleSelectMedia}
+          onQuickPlay={handleResume}
         />
       )}
 
       {activeTab === 'shows' && (
         <ShowsView
           onSelectMedia={handleSelectMedia}
-          onQuickPlay={handleSelectMedia}
+          onQuickPlay={handleResume}
         />
       )}
 
       {activeTab === 'continue' && (
         <ContinueWatchingView
+          onDiscover={() => handleChangeTab('home')}
           onSelectMedia={handleSelectMedia}
-          onQuickPlay={(media, episodeId) => { handleSelectMedia(media, episodeId); setResumeImmediately(true); }}
+          onQuickPlay={handleResume}
         />
       )}
 
       {activeTab === 'library' && (
         <LibraryView
+          onDiscover={() => handleChangeTab('home')}
           onSelectMedia={handleSelectMedia}
-          onQuickPlay={handleSelectMedia}
+          onQuickPlay={handleResume}
         />
       )}
 
       {activeTab === 'settings' && <SettingsView />}
-
-      <BottomNav
-        activeTab={activeTab}
-        onChangeTab={handleChangeTab}
-      />
 
       {/* Media Detail & Stream Resolver Modal with Swipe-down Dismiss */}
       {selectedMedia && (

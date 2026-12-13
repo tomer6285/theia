@@ -190,7 +190,7 @@ export const TouchSlider: React.FC<TouchSliderProps> = ({
               bottom: 'calc(100% + 14px)',
               left: `${percentage}%`,
               transform: 'translateX(-50%)',
-              backgroundColor: 'rgba(18, 18, 21, 0.95)',
+              backgroundColor: 'rgba(27, 30, 45, 0.95)',
               backdropFilter: 'blur(10px)',
               border: `1px solid ${colors.border.subtle}`,
               color: '#ffffff',

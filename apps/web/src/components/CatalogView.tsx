@@ -8,7 +8,7 @@ interface CatalogViewProps {
   onQuickPlay?: (media: MediaItem) => void;
 }
 
-function CatalogRail({ label, children }: { label: string; children: React.ReactNode[] }) {
+export function CatalogRail({ label, children }: { label: string; children: React.ReactNode[] }) {
   const railRef = useRef<HTMLDivElement>(null);
   const railId = useId();
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -105,10 +105,9 @@ export function CatalogView({ type, onSelectMedia, onQuickPlay }: CatalogViewPro
   const loading = searching ? searchLoading : catalogLoading;
 
   return <div className="catalog-view">
-    <header><p className="eyebrow">EXPLORE THEIA</p><h1>{title}</h1>
-      <p className="view-description">{type === 'movie' ? 'A new favorite is waiting to be found.' : 'Discover your next great series.'}</p>
+    <header><h1>{title}</h1>
+      <SearchBar initialValue={query} onSearch={setQuery} placeholder={`Search ${title.toLowerCase()}…`} />
     </header>
-    <SearchBar initialValue={query} onSearch={setQuery} placeholder={`Search ${title.toLowerCase()}…`} />
     <div aria-live="polite" aria-busy={loading}>
       {loading ? <div className="loading-state" role="status"><span className="loading-spinner" />Loading {searching ? 'results' : title.toLowerCase()}…</div>
         : searching ? <section className="catalog-section"><h2>Results <span className="result-count">{results.length}</span></h2>
