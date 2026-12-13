@@ -56,7 +56,7 @@ export const TouchPill: React.FC<TouchPillProps> = ({
           ? `1.5px solid ${colors.accent.primary}`
           : `1px solid ${colors.border.subtle}`,
         backgroundColor: active ? colors.accent.primary : colors.bg.elevated,
-        color: active ? '#000000' : colors.text.primary,
+        color: active ? colors.text.inverse : colors.text.primary,
         boxShadow: active
           ? `0 0 16px color-mix(in srgb, ${colors.accent.primary} 33%, transparent), 0 2px 8px rgba(0,0,0,0.3)`
           : '0 2px 6px rgba(0,0,0,0.2)',
@@ -75,7 +75,7 @@ export const TouchPill: React.FC<TouchPillProps> = ({
             padding: '2px 7px',
             borderRadius: '9999px',
             backgroundColor: active ? 'rgba(0,0,0,0.25)' : colors.bg.surface,
-            color: active ? '#000000' : colors.text.secondary,
+            color: active ? colors.text.inverse : colors.text.secondary,
             marginLeft: 2,
           }}
         >

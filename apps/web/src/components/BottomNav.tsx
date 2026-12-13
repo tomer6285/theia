@@ -1,3 +1,4 @@
+import { ChoiceMenu } from './ChoiceMenu';
 import { House, Clapperboard, Tv, Palette, Library, Settings } from 'lucide-react';
 import React from 'react';
 import { themes, applyTheme } from '../theme';
@@ -17,7 +18,9 @@ const tabs = [
   { id: 'library', label: 'Library', icon: Library },
 ] as const;
 
-export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) => (
+export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) => {
+  const [theme, setTheme] = React.useState(document.documentElement.dataset.theme ?? themes[0]);
+  return (
   <div className="bottom-nav-container">
     <nav className="bottom-nav" aria-label="Main navigation">
       <div className="wordmark">
@@ -38,14 +41,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
           {tab.label}
         </button>
       ))}
-      <label className="bottom-nav-tab theme-picker">
-        <Palette size={19} aria-hidden="true" />
-        Theme
-        <select aria-label="Theme" defaultValue={document.documentElement.dataset.theme}
-          onChange={event => applyTheme(event.target.value)}>
-          {themes.map(name => <option key={name}>{name}</option>)}
-        </select>
-      </label>
+      <ChoiceMenu className="theme-picker" label="Theme" options={themes} value={theme} swatches
+        onChoose={name => { applyTheme(name); setTheme(name); }}>
+        <Palette size={19} aria-hidden="true" />Theme
+      </ChoiceMenu>
       <button className="bottom-nav-tab" type="button" onClick={() => onChangeTab('settings')}
         aria-current={activeTab === 'settings' ? 'page' : undefined}>
         <Settings size={19} strokeWidth={1.8} aria-hidden="true" />
@@ -54,3 +53,4 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
     </nav>
   </div>
 );
+};

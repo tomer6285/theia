@@ -73,7 +73,7 @@ export const SettingsView: React.FC = () => {
             }}
           >
             <div>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '17px', color: '#fff', fontWeight: 800 }}>
+              <h3 style={{ margin: '0 0 4px 0', fontSize: '17px', color: colors.text.primary, fontWeight: 800 }}>
                 Playback proxy
               </h3>
               <p style={{ margin: 0, fontSize: '13px', color: colors.text.muted, lineHeight: '1.5' }}>
@@ -95,7 +95,7 @@ export const SettingsView: React.FC = () => {
                 backgroundColor: colors.bg.elevated,
                 border: `1.5px solid ${colors.border.subtle}`,
                 padding: '0 16px',
-                color: '#fff',
+                color: colors.text.primary,
                 fontSize: '15px',
                 outline: 'none',
               }}
@@ -115,7 +115,7 @@ export const SettingsView: React.FC = () => {
               gap: 12,
             }}
           >
-            <h3 style={{ margin: '0 0 4px 0', fontSize: '17px', color: '#fff', fontWeight: 800 }}>
+            <h3 style={{ margin: '0 0 4px 0', fontSize: '17px', color: colors.text.primary, fontWeight: 800 }}>
               Playback automation
             </h3>
 
@@ -141,7 +141,7 @@ export const SettingsView: React.FC = () => {
             padding: 22,
             border: `1.5px solid ${colors.border.subtle}`,
           }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: 17, color: '#fff' }}>Search</h3>
+            <h3 style={{ margin: '0 0 12px', fontSize: 17, color: colors.text.primary }}>Search</h3>
             <TouchSwitch
               label="Hide results without posters"
               description="Hide search results when their artwork is missing or fails to load."
@@ -162,7 +162,7 @@ export const SettingsView: React.FC = () => {
               gap: 14,
             }}
           >
-            <h3 style={{ margin: 0, fontSize: '17px', color: '#fff', fontWeight: 800 }}>
+            <h3 style={{ margin: 0, fontSize: '17px', color: colors.text.primary, fontWeight: 800 }}>
               Playback providers
             </h3>
             <p style={{ margin: 0, fontSize: '13px', color: colors.text.muted, lineHeight: 1.4 }}>
@@ -183,7 +183,7 @@ export const SettingsView: React.FC = () => {
                 borderRadius: 14,
                 backgroundColor: colors.accent.primary,
                 border: 'none',
-                color: '#000',
+                color: colors.text.inverse,
                 fontWeight: 800,
                 fontSize: '15px',
                 cursor: 'pointer',

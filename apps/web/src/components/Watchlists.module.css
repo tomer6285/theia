@@ -36,7 +36,7 @@
   background: var(--raised);
   border: 1px solid var(--edge);
   border-radius: 8px;
-  color: #fafafa;
+  color: var(--text);
   font: inherit;
   overflow-wrap: anywhere;
 }
@@ -87,7 +87,7 @@
 
 .title small {
   display: block;
-  color: #a1a9b4;
+  color: var(--mist);
 }
 
 .handle {

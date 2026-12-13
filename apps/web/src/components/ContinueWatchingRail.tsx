@@ -8,9 +8,9 @@ import { ContinueWatchingActions } from './ContinueWatchingActions';
 import { useHistoryArtwork } from './HistoryMediaCard';
 
 function ResumeImage({ media, thumbnail }: { media: MediaItem; thumbnail?: string }) {
-  const artwork = useHistoryArtwork(media);
+  const artwork = useHistoryArtwork(media, true);
   const [broken, setBroken] = useState<string[]>([]);
-  const src = [thumbnail, media.background, artwork].find(url => url && !broken.includes(url));
+  const src = [media.background, artwork, media.poster, thumbnail].find(url => url && !broken.includes(url));
   return src ? <img src={src} loading="lazy" alt="" onError={() => setBroken(urls => [...urls, src])} /> : null;
 }
 

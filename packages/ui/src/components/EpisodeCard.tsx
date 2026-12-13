@@ -273,7 +273,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = ({
                 margin: 0,
                 fontSize: '15px',
                 fontWeight: 700,
-                color: isSelected ? colors.accent.primary : '#fff',
+                color: isSelected ? colors.accent.primary : colors.text.primary,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -317,7 +317,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = ({
                 : isHovered
                 ? colors.bg.surface
                 : 'transparent',
-              color: isSelected ? '#000' : isHovered ? colors.accent.primary : colors.text.secondary,
+              color: isSelected ? colors.text.inverse : isHovered ? colors.accent.primary : colors.text.secondary,
               fontSize: '12px',
               fontWeight: 700,
               cursor: 'pointer',

@@ -16,8 +16,8 @@
   padding: 18px;
   border: 1px solid #38383e;
   border-radius: 20px;
-  background: #17171c;
-  color: #fafafa;
+  background: var(--slate);
+  color: var(--text);
   box-shadow: 0 18px 60px #0009;
   overflow-wrap: anywhere;
 }
@@ -32,13 +32,13 @@
 
 .dialog p {
   margin: 0;
-  color: #b8b8c1;
+  color: var(--mist);
   font-size: 14px;
   line-height: 1.55;
 }
 
 .dialog strong {
-  color: #f0f0f3;
+  color: var(--text);
 }
 
 .actions {
@@ -55,7 +55,7 @@
   border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--raised);
-  color: #f3f3f5;
+  color: var(--text);
   font: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -70,7 +70,7 @@
 
 .library {
   --history-accent: var(--iris);
-  --history-muted: #a1a9b4;
+  --history-muted: var(--mist);
   --history-line: var(--line);
   width: 100%;
   margin-inline: auto;
@@ -79,7 +79,7 @@
 
 .library h1 {
   margin: 0 0 15px;
-  color: #f2f4f7;
+  color: var(--text);
   font-size: clamp(30px, 5vw, 36px);
   font-weight: 760;
   letter-spacing: -0.045em;
@@ -148,7 +148,7 @@
 .toolbar h2 {
   display: inline;
   margin: 0 8px 0 0;
-  color: #e9edf2;
+  color: var(--text);
   font-size: inherit;
   font-weight: 650;
 }
@@ -182,13 +182,13 @@
   border-radius: 6px;
   overflow: hidden;
   background: var(--raised);
-  color: #b6c3d5;
+  color: var(--mist);
   font-weight: 700;
 }
 
 .poster img { width: 100%; height: 100%; object-fit: cover; }
 .titleText { min-width: 0; overflow-wrap: anywhere; }
-.name { color: #f2f4f7; font-size: 15px; font-weight: 720; }
+.name { color: var(--text); font-size: 15px; font-weight: 720; }
 .meta { display: block; color: var(--history-muted); font-size: 12px; }
 .state .meta { margin-bottom: 4px; }
 
@@ -216,12 +216,12 @@
   height: 36px;
   padding: 0;
   border-radius: 7px;
-  color: #b6bfca;
+  color: var(--mist);
   font-size: 19px;
   line-height: 1;
 }
 
-.library .icon:hover, .library .icon[aria-expanded='true'] { background: var(--raised); color: #fff; }
+.library .icon:hover, .library .icon[aria-expanded='true'] { background: var(--raised); color: var(--text); }
 
 .chevron {
   width: 8px;

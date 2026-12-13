@@ -166,3 +166,14 @@ it('offers Play on the immediate successor during a rewatch', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Play Example Show S1 E2' }));
   expect(play).toHaveBeenCalledWith(show, 'ep2');
 });
+
+it('prefers the show banner to the episode still on Home', () => {
+  const series = { ...media, background: '/banner.jpg', poster: '/poster.jpg',
+    episodes: [{ id: 'ep1', season: 1, episode: 1, title: 'Pilot', thumbnail: '/still.jpg' }] };
+  theiaStore.setState({ history: [{ media: series, progress, lastWatchedAt: Date.now() }] });
+  render(<ContinueWatchingRail onSelectMedia={vi.fn()} />);
+  const image = screen.getByRole('button', { name: 'View Example Show' }).querySelector('img');
+  expect(image?.getAttribute('src')).toBe('/banner.jpg');
+  fireEvent.error(image!);
+  expect(image?.getAttribute('src')).toBe('/poster.jpg');
+});

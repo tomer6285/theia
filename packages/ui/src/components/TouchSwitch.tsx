@@ -83,7 +83,7 @@ export const TouchSwitch: React.FC<TouchSwitchProps> = ({
             width: 22,
             height: 22,
             borderRadius: '50%',
-            backgroundColor: checked ? '#000000' : '#ffffff',
+            backgroundColor: checked ? colors.text.inverse : '#ffffff',
             boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
             transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
           }}

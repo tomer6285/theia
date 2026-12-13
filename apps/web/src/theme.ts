@@ -1,4 +1,4 @@
-export const themes = ['Midnight', 'Lagoon', 'Merlot', 'Amber'];
+export const themes = ['Midnight', 'Paper', 'Evergreen', 'Golden', 'Glacier'];
 const key = 'theia.theme';
 
 export function applyTheme(name: string, save = true) {

@@ -67,10 +67,11 @@ it('keeps the query when the dropdown switches the catalog', async () => {
   expect(screen.queryByRole('button', { name: 'View One Piece Anime' })).toBeNull();
   expect(screen.getByRole('button', { name: 'View One Piece Live Action' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Search Anime' })).toBeNull();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Search catalog' }), { target: { value: 'anime' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Search catalog' }));
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Anime' }));
   await act(() => vi.advanceTimersByTimeAsync(0));
   expect(input.value).toBe('One Piece');
-  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Search catalog' }).value).toBe('anime');
+  expect(screen.getByRole('button', { name: 'Search catalog' }).textContent).toBe('Anime');
   expect(screen.getByRole('button', { name: 'View One Piece Anime' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'View One Piece Live Action' })).toBeNull();
   expect(search).toHaveBeenCalledWith('One Piece');
@@ -142,12 +143,13 @@ it('keeps the theme across navigation and restores it on startup', async () => {
   vi.spyOn(cinemeta, 'getPopular').mockResolvedValue([]);
   render(<App />);
   try {
-    fireEvent.change(screen.getByRole('combobox', { name: 'Theme' }), { target: { value: 'Lagoon' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Theme' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Paper' }));
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(document.documentElement.dataset.theme).toBe('Lagoon');
+    expect(document.documentElement.dataset.theme).toBe('Paper');
     delete document.documentElement.dataset.theme;
     restoreTheme();
-    expect(document.documentElement.dataset.theme).toBe('Lagoon');
+    expect(document.documentElement.dataset.theme).toBe('Paper');
   } finally {
     localStorage.removeItem('theia.theme');
     delete document.documentElement.dataset.theme;

@@ -1,8 +1,9 @@
+import { ChoiceMenu } from './ChoiceMenu';
 import { Discovery } from './Discovery';
 import { usePosterFilter, useWatchState } from '@theia/ui';
 import React, { useState, useEffect } from 'react';
 import { MediaItem, searchCatalog, SearchCatalog, theiaStore } from '@theia/core';
-import { SearchBar, MediaCard } from '@theia/ui';
+import { colors, SearchBar, MediaCard } from '@theia/ui';
 
 interface HomeViewProps {
   animeQuery?: string;
@@ -64,13 +65,14 @@ export const HomeView: React.FC<HomeViewProps> = ({ animeQuery, onSelectMedia, o
           placeholder={catalog === 'anime' ? 'Search anime…' : 'Search titles…'}
           trailingControl={<>
             <kbd aria-hidden="true">/</kbd>
-            <div className="search-catalog">
-              <select aria-label="Search catalog" value={catalog}
-                onChange={event => { setResult(undefined); setCatalog(event.target.value as SearchCatalog); }}>
-                <option value="screen">Movies &amp; TV</option>
-                <option value="anime">Anime</option>
-              </select>
-            </div>
+            <ChoiceMenu className="search-catalog" label="Search catalog" options={['Movies & TV', 'Anime']}
+              value={catalog === 'anime' ? 'Anime' : 'Movies & TV'}
+              onChoose={name => {
+                const next = name === 'Anime' ? 'anime' : 'screen';
+                if (next !== catalog) { setResult(undefined); setCatalog(next); }
+              }}>
+              {catalog === 'anime' ? 'Anime' : 'Movies & TV'}
+            </ChoiceMenu>
           </>}
         />
       </header>
@@ -82,7 +84,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ animeQuery, onSelectMedia, o
       {/* Search results grid */}
       {hasSearch && !isLoading && (
         <div aria-live="polite" style={{ width: '100%', zIndex: 1 }}>
-          <h2 style={{ fontSize: '18px', fontWeight: 800, margin: '0 0 16px 0', color: '#fff' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: 800, margin: '0 0 16px 0', color: colors.text.primary }}>
             Results ({searchResults.length})
           </h2>
 

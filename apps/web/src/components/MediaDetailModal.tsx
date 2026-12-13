@@ -17,7 +17,7 @@ const secondaryActionStyle: React.CSSProperties = {
   borderRadius: 8,
   backgroundColor: colors.bg.elevated,
   border: `1px solid ${colors.border.subtle}`,
-  color: '#fff',
+  color: colors.text.primary,
   fontSize: '15px',
   fontWeight: 700,
   cursor: 'pointer',
@@ -371,7 +371,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
             style={{
               position: 'absolute',
               inset: 0,
-              background: 'linear-gradient(to top, var(--slate) 0%, color-mix(in srgb, var(--slate) 50%, transparent) 60%, rgba(0,0,0,0.8) 100%)',
+              background: 'linear-gradient(to top, #10121c 0%, rgba(16,18,28,.5) 60%, rgba(0,0,0,0.8) 100%)',
             }}
           />
 
@@ -410,7 +410,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
                 <span
                   style={{
                     backgroundColor: 'transparent',
-                    color: colors.text.primary,
+                    color: '#fff',
                     fontSize: '12px',
                     fontWeight: 600,
                     padding: '3px 0',
@@ -422,7 +422,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
                 </span>
               )}
               {media.year && (
-                <span style={{ fontSize: '13px', color: colors.text.secondary, fontWeight: 600 }}>
+                <span style={{ fontSize: '13px', color: '#e1e2eb', fontWeight: 600 }}>
                   {media.year}
                 </span>
               )}
@@ -430,7 +430,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
                 style={{
                   fontSize: '11px',
                   textTransform: 'capitalize',
-                  color: colors.text.secondary,
+                  color: '#e1e2eb',
                   fontWeight: 600,
                   letterSpacing: '0.5px',
                 }}
@@ -470,7 +470,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
                 borderRadius: 8,
                 backgroundColor: isNoStreamsAvailable ? colors.bg.elevated : colors.text.primary,
                 border: 'none',
-                color: isNoStreamsAvailable ? colors.text.muted : '#000',
+                color: isNoStreamsAvailable ? colors.text.muted : colors.text.inverse,
                 fontSize: '16px',
                 fontWeight: 600,
                 cursor: isNoStreamsAvailable ? 'not-allowed' : 'pointer',
@@ -491,7 +491,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
                       width: 16,
                       height: 16,
                       border: '2.5px solid rgba(0,0,0,0.3)',
-                      borderTopColor: '#000',
+                      borderTopColor: colors.text.inverse,
                       borderRadius: '50%',
                       animation: 'spin 0.8s linear infinite',
                     }}

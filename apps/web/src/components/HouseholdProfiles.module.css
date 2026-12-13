@@ -5,7 +5,7 @@
   min-height: 100dvh;
   gap: 24px;
   padding: 32px 20px;
-  color: #f6f6fc;
+  color: var(--text);
 }
 
 .choices {
@@ -94,7 +94,7 @@
   border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--raised);
-  color: #f6f6fc;
+  color: var(--text);
   font: inherit;
 }
 

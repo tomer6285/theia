@@ -6,7 +6,7 @@
 
 .card h3 {
   margin-bottom: 4px;
-  color: #fff;
+  color: var(--text);
   font-size: 17px;
   font-weight: 800;
 }
@@ -26,7 +26,7 @@
 
 .row h4 {
   margin-bottom: 3px;
-  color: #f6f6fc;
+  color: var(--text);
   font-size: 14px;
   font-weight: 650;
 }
@@ -47,7 +47,7 @@
   border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--raised);
-  color: #f6f6fc;
+  color: var(--text);
   font: inherit;
   font-size: 13px;
   font-weight: 650;

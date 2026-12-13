@@ -6,7 +6,7 @@
   border: 1px solid var(--trakt-border);
   border-radius: 12px;
   background: var(--slate);
-  color: #fafafa;
+  color: var(--text);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -97,7 +97,7 @@
 .actions .primary {
   border-color: transparent;
   background: var(--trakt-accent);
-  color: #09252b;
+  color: var(--ink);
 }
 
 .actions button:enabled:hover {

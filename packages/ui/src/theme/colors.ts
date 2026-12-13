@@ -23,7 +23,7 @@ export const colors = {
     focus: 'var(--iris, #b9acff)',
   },
   text: {
-    primary: '#f6f6fc',
+    primary: 'var(--text, #f6f6fc)',
     secondary: 'var(--mist, #adb3ca)',
     muted: 'var(--muted, #969db8)',
     inverse: 'var(--ink, #10121c)',

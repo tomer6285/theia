@@ -186,7 +186,7 @@ export const EpisodeSheet: React.FC<EpisodeSheetProps> = ({
         >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <h2 style={{ margin: 0, fontSize: '19px', fontWeight: 800, color: '#fff' }}>
+              <h2 style={{ margin: 0, fontSize: '19px', fontWeight: 800, color: colors.text.primary }}>
                 Episodes
               </h2>
               <span
