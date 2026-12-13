@@ -44,161 +44,163 @@ export const SettingsView: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '20px 20px 110px 20px', display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 640 }}>
+    <div className="settings-view">
       <div>
-        <h1 style={{ margin: '0 0 6px 0', fontSize: '26px', fontWeight: 900, color: '#fff', letterSpacing: '-0.5px' }}>
-          ⚙️ Settings
-        </h1>
+        <h1>Settings</h1>
         <p style={{ margin: 0, fontSize: '14px', color: colors.text.muted }}>
-          Configure stream routing, proxy endpoints, and touch playback
+          Manage profiles, sync and playback preferences.
         </p>
       </div>
 
-      <HouseholdProfiles />
-      <DesktopUpdateSettings />
-      <WatchBackupSettings />
-      <TraktSettings />
+      <div className="settings-columns">
+        <div className="settings-group">
+          <HouseholdProfiles />
+          <DesktopUpdateSettings />
+          <WatchBackupSettings />
+          <TraktSettings />
 
-      {/* Cloudflare Edge Proxy Config */}
-      <div
-        style={{
-          backgroundColor: colors.bg.surface,
-          borderRadius: 20,
-          padding: 22,
-          border: `1.5px solid ${colors.border.subtle}`,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 14,
-        }}
-      >
-        <div>
-          <h3 style={{ margin: '0 0 4px 0', fontSize: '17px', color: '#fff', fontWeight: 800 }}>
-            Web Stream CORS Proxy
-          </h3>
-          <p style={{ margin: 0, fontSize: '13px', color: colors.text.muted, lineHeight: '1.5' }}>
-            Some servers need a playback proxy. {getDefaultProxyUrl() ? 'The local server routes these requests automatically. Leave blank to use it, or enter a custom endpoint.' : 'Enter your proxy address here, or leave it blank for a direct connection.'}
-          </p>
         </div>
+        <div className="settings-group">
+          <div
+            style={{
+              backgroundColor: colors.bg.surface,
+              borderRadius: 12,
+              padding: 22,
+              border: `1.5px solid ${colors.border.subtle}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+            }}
+          >
+            <div>
+              <h3 style={{ margin: '0 0 4px 0', fontSize: '17px', color: colors.text.primary, fontWeight: 800 }}>
+                Playback proxy
+              </h3>
+              <p style={{ margin: 0, fontSize: '13px', color: colors.text.muted, lineHeight: '1.5' }}>
+                Some servers need a playback proxy. {getDefaultProxyUrl() ? 'The local server routes these requests automatically. Leave blank to use it, or enter a custom endpoint.' : 'Enter your proxy address here, or leave it blank for a direct connection.'}
+              </p>
+            </div>
 
-        <input
-          type="text"
-          aria-label="Playback proxy address"
-          aria-invalid={Boolean(validationError)}
-          aria-describedby={validationError ? 'proxy-error' : undefined}
-          value={proxyUrl}
-          onChange={(e) => setProxyUrl(e.target.value)}
-          placeholder="https://theia-proxy.your-worker.workers.dev"
-          style={{
-            height: 48,
-            borderRadius: 14,
-            backgroundColor: colors.bg.elevated,
+            <input
+              type="text"
+              aria-label="Playback proxy address"
+              aria-invalid={Boolean(validationError)}
+              aria-describedby={validationError ? 'proxy-error' : undefined}
+              value={proxyUrl}
+              onChange={(e) => setProxyUrl(e.target.value)}
+              placeholder="https://theia-proxy.your-worker.workers.dev"
+              style={{
+                height: 48,
+                borderRadius: 14,
+                backgroundColor: colors.bg.elevated,
+                border: `1.5px solid ${colors.border.subtle}`,
+                padding: '0 16px',
+                color: colors.text.primary,
+                fontSize: '15px',
+                outline: 'none',
+              }}
+            />
+          </div>
+
+          {validationError && <p role="alert" id="proxy-error" style={{ color: '#fca5a5' }}>{validationError}</p>}
+          {/* Playback automation with TouchSwitch */}
+          <div
+            style={{
+              backgroundColor: colors.bg.surface,
+              borderRadius: 12,
+              padding: 22,
+              border: `1.5px solid ${colors.border.subtle}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+            }}
+          >
+            <h3 style={{ margin: '0 0 4px 0', fontSize: '17px', color: colors.text.primary, fontWeight: 800 }}>
+              Playback automation
+            </h3>
+
+            <TouchSwitch
+              label="Autoplay next episode"
+              description="Play the next episode when the current one ends. Available for direct video streams."
+              checked={autoPlayNext}
+              onChange={setAutoPlayNext}
+            />
+            <TouchSwitch label="Resume playback" description="Continue from your saved position when you return."
+              checked={autoResume} onChange={setAutoResume} />
+            <TouchSwitch label="Show intro and recap skip buttons"
+              description="Show a skip button when reliable timestamps are available."
+              checked={showSkipButtons} onChange={setShowSkipButtons} />
+            <TouchSwitch label="Automatically skip intros and recaps"
+              description="Skip without pressing a button when reliable timestamps are available."
+              checked={autoSkipIntroRecap} onChange={setAutoSkipIntroRecap} />
+          </div>
+
+          <section style={{
+            backgroundColor: colors.bg.surface,
+            borderRadius: 12,
+            padding: 22,
             border: `1.5px solid ${colors.border.subtle}`,
-            padding: '0 16px',
-            color: '#fff',
-            fontSize: '15px',
-            outline: 'none',
-          }}
-        />
+          }}>
+            <h3 style={{ margin: '0 0 12px', fontSize: 17, color: colors.text.primary }}>Search</h3>
+            <TouchSwitch
+              label="Hide results without posters"
+              description="Hide search results when their artwork is missing or fails to load."
+              checked={hideResultsWithoutPosters}
+              onChange={setHideResultsWithoutPosters}
+            />
+          </section>
+
+          {/* Stream Provider Hierarchy */}
+          <div
+            style={{
+              backgroundColor: colors.bg.surface,
+              borderRadius: 12,
+              padding: 22,
+              border: `1.5px solid ${colors.border.subtle}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+            }}
+          >
+            <h3 style={{ margin: 0, fontSize: '17px', color: colors.text.primary, fontWeight: 800 }}>
+              Playback providers
+            </h3>
+            <p style={{ margin: 0, fontSize: '13px', color: colors.text.muted, lineHeight: 1.4 }}>
+              Theia checks these providers and switches automatically if one fails.
+            </p>
+
+            <p style={{ color: colors.text.secondary }}>VidLink, VixSrc and Vidora</p>
+          </div>
+
+          {/* Save Button */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <button
+              type="button"
+              onClick={handleSave}
+              style={{
+                height: 48,
+                padding: '0 32px',
+                borderRadius: 14,
+                backgroundColor: colors.accent.primary,
+                border: 'none',
+                color: colors.text.inverse,
+                fontWeight: 800,
+                fontSize: '15px',
+                cursor: 'pointer',
+                touchAction: 'manipulation',
+              }}
+            >
+              Save settings
+            </button>
+            {savedToast && (
+              <span role="status" style={{ fontSize: '14px', color: colors.status.success, fontWeight: 700 }}>
+                ✓ Preferences saved!
+              </span>
+            )}
+          </div>
+
+        </div>
       </div>
-
-      {validationError && <p role="alert" id="proxy-error" style={{ color: '#fca5a5' }}>{validationError}</p>}
-      {/* Playback Automation with TouchSwitch */}
-      <div
-        style={{
-          backgroundColor: colors.bg.surface,
-          borderRadius: 20,
-          padding: 22,
-          border: `1.5px solid ${colors.border.subtle}`,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
-        }}
-      >
-        <h3 style={{ margin: '0 0 4px 0', fontSize: '17px', color: '#fff', fontWeight: 800 }}>
-          Playback Automation
-        </h3>
-
-        <TouchSwitch
-          label="Auto-play Next Episode"
-          description="Play the next episode when the current one ends. Available for direct video streams."
-          checked={autoPlayNext}
-          onChange={setAutoPlayNext}
-        />
-        <TouchSwitch label="Resume playback" description="Continue from your saved position when you return."
-          checked={autoResume} onChange={setAutoResume} />
-        <TouchSwitch label="Show intro and recap skip buttons"
-          description="Show a skip button when reliable timestamps are available."
-          checked={showSkipButtons} onChange={setShowSkipButtons} />
-        <TouchSwitch label="Automatically skip intros and recaps"
-          description="Skip without pressing a button when reliable timestamps are available."
-          checked={autoSkipIntroRecap} onChange={setAutoSkipIntroRecap} />
-      </div>
-
-      <section style={{
-        backgroundColor: colors.bg.surface,
-        borderRadius: 20,
-        padding: 22,
-        border: `1.5px solid ${colors.border.subtle}`,
-      }}>
-        <h3 style={{ margin: '0 0 12px', fontSize: 17, color: '#fff' }}>Search</h3>
-        <TouchSwitch
-          label="Hide results without posters"
-          description="Hide search results when their artwork is missing or fails to load."
-          checked={hideResultsWithoutPosters}
-          onChange={setHideResultsWithoutPosters}
-        />
-      </section>
-
-      {/* Stream Provider Hierarchy */}
-      <div
-        style={{
-          backgroundColor: colors.bg.surface,
-          borderRadius: 20,
-          padding: 22,
-          border: `1.5px solid ${colors.border.subtle}`,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 14,
-        }}
-      >
-        <h3 style={{ margin: 0, fontSize: '17px', color: '#fff', fontWeight: 800 }}>
-          Active Scraper Providers
-        </h3>
-        <p style={{ margin: 0, fontSize: '13px', color: colors.text.muted, lineHeight: 1.4 }}>
-          Theia queries providers in parallel with automated failover:
-        </p>
-
-        <p style={{ color: colors.text.secondary }}>VidLink · VixSrc · Vidora</p>
-      </div>
-
-      {/* Save Button */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        <button
-          type="button"
-          onClick={handleSave}
-          style={{
-            height: 48,
-            padding: '0 32px',
-            borderRadius: 14,
-            backgroundColor: colors.accent.primary,
-            border: 'none',
-            color: '#000',
-            fontWeight: 800,
-            fontSize: '15px',
-            cursor: 'pointer',
-            boxShadow: `0 0 16px ${colors.accent.primary}55`,
-            touchAction: 'manipulation',
-          }}
-        >
-          Save Settings
-        </button>
-        {savedToast && (
-          <span role="status" style={{ fontSize: '14px', color: colors.status.success, fontWeight: 700 }}>
-            ✓ Preferences saved!
-          </span>
-        )}
-      </div>
-
       {/* App Info */}
       <div style={{ marginTop: 16, borderTop: `1px solid ${colors.border.subtle}`, paddingTop: 18 }}>
         <div style={{ fontSize: '12px', color: colors.text.muted, lineHeight: '1.6' }}>

@@ -50,6 +50,7 @@ it('clears Home search results and discards pending searches when Home is presse
 });
 
 it('keeps the query when the dropdown switches the catalog', async () => {
+  vi.spyOn(cinemeta, 'getPopular').mockResolvedValue([]);
   vi.useFakeTimers();
   const search = vi.spyOn(cinemeta, 'search').mockResolvedValue([
     { id: 'tt0388629', title: 'One Piece Anime', type: 'series' },
@@ -66,10 +67,11 @@ it('keeps the query when the dropdown switches the catalog', async () => {
   expect(screen.queryByRole('button', { name: 'View One Piece Anime' })).toBeNull();
   expect(screen.getByRole('button', { name: 'View One Piece Live Action' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Search Anime' })).toBeNull();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Search catalog' }), { target: { value: 'anime' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Search catalog' }));
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Anime' }));
   await act(() => vi.advanceTimersByTimeAsync(0));
   expect(input.value).toBe('One Piece');
-  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Search catalog' }).value).toBe('anime');
+  expect(screen.getByRole('button', { name: 'Search catalog' }).textContent).toBe('Anime');
   expect(screen.getByRole('button', { name: 'View One Piece Anime' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'View One Piece Live Action' })).toBeNull();
   expect(search).toHaveBeenCalledWith('One Piece');
@@ -97,7 +99,7 @@ it('hides search results without working artwork when the setting is enabled', a
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Hide results without posters' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Home' }));
     await search();
 
@@ -111,5 +113,45 @@ it('hides search results without working artwork when the setting is enabled', a
     expect(screen.getByRole('button', { name: 'View Available poster' })).toBeTruthy();
   } finally {
     act(() => theiaStore.getState().updateSettings({ hideResultsWithoutPosters: false }));
+  }
+});
+
+it('focuses Home search with slash and leaves editing and dialogs alone', () => {
+  vi.spyOn(cinemeta, 'getPopular').mockResolvedValue([]);
+  render(<App />);
+  const input = screen.getByRole('searchbox');
+  expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+  expect(fireEvent.keyDown(window, { key: '/' })).toBe(false);
+  expect(document.activeElement).toBe(input);
+  expect(fireEvent.keyDown(input, { key: '/' })).toBe(true);
+  input.blur();
+  const modal = document.createElement('dialog');
+  modal.setAttribute('open', '');
+  document.body.append(modal);
+  try {
+    expect(fireEvent.keyDown(window, { key: '/' })).toBe(true);
+    expect(document.activeElement).not.toBe(input);
+  } finally {
+    modal.remove();
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+  expect(fireEvent.keyDown(window, { key: '/' })).toBe(true);
+});
+
+it('keeps the theme across navigation and restores it on startup', async () => {
+  const { restoreTheme } = await import('../src/theme');
+  vi.spyOn(cinemeta, 'getPopular').mockResolvedValue([]);
+  render(<App />);
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Theme' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Paper' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(document.documentElement.dataset.theme).toBe('Paper');
+    delete document.documentElement.dataset.theme;
+    restoreTheme();
+    expect(document.documentElement.dataset.theme).toBe('Paper');
+  } finally {
+    localStorage.removeItem('theia.theme');
+    delete document.documentElement.dataset.theme;
   }
 });

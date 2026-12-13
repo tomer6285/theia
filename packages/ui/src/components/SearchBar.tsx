@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { colors } from '../theme/colors';
 
 export interface SearchBarProps {
+  inputRef?: React.Ref<HTMLInputElement>;
   placeholder?: string;
   onSearch: (query: string) => void;
   debounceMs?: number;
@@ -12,6 +13,7 @@ export interface SearchBarProps {
 }
 
 export const SearchBar: React.FC<SearchBarProps> = ({
+  inputRef,
   placeholder = 'Search movies, series, anime...',
   onSearch,
   debounceMs = 300,
@@ -41,12 +43,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         display: 'flex',
         alignItems: 'center',
         width: '100%',
-        height: 50,
-        borderRadius: 16,
+        height: 'var(--search-height, 50px)',
+        borderRadius: 'var(--search-radius, 12px)',
         backgroundColor: colors.bg.elevated,
-        border: `1px solid ${isFocused ? colors.border.default : colors.border.subtle}`,
+        border: `1px solid ${isFocused ? colors.border.focus : colors.border.subtle}`,
         boxShadow: 'none',
-        padding: '0 16px',
+        padding: '0 var(--search-padding, 16px)',
         boxSizing: 'border-box',
         transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
         touchAction: 'manipulation',
@@ -63,10 +65,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           transition: 'color 0.2s ease',
         }}
       >
-        🔍
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
       </span>
 
       <input
+        ref={inputRef}
         className="theia-search-input"
         type="search"
         aria-label={placeholder}
@@ -108,7 +111,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             width: 32,
             flexShrink: 0,
             height: 32,
-            borderRadius: 16,
+            borderRadius: 12,
             fontSize: '16px',
             cursor: 'pointer',
             display: 'flex',

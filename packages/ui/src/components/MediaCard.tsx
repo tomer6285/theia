@@ -52,6 +52,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
       onPointerCancel={() => setIsPressed(false)}
       style={{
         width,
+        minWidth: 0,
         display: 'flex',
         flexDirection: 'column',
         cursor: 'pointer',
@@ -69,10 +70,10 @@ export const MediaCard: React.FC<MediaCardProps> = ({
           position: 'relative',
           width: '100%',
           aspectRatio: '2 / 3',
-          borderRadius: 16,
+          borderRadius: 10,
           overflow: 'hidden',
           backgroundColor: colors.bg.elevated,
-          boxShadow: '0 6px 20px rgba(0,0,0,0.4)',
+          minWidth: 0,
           border: `1.5px solid ${colors.border.subtle}`,
         }}
       >
@@ -83,7 +84,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
         ) : (
           <div style={{ height: '100%', display: 'grid', placeItems: 'center', padding: 20,
             textAlign: 'center', color: colors.text.secondary,
-            background: 'linear-gradient(145deg, #222235, #121216)' }}>
+            background: 'linear-gradient(145deg, #222235, var(--slate, #1b1e2d))' }}>
             <span>{media.title}</span>
           </div>
         )}
@@ -95,7 +96,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
               position: 'absolute',
               top: 8,
               left: 8,
-              backgroundColor: 'rgba(9, 9, 11, 0.85)',
+              backgroundColor: 'rgba(16, 18, 28, 0.85)',
               backdropFilter: 'blur(8px)',
               padding: '3px 8px',
               borderRadius: 8,
@@ -136,14 +137,14 @@ export const MediaCard: React.FC<MediaCardProps> = ({
               width: 38,
               height: 38,
               borderRadius: 19,
-              backgroundColor: 'rgba(9, 9, 11, 0.75)',
+              backgroundColor: 'rgba(16, 18, 28, 0.75)',
               backdropFilter: 'blur(8px)',
               border: '1px solid rgba(255,255,255,0.1)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: isFavorite ? '#ef4444' : colors.text.primary,
+              color: isFavorite ? '#ef4444' : '#ffffff',
               fontSize: '18px',
               transition: 'transform 0.15s ease',
               transform: isFavPressed ? 'scale(0.85)' : 'scale(1)',
@@ -172,9 +173,9 @@ export const MediaCard: React.FC<MediaCardProps> = ({
               width: 46,
               height: 46,
               borderRadius: 23,
-              backgroundColor: 'rgba(6, 182, 212, 0.9)',
+              backgroundColor: colors.accent.primary,
               border: '2px solid #ffffff',
-              color: '#000000',
+              color: colors.text.inverse,
               fontSize: '18px',
               cursor: 'pointer',
               display: 'flex',
@@ -189,27 +190,6 @@ export const MediaCard: React.FC<MediaCardProps> = ({
             ▶
           </button>
         )}
-
-        {/* Type Badge (Movie / Series) */}
-        {variant === 'browse' && <div
-          style={{
-            position: 'absolute',
-            bottom: hasProgress ? 12 : 8,
-            right: 8,
-            backgroundColor: 'rgba(9, 9, 11, 0.85)',
-            backdropFilter: 'blur(6px)',
-            padding: '3px 7px',
-            borderRadius: 6,
-            fontSize: '10px',
-            fontWeight: 700,
-            color: colors.accent.primary,
-            textTransform: 'uppercase',
-            letterSpacing: '0.5px',
-            border: `1px solid ${colors.border.subtle}`,
-          }}
-        >
-          {media.type}
-        </div>}
 
         {/* Progress Bar (if in watch progress) */}
         {hasProgress && (
@@ -260,6 +240,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
             gap: 6,
           }}
         >
+          {!media.year && <span>{media.type}</span>}
           {media.year && <span>{media.year}</span>}
           {media.genres && media.genres[0] && (
             <>

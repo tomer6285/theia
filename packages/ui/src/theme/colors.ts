@@ -1,14 +1,14 @@
 export const colors = {
   bg: {
-    base: '#09090b',
-    surface: '#121215',
-    elevated: '#1c1c22',
-    overlay: 'rgba(9, 9, 11, 0.85)',
+    base: 'var(--ink, #10121c)',
+    surface: 'var(--slate, #1b1e2d)',
+    elevated: 'var(--raised, #232638)',
+    overlay: 'rgba(16, 18, 28, 0.85)',
     playerOverlay: 'rgba(0, 0, 0, 0.65)',
   },
   accent: {
-    primary: '#06b6d4', // Neon cyan
-    hover: '#0891b2',
+    primary: 'var(--iris, #b9acff)',
+    hover: '#d4ccff',
     secondary: '#8b5cf6', // Violet
     secondaryHover: '#7c3aed',
   },
@@ -18,15 +18,15 @@ export const colors = {
     danger: '#ef4444',
   },
   border: {
-    subtle: '#27272a',
-    default: '#3f3f46',
-    focus: '#06b6d4',
+    subtle: 'var(--line, #303449)',
+    default: 'var(--edge, #484d66)',
+    focus: 'var(--iris, #b9acff)',
   },
   text: {
-    primary: '#f4f4f5',
-    secondary: '#a1a1aa',
-    muted: '#71717a',
-    inverse: '#09090b',
+    primary: 'var(--text, #f6f6fc)',
+    secondary: 'var(--mist, #adb3ca)',
+    muted: 'var(--muted, #969db8)',
+    inverse: 'var(--ink, #10121c)',
   },
 };
 

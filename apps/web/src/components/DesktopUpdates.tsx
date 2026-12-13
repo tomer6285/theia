@@ -80,7 +80,7 @@ export function DesktopUpdateBanner() {
   return (
     <aside aria-label="Theia update" style={{
       position: 'fixed', top: 12, right: 12, zIndex: 30, maxWidth: 'calc(100vw - 24px)',
-      padding: 14, color: '#fff', background: colors.bg.surface, border: `1px solid ${colors.border.subtle}`, borderRadius: 14,
+      padding: 14, color: colors.text.primary, background: colors.bg.surface, border: `1px solid ${colors.border.subtle}`, borderRadius: 14,
     }}>
       <p role="status" style={{ margin: '0 0 8px' }}>{updateMessage(status)}</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

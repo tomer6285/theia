@@ -628,7 +628,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         }}
       />
 
-      {stream.format === 'embed' && <p role="status" style={{ position: 'absolute', bottom: 12, left: 16, right: 16, zIndex: 40, background: '#09090bdd', padding: 10, pointerEvents: 'none' }}>
+      {stream.format === 'embed' && <p role="status" style={{ position: 'absolute', bottom: 12, left: 16, right: 16, zIndex: 40, background: '#10121cdd', padding: 10, pointerEvents: 'none' }}>
         {supportsEmbedProgress(stream) ? 'Progress saves on this device. This server may prefer its own saved position; choose a direct server for precise resume and Start over.' : 'This server does not support progress saving. Choose a direct server to use Continue Watching.'}
       </p>}
       {/* Media Element: Video or Iframe Embed */}
@@ -714,7 +714,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       {playbackError && (
         <div role="alert" className="player-recovery">
           <span className="player-state-icon"><PlayerIcon name="server" /></span>
-          <span className="player-eyebrow">PLAYBACK INTERRUPTED</span>
+          <span className="player-eyebrow">Playback interrupted</span>
           <h3>Let’s get you back to watching.</h3>
           <p>{playbackError}</p>
           <div className="player-recovery-actions">
@@ -746,7 +746,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             top: '50%',
             transform: 'translateY(-50%)',
             zIndex: 30,
-            backgroundColor: 'rgba(9, 9, 11, 0.85)',
+            backgroundColor: 'rgba(16, 18, 28, 0.85)',
             backdropFilter: 'blur(12px)',
             borderRadius: 20,
             padding: '18px 16px',
@@ -792,7 +792,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             top: '50%',
             transform: 'translateY(-50%)',
             zIndex: 30,
-            backgroundColor: 'rgba(9, 9, 11, 0.85)',
+            backgroundColor: 'rgba(16, 18, 28, 0.85)',
             backdropFilter: 'blur(12px)',
             borderRadius: 20,
             padding: '18px 16px',
@@ -829,7 +829,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             position: 'absolute',
             top: '38%',
             zIndex: 30,
-            backgroundColor: 'rgba(9, 9, 11, 0.9)',
+            backgroundColor: 'rgba(16, 18, 28, 0.9)',
             backdropFilter: 'blur(14px)',
             padding: '14px 28px',
             borderRadius: 24,
@@ -885,7 +885,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             position: 'absolute',
             top: 70,
             zIndex: 30,
-            backgroundColor: 'rgba(9, 9, 11, 0.9)',
+            backgroundColor: 'rgba(16, 18, 28, 0.9)',
             backdropFilter: 'blur(10px)',
             padding: '10px 22px',
             borderRadius: 20,
@@ -906,7 +906,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
           style={{
             position: 'absolute',
             zIndex: 45,
-            backgroundColor: 'rgba(9, 9, 11, 0.92)',
+            backgroundColor: 'rgba(16, 18, 28, 0.92)',
             backdropFilter: 'blur(16px)',
             border: `1.5px solid ${colors.status.danger}`,
             borderRadius: 24,
@@ -932,7 +932,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             style={{
               padding: '10px 22px',
               borderRadius: 14,
-              backgroundColor: '#e1edf0',
+              backgroundColor: 'var(--iris, #c8beff)',
               border: 'none',
               color: '#000',
               fontWeight: 800,
@@ -958,7 +958,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
           top: 24,
           right: 24,
           zIndex: 40,
-          backgroundColor: isLocked ? '#ffffff25' : 'rgba(9, 9, 11, 0.35)',
+          backgroundColor: isLocked ? '#ffffff25' : 'rgba(16, 18, 28, 0.35)',
           border: '1px solid #ffffff20',
           borderRadius: '50%',
           width: 48,
@@ -981,7 +981,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
         <div style={{ position: 'absolute', right: 24, bottom: 240, zIndex: 36, display: 'flex', gap: 12, alignItems: 'center' }}
           onClick={event => event.stopPropagation()}>
           {skipping.notice ? <>
-            <span role="status" style={{ color: '#fff', background: '#09090be6', padding: 10 }}>
+            <span role="status" style={{ color: '#fff', background: '#10121ce6', padding: 10 }}>
               {skipping.notice.segment.type === 'intro' ? 'Intro' : 'Recap'} skipped
             </span>
             <button type="button" className="player-secondary" onClick={() => void skipping.undo()}>Undo skip</button>
@@ -1001,7 +1001,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             boxSizing: 'border-box',
             right: 24,
             zIndex: 35,
-            backgroundColor: 'rgba(9, 9, 11, 0.95)',
+            backgroundColor: 'rgba(16, 18, 28, 0.95)',
             backdropFilter: 'blur(14px)',
             border: '1px solid #ffffff26',
             borderRadius: 20,
@@ -1026,7 +1026,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             style={{
               padding: '10px 18px',
               borderRadius: 12,
-              backgroundColor: '#e1edf0',
+              backgroundColor: 'var(--iris, #c8beff)',
               border: 'none',
               color: '#000',
               fontWeight: 800,
@@ -1045,7 +1045,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
           <div className="player-heading">
             {onBack && <button type="button" className="player-icon" aria-label="Back" onClick={onBack}><PlayerIcon name="back" /></button>}
             <div className="player-title-block">
-              <span className="player-eyebrow">{episode ? `SEASON ${episode.season} · EPISODE ${episode.episode}` : 'NOW PLAYING'}</span>
+              <span className="player-eyebrow">{episode ? `Season ${episode.season}, episode ${episode.episode}` : 'Now playing'}</span>
               <h2>{media.title}</h2>
             </div>
           </div>
@@ -1057,7 +1057,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       {isStreamSelectorOpen && (
         <div className={`player-servers ${stream.format === 'embed' ? 'is-embed' : ''}`} role="dialog" aria-label="Playback servers"
           onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setIsStreamSelectorOpen(false); } }}>
-          <div className="player-servers-heading"><div><span className="player-eyebrow">PLAYBACK</span><h3>Choose a server</h3></div>
+          <div className="player-servers-heading"><div><span className="player-eyebrow">Playback</span><h3>Choose a server</h3></div>
             <button type="button" className="player-icon" aria-label="Close server selector" onClick={() => setIsStreamSelectorOpen(false)}><PlayerIcon name="close" /></button></div>
           {availableStreams.map((source, index) => (
             <button type="button" key={source.id} className="player-server-option" aria-pressed={source.id === stream.id}
@@ -1078,7 +1078,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             <div className="player-heading">
               {onBack && <button type="button" className="player-icon" onClick={onBack} aria-label="Back"><PlayerIcon name="back" /></button>}
               <div className="player-title-block">
-                <span className="player-eyebrow">{episode ? `SEASON ${episode.season} · EPISODE ${episode.episode}` : 'NOW PLAYING'}</span>
+                <span className="player-eyebrow">{episode ? `Season ${episode.season}, episode ${episode.episode}` : 'Now playing'}</span>
                 <h2>{media.title}</h2>
                 {episode && <p>{episode.title}</p>}
               </div>

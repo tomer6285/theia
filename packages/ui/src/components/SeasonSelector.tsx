@@ -77,18 +77,18 @@ export const SeasonSelector: React.FC<SeasonSelectorProps> = ({
               height: 40,
               padding: '0 16px',
               borderRadius: 12,
-              backgroundColor: isDropdownOpen ? colors.bg.elevated : 'rgba(28, 28, 34, 0.8)',
+              backgroundColor: colors.bg.elevated,
               border: isDropdownOpen
                 ? `1.5px solid ${colors.accent.primary}`
                 : `1.5px solid ${colors.border.subtle}`,
-              color: '#fff',
+              color: colors.text.primary,
               fontSize: '14px',
               fontWeight: 700,
               display: 'flex',
               alignItems: 'center',
               gap: 10,
               cursor: 'pointer',
-              boxShadow: isDropdownOpen ? `0 0 16px ${colors.accent.primary}33` : 'none',
+              boxShadow: isDropdownOpen ? `0 0 16px color-mix(in srgb, ${colors.accent.primary} 20%, transparent)` : 'none',
               transition: 'all 0.2s ease',
             }}
           >
@@ -168,9 +168,9 @@ export const SeasonSelector: React.FC<SeasonSelectorProps> = ({
                       width: '100%',
                       padding: '10px 12px',
                       borderRadius: 10,
-                      backgroundColor: isSelected ? `${colors.accent.primary}22` : 'transparent',
+                      backgroundColor: isSelected ? `color-mix(in srgb, ${colors.accent.primary} 13%, transparent)` : 'transparent',
                       border: isSelected
-                        ? `1px solid ${colors.accent.primary}66`
+                        ? `1px solid color-mix(in srgb, ${colors.accent.primary} 40%, transparent)`
                         : '1px solid transparent',
                       color: isSelected ? colors.accent.primary : colors.text.primary,
                       fontSize: '13px',
@@ -247,9 +247,9 @@ export const SeasonSelector: React.FC<SeasonSelectorProps> = ({
                 height: 40,
                 padding: '0 36px 0 34px',
                 borderRadius: 12,
-                backgroundColor: 'rgba(28, 28, 34, 0.7)',
+                backgroundColor: colors.bg.elevated,
                 border: `1px solid ${colors.border.subtle}`,
-                color: '#fff',
+                color: colors.text.primary,
                 fontSize: '13px',
                 outline: 'none',
                 transition: 'border-color 0.2s ease',

@@ -1,9 +1,13 @@
+import '@fontsource-variable/manrope';
 import { initializeTrakt } from './trakt';
 import { reportTraktError, setDefaultProxyUrl } from '@theia/core';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
+import { restoreTheme } from './theme';
+
+restoreTheme();
 
 setDefaultProxyUrl(window.theiaElectron?.proxyUrl
   || import.meta.env.VITE_PLAYBACK_PROXY_URL
