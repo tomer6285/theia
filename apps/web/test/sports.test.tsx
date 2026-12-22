@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DefaultStorageAdapter, setStorageAdapter, theiaStore } from '@theia/core';
 import * as core from '@theia/core';
+import { SportsView } from '../src/components/SportsView';
 import { App } from '../src/App';
 import * as sports from '../src/sports/replays';
 vi.mock('../src/components/HomeView', () => ({ HomeView: () => <h1>Home</h1> }));
@@ -12,7 +13,7 @@ beforeEach(async () => {
   localStorage.clear();
   await setStorageAdapter(new DefaultStorageAdapter());
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); delete window.theiaElectron; });
 
 it('parses BasketballReplays cards and pagination, and rejects challenge pages', () => {
   const card = `<div class="h_post"><div class="h_post_img"><img src="/_pu/game.png"></div>
@@ -44,8 +45,8 @@ it('reads player embeds, deduplicates them, and ignores ads and unsafe links', (
   expect(sports.parseReplaySources(html)).toEqual([{ url: 'https://ok.ru/videoembed/123', label: 'Server #1' }]);
 });
 
-it.each(['NBA', 'NFL', 'MLB'] as const)('keeps %s opt-in and out of watch history and Trakt', async league => {
-  const game = league === 'NFL' ? { ...replay, league, title: 'Lions vs Vikings', url: 'https://nfl-video.com/lions-vs-vikings' } : league === 'MLB' ? { ...replay, league, title: 'Brewers vs Rays', url: 'https://mlblive.net/brewers-vs-rays' } : replay;
+it.each(['NBA', 'NFL', 'MLB', 'NHL'] as const)('keeps %s opt-in and out of watch history and Trakt', async league => {
+  const game = league === 'NFL' ? { ...replay, league, title: 'Lions vs Vikings', url: 'https://nfl-video.com/lions-vs-vikings' } : league === 'MLB' ? { ...replay, league, title: 'Brewers vs Rays', url: 'https://mlblive.net/brewers-vs-rays' } : league === 'NHL' ? { ...replay, league, title: 'Ducks vs Oilers', url: 'https://hockeyreplays.com/ducks-vs-oilers' } : replay;
   vi.spyOn(sports, 'loadReplayCatalog').mockResolvedValue({ items: [game] });
   vi.spyOn(sports, 'loadReplaySources').mockResolvedValue([{ url: 'https://vidaraa.cc/e/game', label: 'Full replay 1' }]);
   const adapter = new DefaultStorageAdapter();
@@ -190,4 +191,71 @@ it('loads MLB embeds and turns multipart Dailymotion links into separate player 
     { url: 'https://www.dailymotion.com/embed/video/xpart1', label: 'Server #2 DM / Part 1' },
     { url: 'https://www.dailymotion.com/embed/video/xpart2', label: 'Part 2' },
   ]);
+});
+
+it('uses the desktop browser loader instead of the playback proxy for sports pages', async () => {
+  const readPage = vi.fn().mockResolvedValue({ ok: true, html: '<div id="allEntries"></div>' });
+  window.theiaElectron = { isElectron: true, platform: 'linux', sports: { readPage, cancel: vi.fn().mockResolvedValue(undefined) } };
+  const network = vi.spyOn(core, 'fetchProviderResponse');
+  expect(await sports.loadReplayCatalog('MLB', '', new AbortController().signal)).toEqual({ items: [], next: undefined });
+  expect(readPage).toHaveBeenCalledWith(expect.any(String), 'https://mlblive.net/');
+  expect(network).not.toHaveBeenCalled();
+});
+
+it('cancels the matching desktop navigation when leaving a pending request', async () => {
+  const readPage = vi.fn().mockReturnValue(new Promise(() => {}));
+  const cancel = vi.fn().mockResolvedValue(undefined);
+  window.theiaElectron = { isElectron: true, platform: 'linux', sports: { readPage, cancel } };
+  const controller = new AbortController();
+  const request = sports.loadReplayCatalog('MLB', '', controller.signal);
+  controller.abort();
+  await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+  expect(cancel).toHaveBeenCalledWith(readPage.mock.calls[0][0]);
+});
+
+it('shows verification failures instead of blaming the user’s connection', async () => {
+  window.theiaElectron = { isElectron: true, platform: 'linux', sports: {
+    readPage: vi.fn().mockResolvedValue({ ok: false, error: 'Source verification was closed. Try again to reopen it.' }),
+    cancel: vi.fn().mockResolvedValue(undefined),
+  } };
+  render(<SportsView />);
+  expect((await screen.findByRole('alert')).textContent).toContain('Source verification was closed');
+});
+
+it('identifies browser verification on platforms without the desktop loader', async () => {
+  vi.spyOn(core, 'fetchProviderResponse').mockResolvedValue(new Response('<title>Just a moment...</title><form id="challenge-form"></form>', { status: 403 }));
+  await expect(sports.loadReplayCatalog('MLB', '', new AbortController().signal)).rejects.toThrow(/requires browser verification/);
+});
+
+it('parses HockeyReplays listings, artwork, dates, search and pagination', () => {
+  const page = sports.parseReplayCatalog(`<div class="short_item"><div class="poster"><img src="/_pu/game.jpg"></div>
+    <h3><a href="/ducks-vs-oilers">Anaheim Ducks @ Edmonton Oilers - NHL Regular Season - December 20, 2026</a></h3>
+    <div class="short_cat"><a href="/nhl-2026-27">NHL 2026-27</a></div></div>
+    <a class="swchItem-next" href="/?page2">»</a>`, sports.HOCKEY_REPLAYS);
+  expect(page.items[0]).toMatchObject({ league: 'NHL', date: '2026-12-20', url: 'https://hockeyreplays.com/ducks-vs-oilers', image: 'https://hockeyreplays.com/_pu/game.jpg' });
+  expect(page.next).toBe('https://hockeyreplays.com/?page2');
+  const search = sports.parseReplayCatalog(`<div class="statvidp"><table class="eBlock"><tr><td><div class="eTitle"><a href="/ducks-vs-oilers">Ducks @ Oilers - NHL - December 20, 2026</a></div></td></tr></table></div>`, sports.HOCKEY_REPLAYS);
+  expect(search.items).toHaveLength(1);
+  expect(search.items[0].league).toBe('NHL');
+});
+
+it('routes NHL catalog, search and pagination through HockeyReplays', async () => {
+  const request = vi.spyOn(core, 'fetchProviderResponse').mockImplementation(async () => new Response('<div id="allEntries"></div>'));
+  const signal = new AbortController().signal;
+  await sports.loadReplayCatalog('NHL', '', signal);
+  expect(request.mock.calls[0][0]).toBe('https://hockeyreplays.com/');
+  await sports.loadReplayCatalog('NHL', 'oilers', signal);
+  expect(request).toHaveBeenLastCalledWith('https://hockeyreplays.com/search/?q=oilers', expect.objectContaining({ headers: expect.objectContaining({ Referer: 'https://hockeyreplays.com/' }) }), signal);
+  await sports.loadReplayCatalog('NHL', '', signal, 'https://hockeyreplays.com/?page2');
+  expect(request.mock.calls[2][0]).toBe('https://hockeyreplays.com/?page2');
+  await expect(sports.loadReplayCatalog('NHL', '', signal, 'https://mlblive.net/?page2')).rejects.toThrow();
+});
+
+it('loads NHL replay player embeds without downloads or torrent links', async () => {
+  const request = vi.spyOn(core, 'fetchProviderResponse').mockResolvedValue(new Response(`<div class="fullstory">
+    <p><strong>Server #1 (OK)</strong></p><div class="yt-container"><strong><iframe src="//ok.ru/videoembed/17955343501880"></iframe></strong></div>
+    <a href="magnet:?xt=urn:btih:example">Torrent</a><a href="https://downloads.example/game.mp4">Download</a></div>`));
+  expect(await sports.loadReplaySources({ ...replay, league: 'NHL', url: 'https://hockeyreplays.com/ducks-vs-oilers' }, new AbortController().signal))
+    .toEqual([{ url: 'https://ok.ru/videoembed/17955343501880', label: 'Server #1 (OK)' }]);
+  expect(request.mock.calls[0][0]).toBe('https://hockeyreplays.com/ducks-vs-oilers');
 });

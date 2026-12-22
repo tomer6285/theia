@@ -1,0 +1,66 @@
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { readSportsPage, sportsPageUrl } from './sports-browser';
+
+export function installSportsHandlers(window: () => BrowserWindow | null, appDocument: () => string) {
+  const requests = new Map<string, AbortController>();
+  // Serialize navigation so parallel server resolution never opens a stack of dialogs.
+  let queue = Promise.resolve();
+  const trustedWindow = (event: IpcMainInvokeEvent) => {
+    const owner = window();
+    const frame = event.senderFrame;
+    if (!owner || owner.isDestroyed() || event.sender !== owner.webContents || frame !== owner.webContents.mainFrame || !frame) {
+      throw new Error('Unauthorized sports request.');
+    }
+    const url = new URL(frame.url);
+    if (url.href.split(/[?#]/)[0] !== appDocument() && (app.isPackaged || url.origin !== 'http://localhost:3000')) {
+      throw new Error('Unauthorized sports request.');
+    }
+    return owner;
+  };
+  ipcMain.handle('sports:cancel', (event, id: unknown) => {
+    trustedWindow(event);
+    if (typeof id === 'string') requests.get(id)?.abort();
+  });
+  ipcMain.handle('sports:read-page', async (event, id: unknown, input: unknown) => {
+    const owner = trustedWindow(event);
+    if (typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(id) || requests.has(id) || requests.size >= 16) {
+      throw new Error('Invalid or excessive sports requests.');
+    }
+    const url = sportsPageUrl(input);
+    const controller = new AbortController();
+    requests.set(id, controller);
+    const cancel = () => controller.abort();
+    const navigate = (_event: unknown, _url: string, inPlace: boolean, mainFrame: boolean) => {
+      if (mainFrame && !inPlace) cancel();
+    };
+    event.sender.once('destroyed', cancel);
+    event.sender.on('did-start-navigation', navigate);
+    try {
+      return await new Promise<{ ok: true; html: string } | { ok: false; error: string }>(resolve => {
+        let settled = false;
+        const finish = (result: { ok: true; html: string } | { ok: false; error: string }) => {
+          if (settled) return;
+          settled = true;
+          controller.signal.removeEventListener('abort', abort);
+          resolve(result);
+        };
+        const abort = () => finish({ ok: false, error: 'Sports request cancelled.' });
+        controller.signal.addEventListener('abort', abort, { once: true });
+        queue = queue.catch(() => {}).then(async () => {
+          if (settled || controller.signal.aborted) return;
+          try {
+            const html = await readSportsPage(owner, url.href, controller.signal);
+            finish({ ok: true, html });
+          } catch (error) {
+            finish({ ok: false, error: error instanceof Error ? error.message : 'Couldn’t load the sports source.' });
+          }
+        });
+      });
+    } finally {
+      event.sender.removeListener('destroyed', cancel);
+      event.sender.removeListener('did-start-navigation', navigate);
+      requests.delete(id);
+    }
+  });
+  return { close() { for (const request of requests.values()) request.abort(); } };
+}

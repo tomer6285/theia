@@ -18,8 +18,8 @@ function ReplayDialog({ replay, onClose }: { replay: SportsReplay; onClose: () =
       if (controller.signal.aborted) return;
       setSources(items);
       if (!items.length) setError('No replay sources are available for this game yet. Try again later.');
-    }).catch(() => {
-      if (!controller.signal.aborted) setError('Couldn’t load this replay. Check your connection or playback proxy and try again.');
+    }).catch(error => {
+      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Couldn’t load this replay. Try again.');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [replay, attempt]);
@@ -59,8 +59,8 @@ export function SportsView() {
       if (controller.signal.aborted) return;
       setItems(current => page ? [...new Map([...current, ...result.items].map(item => [item.id, item])).values()] : result.items);
       setNext(result.next);
-    }).catch(() => {
-      if (!controller.signal.aborted) setError('Couldn’t load sports replays. Check your connection or playback proxy and try again.');
+    }).catch(error => {
+      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Couldn’t load sports replays. Try again.');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [league, query, page, attempt]);

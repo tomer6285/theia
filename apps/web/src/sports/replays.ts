@@ -1,15 +1,17 @@
 import { fetchProviderResponse } from '@theia/core';
 
 export const BASKETBALL_REPLAYS = 'https://basketballreplays.net';
+export const HOCKEY_REPLAYS = 'https://hockeyreplays.com';
 export const MLB_LIVE = 'https://mlblive.net';
 export const NFL_VIDEO = 'https://nfl-video.com';
 export const BASKETBALL_VIDEO = 'https://basketball-video.com';
-export const sportsLeagues = ['NBA', 'NFL', 'MLB', 'WNBA', 'College basketball', 'Euroleague'] as const;
+export const sportsLeagues = ['NBA', 'NFL', 'MLB', 'NHL', 'WNBA', 'College basketball', 'Euroleague'] as const;
 export type SportsLeague = typeof sportsLeagues[number];
 export const sportsProviders: Record<SportsLeague, { name: string; origin: string; path: string }> = {
   NBA: { name: 'BasketballReplays', origin: BASKETBALL_REPLAYS, path: '/' },
   NFL: { name: 'NFL Video', origin: NFL_VIDEO, path: '/' },
   MLB: { name: 'MLB Live', origin: MLB_LIVE, path: '/' },
+  NHL: { name: 'HockeyReplays', origin: HOCKEY_REPLAYS, path: '/' },
   WNBA: { name: 'Basketball Video', origin: BASKETBALL_VIDEO, path: '/wnba-video-fulll' },
   'College basketball': { name: 'Basketball Video', origin: BASKETBALL_VIDEO, path: '/college-basketball' },
   Euroleague: { name: 'Basketball Video', origin: BASKETBALL_VIDEO, path: '/euroleague' },
@@ -39,6 +41,7 @@ function imageUrl(value: string | null | undefined, origin: string): string | un
 
 function leagueOf(text: string): string {
   if (/college football|NCAA.*football|NCAAF/i.test(text)) return 'College football';
+  if (/\bNHL\b|nhl_replay/i.test(text)) return 'NHL';
   if (/\bMLB\b|mlb_replay/i.test(text)) return 'MLB';
   if (/\bNFL\b|nfl_replay/i.test(text)) return 'NFL';
   if (/WNBA/i.test(text)) return 'WNBA';
@@ -112,12 +115,38 @@ export function parseReplaySources(html: string): ReplaySource[] {
   return sources;
 }
 
+async function readDesktopPage(url: string, signal: AbortSignal): Promise<string> {
+  const api = window.theiaElectron!.sports!;
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+  const id = crypto.randomUUID();
+  let cancel: () => void = () => {};
+  try {
+    const result = await new Promise<Awaited<ReturnType<typeof api.readPage>>>((resolve, reject) => {
+      cancel = () => {
+        void api.cancel(id).catch(() => {});
+        reject(new DOMException('Aborted', 'AbortError'));
+      };
+      signal.addEventListener('abort', cancel, { once: true });
+      // Invoke before cancellation so the main process receives the matching ID first.
+      void api.readPage(id, url).then(resolve, reject);
+      if (signal.aborted) cancel();
+    });
+    if (!result.ok) throw new Error(result.error);
+    return result.html;
+  } finally { signal.removeEventListener('abort', cancel); }
+}
+
 async function loadHtml(url: string, signal: AbortSignal, referer = new URL(url).origin + '/'): Promise<string> {
   const safe = httpsUrl(url);
   if (!safe || (!catalogOrigins.has(new URL(safe).origin) && !playerPageOrigins.has(new URL(safe).origin))) throw new Error('Invalid replay page.');
+  if (typeof window !== 'undefined' && window.theiaElectron?.sports) return readDesktopPage(safe, signal);
   const response = await fetchProviderResponse(safe, { headers: { Accept: 'text/html', Referer: referer } }, signal);
-  if (!response.ok) throw new Error('The replay provider couldn’t be reached. Check your connection or playback proxy and try again.');
-  return response.text();
+  const html = await response.text();
+  if (!response.ok) {
+    if (/just a moment|challenge-form|cf-challenge/i.test(html)) throw new Error('This source requires browser verification. Use the desktop app to continue.');
+    throw new Error(`The replay provider couldn’t be reached (HTTP ${response.status}). Check your connection or playback proxy and try again.`);
+  }
+  return html;
 }
 export async function loadReplayCatalog(league: SportsLeague, query: string, signal: AbortSignal, page?: string): Promise<ReplayPage> {
   const { origin, path } = sportsProviders[league];
@@ -139,6 +168,6 @@ export async function loadReplaySources(replay: SportsReplay, signal: AbortSigna
   }));
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   const available = resolved.flatMap(result => result.status === 'fulfilled' ? result.value : []);
-  if (!available.length && resolved.some(result => result.status === 'rejected')) throw new Error('Replay sources couldn’t be reached. Try again.');
+  if (!available.length && resolved.some(result => result.status === 'rejected')) throw (resolved.find(result => result.status === 'rejected') as PromiseRejectedResult).reason;
   return [...new Map(available.map(source => [source.url, source])).values()];
 }

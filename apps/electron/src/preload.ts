@@ -2,6 +2,10 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 const electronApi = {
   isElectron: true,
+  sports: {
+    readPage: (id: string, url: string) => ipcRenderer.invoke('sports:read-page', id, url),
+    cancel: (id: string) => ipcRenderer.invoke('sports:cancel', id),
+  },
   updates: {
     status: () => ipcRenderer.invoke('desktop-update:request', 'status'),
     check: () => ipcRenderer.invoke('desktop-update:request', 'check'),

@@ -5,6 +5,10 @@ interface Window {
     isElectron: boolean;
     platform: string;
     proxyUrl?: string;
+    sports?: {
+      readPage: (id: string, url: string) => Promise<{ ok: true; html: string } | { ok: false; error: string }>;
+      cancel: (id: string) => Promise<void>;
+    };
     updates?: import('./components/DesktopUpdates').DesktopUpdateApi;
     trakt?: {
       authorize: (url: string) => Promise<string | undefined>;

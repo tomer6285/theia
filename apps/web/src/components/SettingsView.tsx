@@ -156,7 +156,7 @@ export const SettingsView: React.FC = () => {
             border: `1.5px solid ${colors.border.subtle}` }}>
             <h3 style={{ margin: '0 0 12px', fontSize: 17, color: colors.text.primary }}>Experimental features</h3>
             <TouchSwitch label="Sports tab"
-              description="Browse basketball, NFL and MLB replays. Sports won’t appear in history or Continue Watching, or sync with Trakt. Availability varies by source."
+              description="Browse basketball, NFL, MLB and NHL replays. Sports won’t appear in history or Continue Watching, or sync with Trakt. Availability varies by source."
               checked={experimentalSports} onChange={setExperimentalSports} />
           </section>
 

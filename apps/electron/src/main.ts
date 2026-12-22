@@ -1,3 +1,4 @@
+import { installSportsHandlers } from './sports-ipc';
 import { installTraktHandlers } from './trakt';
 import { pathToFileURL } from 'url';
 import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
@@ -144,6 +145,8 @@ app.whenReady().then(async () => {
   }
   desktopProxy = await startDesktopProxy();
   installTraktHandlers(() => mainWindow, () => pathToFileURL(resolveWebIndexPath()).href, () => windowLoaded);
+  const sports = installSportsHandlers(() => mainWindow, () => pathToFileURL(resolveWebIndexPath()).href);
+  app.on('before-quit', () => sports.close());
   createWindow();
 
   app.on('activate', () => {
