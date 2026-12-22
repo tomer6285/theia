@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({ handlers: new Map<string, (...args: any[]) => any>() }));
 vi.mock('electron', () => ({ app: { isPackaged: true }, ipcMain: { handle: (name: string, handler: any) => state.handlers.set(name, handler) } }));
 vi.mock('../src/sports-browser', async importActual => ({ ...await importActual<any>(), readSportsPage: vi.fn() }));
+vi.mock('../src/sports-player-monitor', () => ({ observeSportsPlayer: vi.fn(() => vi.fn()) }));
+import { observeSportsPlayer } from '../src/sports-player-monitor';
 import { readSportsPage } from '../src/sports-browser';
 import { installSportsHandlers } from '../src/sports-ipc';
 const document = 'file:///theia/index.html';
@@ -58,4 +60,20 @@ it('aborts active work when the app renderer navigates away', async () => {
   expect(signal!.aborted).toBe(true);
   expect(owner.webContents.listenerCount('destroyed')).toBe(0);
   expect(owner.webContents.listenerCount('did-start-navigation')).toBe(0);
+});
+
+it('authorizes player monitoring and does not let stale cleanup remove a newer watch', () => {
+  const watch = state.handlers.get('sports:watch-player')!;
+  const stop = state.handlers.get('sports:stop-player')!;
+  expect(() => watch({ ...event, senderFrame: { url: document } }, 'bad', 'https://ok.ru/videoembed/123')).toThrow(/Unauthorized/);
+  watch(event, 'first-player', 'https://ok.ru/videoembed/123');
+  const firstStop = vi.mocked(observeSportsPlayer).mock.results.at(-1)!.value;
+  watch(event, 'second-player', 'https://ok.ru/videoembed/456');
+  const secondStop = vi.mocked(observeSportsPlayer).mock.results.at(-1)!.value;
+  expect(firstStop).toHaveBeenCalledOnce();
+  stop(event, 'first-player');
+  expect(secondStop).not.toHaveBeenCalled();
+  stop(event, 'second-player');
+  expect(secondStop).toHaveBeenCalledOnce();
+  expect(owner.webContents.listenerCount('destroyed')).toBe(0);
 });

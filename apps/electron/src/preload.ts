@@ -3,6 +3,21 @@ import { contextBridge, ipcRenderer } from 'electron';
 const electronApi = {
   isElectron: true,
   sports: {
+    watchPlayer: (id: string, url: string, listener: (event: { type: string; error?: string }) => void) => {
+      let closed = false;
+      const receive = (_event: Electron.IpcRendererEvent, report: { id: string; type: string; error?: string }) => {
+        if (!closed && report.id === id) listener(report);
+      };
+      ipcRenderer.on('sports:player-status', receive);
+      void ipcRenderer.invoke('sports:watch-player', id, url).then(() => {
+        if (!closed) listener({ type: 'watching' });
+      }).catch(() => { if (!closed) listener({ type: 'watching' }); });
+      return () => {
+        closed = true;
+        ipcRenderer.removeListener('sports:player-status', receive);
+        void ipcRenderer.invoke('sports:stop-player', id).catch(() => {});
+      };
+    },
     readPage: (id: string, url: string) => ipcRenderer.invoke('sports:read-page', id, url),
     cancel: (id: string) => ipcRenderer.invoke('sports:cancel', id),
   },

@@ -1,4 +1,5 @@
 import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { observeSportsPlayer } from './sports-player-monitor';
 import { readSportsPage, sportsPageUrl } from './sports-browser';
 
 export function installSportsHandlers(window: () => BrowserWindow | null, appDocument: () => string) {
@@ -17,6 +18,29 @@ export function installSportsHandlers(window: () => BrowserWindow | null, appDoc
     }
     return owner;
   };
+  let playerWatch: { id: string; close: () => void } | undefined;
+  const stopPlayer = () => { playerWatch?.close(); playerWatch = undefined; };
+  ipcMain.handle('sports:watch-player', (event, id: unknown, input: unknown) => {
+    const owner = trustedWindow(event);
+    if (typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(id)) throw new Error('Invalid player request.');
+    stopPlayer();
+    const contents = owner.webContents;
+    const stop = observeSportsPlayer(contents, id, input, report => {
+      if (!contents.isDestroyed()) contents.send('sports:player-status', report);
+    });
+    const navigating = (_event: unknown, _url: string, inPlace: boolean, main: boolean) => { if (main && !inPlace) stopPlayer(); };
+    contents.once('destroyed', stopPlayer);
+    contents.on('did-start-navigation', navigating);
+    playerWatch = { id, close: () => {
+      stop();
+      contents.removeListener('destroyed', stopPlayer);
+      contents.removeListener('did-start-navigation', navigating);
+    } };
+  });
+  ipcMain.handle('sports:stop-player', (event, id: unknown) => {
+    trustedWindow(event);
+    if (playerWatch?.id === id) stopPlayer();
+  });
   ipcMain.handle('sports:cancel', (event, id: unknown) => {
     trustedWindow(event);
     if (typeof id === 'string') requests.get(id)?.abort();
@@ -62,5 +86,5 @@ export function installSportsHandlers(window: () => BrowserWindow | null, appDoc
       requests.delete(id);
     }
   });
-  return { close() { for (const request of requests.values()) request.abort(); } };
+  return { close() { stopPlayer(); for (const request of requests.values()) request.abort(); } };
 }

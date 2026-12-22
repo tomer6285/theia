@@ -68,10 +68,9 @@ it.each(['NBA', 'NFL', 'MLB', 'NHL'] as const)('keeps %s opt-in and out of watch
   fireEvent.click(screen.getByRole('button', { name: 'Sports', exact: true }));
   if (league !== 'NBA') fireEvent.click(await screen.findByRole('button', { name: league, exact: true }));
   fireEvent.click(await screen.findByRole('button', { name: `Watch ${game.title}` }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Full replay 1' }));
-  expect(screen.getByTitle(`${game.title}: Full replay 1`).getAttribute('src')).toBe('https://vidaraa.cc/e/game');
+  expect((await screen.findByTitle('Full replay 1 replay player')).getAttribute('src')).toBe('https://vidaraa.cc/e/game');
   window.dispatchEvent(new MessageEvent('message', { data: { event: 'timeupdate', currentTime: 2000, duration: 3000 }, origin: 'https://vidaraa.cc' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Close replay' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back', exact: true }));
   expect(theiaStore.getState().history).toEqual(before.history);
   expect(theiaStore.getState().progress).toEqual(before.progress);
   expect(track).not.toHaveBeenCalled();

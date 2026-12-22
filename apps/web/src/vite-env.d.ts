@@ -6,6 +6,7 @@ interface Window {
     platform: string;
     proxyUrl?: string;
     sports?: {
+      watchPlayer?: (id: string, url: string, listener: (event: { type: string; error?: string }) => void) => () => void;
       readPage: (id: string, url: string) => Promise<{ ok: true; html: string } | { ok: false; error: string }>;
       cancel: (id: string) => Promise<void>;
     };
