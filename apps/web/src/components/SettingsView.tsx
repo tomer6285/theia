@@ -15,6 +15,7 @@ export const SettingsView: React.FC = () => {
   const [showSkipButtons, setShowSkipButtons] = useState(settings.showSkipButtons);
   const [autoSkipIntroRecap, setAutoSkipIntroRecap] = useState(settings.autoSkipIntroRecap);
   const [hideResultsWithoutPosters, setHideResultsWithoutPosters] = useState(settings.hideResultsWithoutPosters);
+  const [experimentalSports, setExperimentalSports] = useState(settings.experimentalSports);
   const [validationError, setValidationError] = useState('');
   const savedTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(savedTimer.current), []);
@@ -37,6 +38,7 @@ export const SettingsView: React.FC = () => {
       showSkipButtons,
       autoSkipIntroRecap,
       hideResultsWithoutPosters,
+      experimentalSports,
     });
     setSavedToast(true);
     clearTimeout(savedTimer.current);
@@ -148,6 +150,14 @@ export const SettingsView: React.FC = () => {
               checked={hideResultsWithoutPosters}
               onChange={setHideResultsWithoutPosters}
             />
+          </section>
+
+          <section style={{ backgroundColor: colors.bg.surface, borderRadius: 12, padding: 22,
+            border: `1.5px solid ${colors.border.subtle}` }}>
+            <h3 style={{ margin: '0 0 12px', fontSize: 17, color: colors.text.primary }}>Experimental features</h3>
+            <TouchSwitch label="Sports tab"
+              description="Browse basketball, NFL and MLB replays. Sports won’t appear in history or Continue Watching, or sync with Trakt. Availability varies by source."
+              checked={experimentalSports} onChange={setExperimentalSports} />
           </section>
 
           {/* Stream Provider Hierarchy */}

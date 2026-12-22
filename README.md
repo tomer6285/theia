@@ -61,6 +61,12 @@ To enable Trakt on your domain (for example, `https://theia.example.com`):
    docker compose up -d --build
    ```
 
+## Experimental sports replays
+
+Enable **Settings → Experimental features → Sports tab**, then choose **Save settings** to show Sports beside Shows. Browse MLB listings from MLB Live, NFL listings from NFL Video, NBA listings from BasketballReplays and WNBA, college basketball and Euroleague listings from Basketball Video, search for teams or games, and choose a replay source. Sports playback does not save watch history or resume positions, appear in Continue Watching, or sync with Trakt.
+
+Replay availability depends on these providers and their external video hosts. If a player fails, try another source. Listings use the configured playback proxy; if your proxy restricts hostnames, allow `mlblive.net`, `nfl-video.com`, `basketballreplays.net`, `basketball-video.com`, `nhlgamestoday.com` and `nbaontv.com`. Embedded players connect directly to their video hosts.
+
 ## Tips for watching & syncing
 
 - Choose **Anime** in the dropdown beside the search field’s clear button to search Miruro. **Movies & TV** uses Cinemeta and filters titles with known anime IDs. Theia offers **Try Anime** when a Movies & TV result has no streams.

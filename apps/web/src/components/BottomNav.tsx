@@ -1,12 +1,13 @@
 import { ChoiceMenu } from './ChoiceMenu';
-import { House, Clapperboard, Tv, Palette, Library, Settings } from 'lucide-react';
+import { House, Clapperboard, Tv, Palette, Library, Settings, Trophy } from 'lucide-react';
 import React from 'react';
 import { themes, applyTheme } from '../theme';
 import './BottomNav.css';
 
-export type TabType = 'home' | 'movies' | 'shows' | 'library' | 'settings';
+export type TabType = 'home' | 'movies' | 'shows' | 'sports' | 'library' | 'settings';
 
 interface BottomNavProps {
+  sportsEnabled?: boolean;
   activeTab: TabType;
   onChangeTab: (tab: TabType) => void;
 }
@@ -15,21 +16,22 @@ const tabs = [
   { id: 'home', label: 'Home', icon: House },
   { id: 'movies', label: 'Movies', icon: Clapperboard },
   { id: 'shows', label: 'Shows', icon: Tv },
+  { id: 'sports', label: 'Sports', icon: Trophy },
   { id: 'library', label: 'Library', icon: Library },
 ] as const;
 
-export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) => {
+export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab, sportsEnabled = false }) => {
   const [theme, setTheme] = React.useState(document.documentElement.dataset.theme ?? themes[0]);
   return (
   <div className="bottom-nav-container">
-    <nav className="bottom-nav" aria-label="Main navigation">
+    <nav className={`bottom-nav${sportsEnabled ? ' has-sports' : ''}`} aria-label="Main navigation">
       <div className="wordmark">
         <svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true">
           <path fill="currentColor" d="M1 16Q18 -10 35 16Q18 42 1 16Z"/>
           <path fill="var(--ink)" d="M15 9.5L25 16L15 22.5Z"/>
         </svg>Theia
       </div>
-      {tabs.map((tab) => (
+      {tabs.filter(tab => tab.id !== 'sports' || sportsEnabled).map((tab) => (
         <button
           className="bottom-nav-tab"
           key={tab.id}

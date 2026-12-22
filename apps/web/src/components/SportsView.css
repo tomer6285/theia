@@ -1,0 +1,27 @@
+.sports-intro { display: flex; align-items: center; gap: 12px; color: var(--mist); font-size: 14px; line-height: 1.6; }
+.sports-intro p { max-width: 65ch; }
+.sports-experimental { color: var(--iris); background: var(--tint); border-radius: 6px; padding: 4px 9px; font-size: 12px; font-weight: 750; }
+.sports-leagues, .sports-source-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.sports-leagues button, .sports-source-list button { border: 1px solid var(--line); background: var(--slate); color: var(--mist); border-radius: 24px; padding: 11px 18px; min-height: 44px; cursor: pointer; font-size: 14px; font-weight: 700; }
+.sports-leagues button[aria-pressed=true], .sports-source-list button[aria-pressed=true] { background: var(--iris); color: var(--ink); border-color: var(--iris); }
+.sports-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 28px 20px; }
+.sports-card { text-align: left; background: transparent; border: 0; cursor: pointer; min-width: 0; border-radius: 12px; }
+.sports-art { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--slate); isolation: isolate; }
+.sports-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.sports-art-fallback { position: absolute; left: calc(50% - 21px); top: calc(50% - 21px); color: var(--edge); z-index: 0; }
+.sports-card-league { position: absolute; left: 12px; top: 12px; border-radius: 6px; padding: 5px 9px; background: var(--ink); color: var(--text); font-size: 12px; font-weight: 800; z-index: 2; }
+.sports-card-play { display: grid; place-items: center; position: absolute; right: 12px; bottom: 12px; width: 42px; height: 42px; border-radius: 50%; background: var(--iris); color: var(--ink); z-index: 2; }
+.sports-card:hover .sports-art { outline: 2px solid var(--iris); outline-offset: 2px; }
+.sports-card-copy { padding: 12px 1px 0; }
+.sports-card-copy h2 { font-size: 17px; font-weight: 750; line-height: 1.45; margin-bottom: 6px; color: var(--text); }
+.sports-card-copy time, .sports-meta { font-size: 13px; color: var(--muted); }
+.sports-more { display: flex; justify-content: center; margin-top: 28px; }
+.sports-backdrop { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.75); display: grid; place-items: center; padding: 24px; }
+.sports-dialog { background: var(--ink); color: var(--text); border: 1px solid var(--line); border-radius: 18px; width: min(100%, 1100px); max-height: 90dvh; overflow-y: auto; padding: 24px; }
+.sports-dialog > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.sports-dialog h2 { font-size: clamp(20px, 3vw, 28px); line-height: 1.35; margin-top: 5px; }
+.sports-close { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; background: var(--slate); color: var(--text); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+.sports-player, .sports-player-placeholder { width: 100%; aspect-ratio: 16 / 9; border: 0; margin-top: 18px; background: #000; border-radius: 8px; }
+.sports-player-placeholder { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; background: var(--slate); color: var(--mist); padding: 20px; text-align: center; }
+.sports-playback-note { font-size: 13px; color: var(--muted); line-height: 1.6; margin-top: 14px; max-width: 78ch; }
+@media (max-width: 760px) { .sports-intro { align-items: flex-start; flex-direction: column; gap: 8px; } .sports-backdrop { padding: 12px; } .sports-dialog { padding: 16px; border-radius: 12px; } }

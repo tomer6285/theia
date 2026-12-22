@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect, useSyncExternalStore, lazy, Suspense } from 'react';
 import { MediaItem, StreamSource, Episode, selectProfile, theiaStore, providerManager } from '@theia/core';
-import { TouchPill } from '@theia/ui';
+import { TouchPill, useWatchState } from '@theia/ui';
 const VideoPlayer = lazy(() => import('@theia/player').then((module) => ({ default: module.VideoPlayer })));
 import { BottomNav, TabType } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
 import { MoviesView } from './components/MoviesView';
 import { ShowsView } from './components/ShowsView';
+const SportsView = lazy(() => import('./components/SportsView').then(module => ({ default: module.SportsView })));
 import { LibraryView } from './components/LibraryView';
 import { SettingsView } from './components/SettingsView';
 import { MediaDetailModal } from './components/MediaDetailModal';
@@ -27,12 +28,17 @@ export const App: React.FC = () => {
 };
 
 const ViewerApp: React.FC = () => {
+  const { settings } = useWatchState();
+
   const [nextLoading, setNextLoading] = useState(false);
   const [nextError, setNextError] = useState('');
   const nextController = useRef<AbortController | null>(null);
   const playbackRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => nextController.current?.abort(), []);
   const [activeTab, setActiveTab] = useState<TabType>('home');
+  useEffect(() => {
+    if (!settings.experimentalSports && activeTab === 'sports') setActiveTab('home');
+  }, [settings.experimentalSports, activeTab]);
   const [animeQuery, setAnimeQuery] = useState<string>();
   const [homeResetKey, setHomeResetKey] = useState(0);
   const handleChangeTab = (tab: TabType) => {
@@ -175,6 +181,7 @@ const ViewerApp: React.FC = () => {
   return (
     <main id="main-content" className="app-content">
       <BottomNav
+        sportsEnabled={settings.experimentalSports}
         activeTab={activeTab}
         onChangeTab={handleChangeTab}
       />
@@ -201,6 +208,8 @@ const ViewerApp: React.FC = () => {
           onQuickPlay={handleResume}
         />
       )}
+
+      {activeTab === 'sports' && settings.experimentalSports && <Suspense fallback={<div className="loading-state" role="status">Loading sports…</div>}><SportsView /></Suspense>}
 
       {activeTab === 'library' && (
         <LibraryView
