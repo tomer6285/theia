@@ -10,9 +10,12 @@ const sources = [
   { label: 'Server #1', url: 'https://ok.ru/videoembed/1' },
   { label: 'Server #2', url: 'https://other.example/e/2' },
 ];
+function mockSources(items: sports.ReplaySource[]) {
+  return vi.spyOn(sports, 'createReplaySourceLoader').mockReturnValue({ initial: vi.fn().mockResolvedValue(items), more: vi.fn().mockResolvedValue(items), hasMore: () => false });
+}
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); delete window.theiaElectron; });
 it('opens a fullscreen player and selects the first full replay automatically', async () => {
-  vi.spyOn(sports, 'loadReplaySources').mockResolvedValue(sources);
+  mockSources(sources);
   const onBack = vi.fn();
   render(<SportsPlayer replay={replay} onBack={onBack} />);
   expect(screen.getByRole('dialog').className).toContain('sports-cinema');
@@ -22,7 +25,7 @@ it('opens a fullscreen player and selects the first full replay automatically', 
   expect(onBack).toHaveBeenCalledOnce();
 });
 it('tries alternatives without looping and offers recovery after all sources fail', async () => {
-  vi.spyOn(sports, 'loadReplaySources').mockResolvedValue(sources);
+  mockSources(sources);
   render(<SportsPlayer replay={replay} onBack={vi.fn()} />);
   await screen.findByTitle('Server #1 replay player');
   fireEvent.click(screen.getByRole('button', { name: 'Try another source' }));
@@ -35,7 +38,7 @@ it('tries alternatives without looping and offers recovery after all sources fai
 });
 it('falls back on initial timeout but never times out an already loaded frame', async () => {
   vi.useFakeTimers();
-  vi.spyOn(sports, 'loadReplaySources').mockResolvedValue(sources);
+  mockSources(sources);
   await act(async () => { render(<SportsPlayer replay={replay} onBack={vi.fn()} />); });
   expect(screen.getByTitle('Server #1 replay player')).toBeTruthy();
   await act(async () => { await vi.advanceTimersByTimeAsync(20001); });
@@ -46,7 +49,7 @@ it('falls back on initial timeout but never times out an already loaded frame', 
   expect(screen.queryByRole('alert')).toBeNull();
 });
 it('falls back on a desktop HTTP failure, ignores stale reports and cleans up monitoring', async () => {
-  vi.spyOn(sports, 'loadReplaySources').mockResolvedValue(sources);
+  mockSources(sources);
   const reports: Array<(report: { type: string }) => void> = [];
   const stops: Array<ReturnType<typeof vi.fn>> = [];
   window.theiaElectron = { isElectron: true, platform: 'linux', sports: {
@@ -82,7 +85,7 @@ it('keeps later parts and condensed games out of automatic full-replay fallback'
   expect(nextReplaySource(choices, laterPart, failed)).toBeUndefined();
 });
 it('provides source choice, separate part labels and Escape returns to the player first', async () => {
-  vi.spyOn(sports, 'loadReplaySources').mockResolvedValue([...sources, { label: 'Part 2', url: 'https://host.example/part2' }]);
+  mockSources([...sources, { label: 'Part 2', url: 'https://host.example/part2' }]);
   const onBack = vi.fn();
   render(<SportsPlayer replay={replay} onBack={onBack} />);
   await screen.findByTitle('Server #1 replay player');
@@ -95,4 +98,16 @@ it('provides source choice, separate part labels and Escape returns to the playe
   expect(onBack).not.toHaveBeenCalled();
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(onBack).toHaveBeenCalledOnce();
+});
+
+it('starts a known source immediately and resolves another only when fallback is needed', async () => {
+  let moreAvailable = true;
+  const more = vi.fn(async () => { moreAvailable = false; return sources; });
+  vi.spyOn(sports, 'createReplaySourceLoader').mockReturnValue({ initial: vi.fn().mockResolvedValue([sources[0]]), more, hasMore: () => moreAvailable });
+  render(<SportsPlayer replay={replay} onBack={vi.fn()} />);
+  await screen.findByTitle('Server #1 replay player');
+  expect(more).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Try another source' }));
+  await screen.findByTitle('Server #2 replay player');
+  expect(more).toHaveBeenCalledOnce();
 });

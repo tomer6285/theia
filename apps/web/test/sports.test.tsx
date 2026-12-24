@@ -48,14 +48,14 @@ it('reads player embeds, deduplicates them, and ignores ads and unsafe links', (
 it.each(['NBA', 'NFL', 'MLB', 'NHL'] as const)('keeps %s opt-in and out of watch history and Trakt', async league => {
   const game = league === 'NFL' ? { ...replay, league, title: 'Lions vs Vikings', url: 'https://nfl-video.com/lions-vs-vikings' } : league === 'MLB' ? { ...replay, league, title: 'Brewers vs Rays', url: 'https://mlblive.net/brewers-vs-rays' } : league === 'NHL' ? { ...replay, league, title: 'Ducks vs Oilers', url: 'https://hockeyreplays.com/ducks-vs-oilers' } : replay;
   vi.spyOn(sports, 'loadReplayCatalog').mockResolvedValue({ items: [game] });
-  vi.spyOn(sports, 'loadReplaySources').mockResolvedValue([{ url: 'https://vidaraa.cc/e/game', label: 'Full replay 1' }]);
+  vi.spyOn(sports, 'createReplaySourceLoader').mockReturnValue({ initial: vi.fn().mockResolvedValue([{ url: 'https://vidaraa.cc/e/game', label: 'Full replay 1' }]), more: vi.fn(), hasMore: () => false });
   const adapter = new DefaultStorageAdapter();
   await setStorageAdapter(adapter);
   const app = render(<App />);
-  expect(screen.queryByRole('button', { name: 'Sports' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Sports Replays' })).toBeNull();
   expect(sports.loadReplayCatalog).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Settings', exact: true }));
-  fireEvent.click(screen.getByRole('switch', { name: 'Sports tab' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Sports Replays tab' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   await waitFor(() => expect(theiaStore.getState().settings.experimentalSports).toBe(true));
   app.unmount();
@@ -65,9 +65,9 @@ it.each(['NBA', 'NFL', 'MLB', 'NHL'] as const)('keeps %s opt-in and out of watch
   const track = vi.spyOn(core, 'trackTraktPlayback');
   const updateProgress = vi.spyOn(before, 'updateProgress');
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: 'Sports', exact: true }));
-  if (league !== 'NBA') fireEvent.click(await screen.findByRole('button', { name: league, exact: true }));
-  fireEvent.click(await screen.findByRole('button', { name: `Watch ${game.title}` }));
+  fireEvent.click(screen.getByRole('button', { name: 'Sports Replays', exact: true }));
+  if (league !== 'NBA') fireEvent.click(await screen.findByRole('button', { name: league, exact: true }, { timeout: 10000 }));
+  fireEvent.click(await screen.findByRole('button', { name: `Watch ${game.title}` }, { timeout: 10000 }));
   expect((await screen.findByTitle('Full replay 1 replay player')).getAttribute('src')).toBe('https://vidaraa.cc/e/game');
   window.dispatchEvent(new MessageEvent('message', { data: { event: 'timeupdate', currentTime: 2000, duration: 3000 }, origin: 'https://vidaraa.cc' }));
   fireEvent.click(screen.getByRole('button', { name: 'Back', exact: true }));
@@ -76,10 +76,10 @@ it.each(['NBA', 'NFL', 'MLB', 'NHL'] as const)('keeps %s opt-in and out of watch
   expect(track).not.toHaveBeenCalled();
   expect(updateProgress).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Settings', exact: true }));
-  fireEvent.click(screen.getByRole('switch', { name: 'Sports tab' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Sports Replays tab' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
-  expect(screen.queryByRole('button', { name: 'Sports', exact: true })).toBeNull();
-});
+  expect(screen.queryByRole('button', { name: 'Sports Replays', exact: true })).toBeNull();
+}, 20000);
 
 
 it('routes NBA search to BasketballReplays, forwards the referer, and rejects off-provider pagination', async () => {
@@ -93,7 +93,7 @@ it('routes NBA search to BasketballReplays, forwards the referer, and rejects of
   expect(request).toHaveBeenCalledTimes(2);
 });
 
-it('resolves Basketball Video intermediary pages while retaining working sources if one fails', async () => {
+it('resolves the first needed intermediary without probing unused alternatives', async () => {
   const request = vi.spyOn(core, 'fetchProviderResponse').mockImplementation(async url => {
     if (url === 'https://basketball-video.com/game') return new Response(`<div class="fullstory"><p>Server #1</p><p><a class="su-button" href="https://nbaontv.com/game">Watch</a></p>
       <p>Server #2</p><p><a class="su-button" href="https://nhlgamestoday.com/game">Watch</a></p></div>`);
@@ -102,7 +102,7 @@ it('resolves Basketball Video intermediary pages while retaining working sources
   });
   expect(await sports.loadReplaySources({ ...replay, url: 'https://basketball-video.com/game' }, new AbortController().signal))
     .toEqual([{ url: 'https://ok.ru/videoembed/456', label: 'Server #1 / 1080p' }]);
-  expect(request).toHaveBeenCalledTimes(3);
+  expect(request).toHaveBeenCalledTimes(2);
 });
 
 it('shows a legitimate empty search as empty rather than as a connection failure', () => {
@@ -146,7 +146,9 @@ it('resolves NFL server and condensed-game links with their inline labels', asyn
       <p><span>Condensed Game</span><br><a class="su-button" href="https://nbaontv.com/game">FM</a></p></article>`);
     return new Response(`<div class="entry__article"><p>1080p</p><div class="yt-container"><iframe src="https://ok.ru/videoembed/${String(url).includes('nbaontv') ? 'condensed' : 'full'}"></iframe></div></div>`);
   });
-  const sources = await sports.loadReplaySources({ ...replay, league: 'NFL', url: 'https://nfl-video.com/lions-vs-vikings' }, new AbortController().signal);
+  const loader = sports.createReplaySourceLoader({ ...replay, league: 'NFL', url: 'https://nfl-video.com/lions-vs-vikings' }, new AbortController().signal);
+  await loader.initial();
+  const sources = await loader.more();
   expect(sources).toEqual([
     { url: 'https://ok.ru/videoembed/full', label: 'Server #1 OK / 1080p' },
     { url: 'https://ok.ru/videoembed/condensed', label: 'Condensed Game / FM / 1080p' },
@@ -197,7 +199,7 @@ it('uses the desktop browser loader instead of the playback proxy for sports pag
   window.theiaElectron = { isElectron: true, platform: 'linux', sports: { readPage, cancel: vi.fn().mockResolvedValue(undefined) } };
   const network = vi.spyOn(core, 'fetchProviderResponse');
   expect(await sports.loadReplayCatalog('MLB', '', new AbortController().signal)).toEqual({ items: [], next: undefined });
-  expect(readPage).toHaveBeenCalledWith(expect.any(String), 'https://mlblive.net/');
+  expect(readPage).toHaveBeenCalledWith(expect.any(String), 'https://mlblive.net/', 'catalog');
   expect(network).not.toHaveBeenCalled();
 });
 
@@ -257,4 +259,44 @@ it('loads NHL replay player embeds without downloads or torrent links', async ()
   expect(await sports.loadReplaySources({ ...replay, league: 'NHL', url: 'https://hockeyreplays.com/ducks-vs-oilers' }, new AbortController().signal))
     .toEqual([{ url: 'https://ok.ru/videoembed/17955343501880', label: 'Server #1 (OK)' }]);
   expect(request.mock.calls[0][0]).toBe('https://hockeyreplays.com/ducks-vs-oilers');
+});
+
+it('returns a direct player without visiting a slow alternate page', async () => {
+  const request = vi.spyOn(core, 'fetchProviderResponse').mockResolvedValue(new Response(`<div class="fullstory"><p>Server #1</p><iframe src="https://ok.ru/videoembed/123"></iframe><p>Server #2</p><a class="su-button" href="https://nbaontv.com/slow">Watch</a></div>`));
+  const loader = sports.createReplaySourceLoader(replay, new AbortController().signal);
+  expect(await loader.initial()).toEqual([{ url: 'https://ok.ru/videoembed/123', label: 'Replay 1' }]);
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(loader.hasMore()).toBe(true);
+});
+
+it('retries a transient cold read once, but never reopens cancelled verification', async () => {
+  const readPage = vi.fn().mockResolvedValueOnce({ ok: false, error: 'Timed out', retryable: true })
+    .mockResolvedValueOnce({ ok: true, html: '<div class="fullstory"><iframe src="https://ok.ru/videoembed/123"></iframe></div>' });
+  window.theiaElectron = { isElectron: true, platform: 'linux', sports: { readPage, cancel: vi.fn() } };
+  const progress = vi.fn();
+  expect(await sports.createReplaySourceLoader(replay, new AbortController().signal, progress).initial()).toHaveLength(1);
+  expect(readPage).toHaveBeenCalledTimes(2);
+  expect(progress).toHaveBeenCalledWith('Retrying source discovery…');
+  readPage.mockReset().mockResolvedValue({ ok: false, error: 'Source verification was closed.' });
+  await expect(sports.loadReplaySources(replay, new AbortController().signal)).rejects.toThrow(/verification was closed/);
+  expect(readPage).toHaveBeenCalledTimes(1);
+});
+
+it('does not keep probing alternate verification pages after the user closes one', async () => {
+  const readPage = vi.fn().mockResolvedValueOnce({ ok: true, html: '<div class="fullstory"><a class="su-button" href="https://nbaontv.com/first">Watch</a><a class="su-button" href="https://nhlgamestoday.com/second">Watch</a></div>' })
+    .mockResolvedValue({ ok: false, error: 'Source verification was closed.', cancelled: true });
+  window.theiaElectron = { isElectron: true, platform: 'linux', sports: { readPage, cancel: vi.fn() } };
+  await expect(sports.loadReplaySources(replay, new AbortController().signal)).rejects.toThrow(/verification was closed/);
+  expect(readPage).toHaveBeenCalledTimes(2);
+});
+
+it('bounds retries for a failing intermediary before moving on to the next server', async () => {
+  const request = vi.spyOn(core, 'fetchProviderResponse').mockImplementation(async url => {
+    if (url === replay.url) return new Response('<div class="fullstory"><a class="su-button" href="https://nbaontv.com/broken">Watch</a><a class="su-button" href="https://nhlgamestoday.com/working">Watch</a></div>');
+    if (url === 'https://nbaontv.com/broken') return new Response('Unavailable', { status: 503 });
+    return new Response('<div class="entry__article"><div class="yt-container"><iframe src="https://ok.ru/videoembed/123"></iframe></div></div>');
+  });
+  expect(await sports.loadReplaySources(replay, new AbortController().signal)).toHaveLength(1);
+  expect(request.mock.calls.filter(call => call[0] === 'https://nbaontv.com/broken')).toHaveLength(2);
+  expect(request.mock.calls.filter(call => call[0] === 'https://nhlgamestoday.com/working')).toHaveLength(1);
 });

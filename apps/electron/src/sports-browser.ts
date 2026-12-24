@@ -1,4 +1,5 @@
-import { BrowserWindow, type Session } from 'electron';
+import { BrowserWindow, ipcMain, type IpcMainEvent, type Session } from 'electron';
+import { join } from 'node:path';
 
 const origins = new Set([
   'https://basketballreplays.net', 'https://basketball-video.com', 'https://nfl-video.com',
@@ -14,28 +15,22 @@ export function sportsPageUrl(input: unknown): URL {
   return url;
 }
 
-// Read DOM data only, in an isolated world. Never execute upstream scripts in Theia.
-export const SPORTS_PAGE_SNAPSHOT = `(() => {
-  const verification = /just a moment|attention required|verify (?:you are|you're) human|checking your browser/i.test(document.title)
-    || !!document.querySelector('#challenge-form, #challenge-running, #cf-challenge-running');
-  if (verification) return { kind: 'verification' };
-  const ready = !!document.querySelector('.short_item, .statvidp, .h_post, .eBlock, #allEntries, .search-no-results, .fullstory, .h_post_full, .entry__article');
-  if (!ready) return { kind: 'unknown' };
-  const html = document.documentElement.outerHTML;
-  return html.length > 2000000 ? { kind: 'oversized' } : { kind: 'ready', html };
-})()`;
-
-type Snapshot = { kind: 'verification' | 'unknown' | 'oversized' } | { kind: 'ready'; html: string };
+export class SportsPageError extends Error {
+  constructor(message: string, public readonly retryable = false, public readonly cancelled = false) { super(message); }
+}
+export type SportsPageKind = 'auto' | 'catalog' | 'sources';
+type Snapshot = { kind: 'verification' | 'unknown' | 'pending' | 'oversized' } | { kind: 'ready'; html: string };
 
 /** Each navigation uses Chromium and the same dedicated persistent session. A
  * verification window is shown only when the actual page asks the user to act. */
-export function readSportsPage(parent: BrowserWindow, input: string, signal: AbortSignal): Promise<string> {
+export function readSportsPage(parent: BrowserWindow, input: string, signal: AbortSignal, kind: SportsPageKind = 'auto'): Promise<string> {
   const target = sportsPageUrl(input);
   if (signal.aborted) return Promise.reject(new Error('Sports request cancelled.'));
   const browser = new BrowserWindow({
     parent, show: false, width: 960, height: 720, autoHideMenuBar: true,
     title: `Verify ${target.hostname} — Theia`,
     webPreferences: {
+      preload: join(__dirname, 'sports-page-preload.js'), additionalArguments: [`--theia-sports-kind=${kind}`],
       partition: SPORTS_PARTITION, nodeIntegration: false, contextIsolation: true,
       sandbox: true, webSecurity: true, backgroundThrottling: false, safeDialogs: true,
     },
@@ -53,19 +48,16 @@ export function readSportsPage(parent: BrowserWindow, input: string, signal: Abo
 
   return new Promise((resolve, reject) => {
     let settled = false;
-    let checking = false;
     let verifying = false;
     let status = 200;
     let timeout: ReturnType<typeof setTimeout>;
-    let interval: ReturnType<typeof setInterval>;
     const finish = (error?: Error, html?: string) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timeout); clearInterval(interval);
+      clearTimeout(timeout);
       signal.removeEventListener('abort', abort);
       parent.removeListener('closed', parentClosed);
-      contents.removeListener('dom-ready', inspect);
-      contents.removeListener('did-finish-load', inspect);
+      ipcMain.removeListener('sports:page-snapshot', receive);
       if (!browser.isDestroyed()) browser.destroy();
       if (error) reject(error); else resolve(html!);
     };
@@ -83,47 +75,41 @@ export function readSportsPage(parent: BrowserWindow, input: string, signal: Abo
     contents.on('will-redirect', navigate);
     contents.on('did-navigate', (_event, _url, code) => { status = code; });
     contents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
-      if (isMainFrame && code !== -3 && code !== -379) finish(new Error('Couldn’t connect to the sports source. Check your connection and try again.'));
+      if (isMainFrame && code !== -3 && code !== -379) finish(new SportsPageError('Couldn’t connect to the sports source. Check your connection and try again.', true));
     });
-    browser.on('closed', () => finish(new Error('Source verification was closed. Try again to reopen it.')));
+    browser.on('closed', () => finish(new SportsPageError('Source verification was closed. Try again to reopen it.', false, true)));
     contents.on('page-title-updated', event => event.preventDefault());
-    const inspect = async () => {
-      if (settled || checking || contents.isDestroyed()) return;
-      checking = true;
-      try {
-        if (new URL(contents.getURL()).origin !== target.origin) return;
-        const snapshot = await contents.executeJavaScriptInIsolatedWorld(999, [{ code: SPORTS_PAGE_SNAPSHOT }]) as Snapshot;
-        if (settled) return;
-        if (snapshot.kind === 'verification') {
-          if (!verifying) {
-            verifying = true;
-            clearTimeout(timeout);
-            timeout = setTimeout(() => finish(new Error('Source verification timed out. Try again to reopen it.')), 180000);
-            browser.setTitle(`Verify ${target.hostname} — Theia`);
-            browser.show(); browser.focus();
-          }
-        } else if (status >= 400) {
-          finish(new Error(`The sports source refused access (HTTP ${status}). Try again later.`));
-        } else if (snapshot.kind === 'ready') {
-          finish(undefined, snapshot.html);
-        } else if (snapshot.kind === 'oversized') {
-          finish(new Error('The sports source returned a page that is too large.'));
-        } else if (!contents.isLoadingMainFrame()) {
-          finish(new Error('The sports source returned an unsupported page. Its layout may have changed.'));
+    const receive = (event: IpcMainEvent, snapshot: Snapshot) => {
+      if (settled || event.sender !== contents || event.senderFrame !== contents.mainFrame || !snapshot || typeof snapshot !== 'object') return;
+      try { if (new URL(contents.getURL()).origin !== target.origin) return; } catch { return; }
+      if (snapshot.kind === 'verification') {
+        if (!verifying) {
+          verifying = true;
+          clearTimeout(timeout);
+          timeout = setTimeout(() => finish(new SportsPageError('Source verification timed out. Try again to reopen it.')), 180000);
+          browser.setTitle(`Verify ${target.hostname} — Theia`);
+          browser.show(); browser.focus();
         }
-      } catch {
-        // Navigation can replace the execution context. Inspect the next page event.
-      } finally { checking = false; }
+      } else if (snapshot.kind === 'pending') {
+        // Wait for actual source links, not merely an empty content wrapper.
+      } else if (status >= 400) {
+        finish(new SportsPageError(`The sports source refused access (HTTP ${status}). Try again later.`, status >= 500));
+      } else if (snapshot.kind === 'ready' && typeof snapshot.html === 'string') {
+        if (snapshot.html.length > 2000000) finish(new SportsPageError('The sports source returned a page that is too large.'));
+        else finish(undefined, snapshot.html);
+      } else if (snapshot.kind === 'oversized') {
+        finish(new SportsPageError('The sports source returned a page that is too large.'));
+      } else if (snapshot.kind === 'unknown') {
+        finish(new SportsPageError('The sports source returned an unsupported page. Its layout may have changed.'));
+      }
     };
     signal.addEventListener('abort', abort, { once: true });
     parent.once('closed', parentClosed);
-    contents.on('dom-ready', inspect);
-    contents.on('did-finish-load', inspect);
-    timeout = setTimeout(() => finish(new Error('The sports source took too long to load. Try again.')), 20000);
-    interval = setInterval(() => { void inspect(); }, 750);
+    ipcMain.on('sports:page-snapshot', receive);
+    timeout = setTimeout(() => finish(new SportsPageError('The sports source took too long to load. Try again.', true)), 20000);
     if (signal.aborted) { abort(); return; }
     // HTTP challenge responses may reject loadURL despite rendering a usable
     // verification page. Page inspection and did-fail-load handle those cases.
-    void browser.loadURL(target.href).catch(() => { void inspect(); });
+    void browser.loadURL(target.href).catch(() => {});
   });
 }

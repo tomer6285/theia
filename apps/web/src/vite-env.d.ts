@@ -7,7 +7,7 @@ interface Window {
     proxyUrl?: string;
     sports?: {
       watchPlayer?: (id: string, url: string, listener: (event: { type: string; error?: string }) => void) => () => void;
-      readPage: (id: string, url: string) => Promise<{ ok: true; html: string } | { ok: false; error: string }>;
+      readPage: (id: string, url: string, kind?: 'catalog' | 'sources') => Promise<{ ok: true; html: string } | { ok: false; error: string; retryable?: boolean; cancelled?: boolean }>;
       cancel: (id: string) => Promise<void>;
     };
     updates?: import('./components/DesktopUpdates').DesktopUpdateApi;

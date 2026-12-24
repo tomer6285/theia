@@ -1,6 +1,6 @@
 import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { observeSportsPlayer } from './sports-player-monitor';
-import { readSportsPage, sportsPageUrl } from './sports-browser';
+import { readSportsPage, sportsPageUrl, SportsPageError, type SportsPageKind } from './sports-browser';
 
 export function installSportsHandlers(window: () => BrowserWindow | null, appDocument: () => string) {
   const requests = new Map<string, AbortController>();
@@ -45,8 +45,9 @@ export function installSportsHandlers(window: () => BrowserWindow | null, appDoc
     trustedWindow(event);
     if (typeof id === 'string') requests.get(id)?.abort();
   });
-  ipcMain.handle('sports:read-page', async (event, id: unknown, input: unknown) => {
+  ipcMain.handle('sports:read-page', async (event, id: unknown, input: unknown, kind: unknown = 'auto') => {
     const owner = trustedWindow(event);
+    if (!['auto', 'catalog', 'sources'].includes(kind as string)) throw new Error('Invalid sports page kind.');
     if (typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(id) || requests.has(id) || requests.size >= 16) {
       throw new Error('Invalid or excessive sports requests.');
     }
@@ -60,9 +61,9 @@ export function installSportsHandlers(window: () => BrowserWindow | null, appDoc
     event.sender.once('destroyed', cancel);
     event.sender.on('did-start-navigation', navigate);
     try {
-      return await new Promise<{ ok: true; html: string } | { ok: false; error: string }>(resolve => {
+      return await new Promise<{ ok: true; html: string } | { ok: false; error: string; retryable?: boolean; cancelled?: boolean }>(resolve => {
         let settled = false;
-        const finish = (result: { ok: true; html: string } | { ok: false; error: string }) => {
+        const finish = (result: { ok: true; html: string } | { ok: false; error: string; retryable?: boolean; cancelled?: boolean }) => {
           if (settled) return;
           settled = true;
           controller.signal.removeEventListener('abort', abort);
@@ -73,10 +74,10 @@ export function installSportsHandlers(window: () => BrowserWindow | null, appDoc
         queue = queue.catch(() => {}).then(async () => {
           if (settled || controller.signal.aborted) return;
           try {
-            const html = await readSportsPage(owner, url.href, controller.signal);
+            const html = await readSportsPage(owner, url.href, controller.signal, kind as SportsPageKind);
             finish({ ok: true, html });
           } catch (error) {
-            finish({ ok: false, error: error instanceof Error ? error.message : 'Couldn’t load the sports source.' });
+            finish({ ok: false, error: error instanceof Error ? error.message : 'Couldn’t load the sports source.', retryable: error instanceof SportsPageError && error.retryable, cancelled: error instanceof SportsPageError && error.cancelled });
           }
         });
       });

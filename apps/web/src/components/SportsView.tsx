@@ -29,7 +29,7 @@ export function SportsView() {
   }, [league, query, page, attempt]);
   function reset() { setItems([]); setPage(undefined); setNext(undefined); }
   return <div className="catalog-view sports-view">
-    <header><h1>Sports</h1><SearchBar initialValue={query} onSearch={value => { if (value !== query) { reset(); setQuery(value); } }} placeholder="Search teams and games…" /></header>
+    <header><h1>Sports Replays</h1><SearchBar initialValue={query} onSearch={value => { if (value !== query) { reset(); setQuery(value); } }} placeholder="Search teams and games…" /></header>
     <div className="sports-intro"><span className="sports-experimental">Experimental</span><p>Full-game replays from {sportsProviders[league].name}. Pick a game to start watching.</p></div>
     <div className="sports-leagues" role="group" aria-label="Filter by league">{sportsLeagues.map(value => <button key={value} type="button"
       aria-pressed={league === value} onClick={() => { if (value !== league) { reset(); setLeague(value); } }}>{value}</button>)}</div>

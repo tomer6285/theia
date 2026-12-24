@@ -115,7 +115,7 @@ export function parseReplaySources(html: string): ReplaySource[] {
   return sources;
 }
 
-async function readDesktopPage(url: string, signal: AbortSignal): Promise<string> {
+async function readDesktopPage(url: string, signal: AbortSignal, kind: 'catalog' | 'sources'): Promise<string> {
   const api = window.theiaElectron!.sports!;
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   const id = crypto.randomUUID();
@@ -128,23 +128,23 @@ async function readDesktopPage(url: string, signal: AbortSignal): Promise<string
       };
       signal.addEventListener('abort', cancel, { once: true });
       // Invoke before cancellation so the main process receives the matching ID first.
-      void api.readPage(id, url).then(resolve, reject);
+      void api.readPage(id, url, kind).then(resolve, reject);
       if (signal.aborted) cancel();
     });
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) throw new ReplayDiscoveryError(result.error, !!result.retryable, !!result.cancelled);
     return result.html;
   } finally { signal.removeEventListener('abort', cancel); }
 }
 
-async function loadHtml(url: string, signal: AbortSignal, referer = new URL(url).origin + '/'): Promise<string> {
+async function loadHtml(url: string, signal: AbortSignal, referer = new URL(url).origin + '/', kind: 'catalog' | 'sources' = 'sources'): Promise<string> {
   const safe = httpsUrl(url);
   if (!safe || (!catalogOrigins.has(new URL(safe).origin) && !playerPageOrigins.has(new URL(safe).origin))) throw new Error('Invalid replay page.');
-  if (typeof window !== 'undefined' && window.theiaElectron?.sports) return readDesktopPage(safe, signal);
+  if (typeof window !== 'undefined' && window.theiaElectron?.sports) return readDesktopPage(safe, signal, kind);
   const response = await fetchProviderResponse(safe, { headers: { Accept: 'text/html', Referer: referer } }, signal);
   const html = await response.text();
   if (!response.ok) {
     if (/just a moment|challenge-form|cf-challenge/i.test(html)) throw new Error('This source requires browser verification. Use the desktop app to continue.');
-    throw new Error(`The replay provider couldn’t be reached (HTTP ${response.status}). Check your connection or playback proxy and try again.`);
+    throw new ReplayDiscoveryError(`The replay provider couldn’t be reached (HTTP ${response.status}). Check your connection or playback proxy and try again.`, response.status >= 500 || response.status === 408 || response.status === 429);
   }
   return html;
 }
@@ -153,21 +153,85 @@ export async function loadReplayCatalog(league: SportsLeague, query: string, sig
   const url = new URL(query.trim() ? '/search/' : path, origin);
   if (query.trim()) url.searchParams.set('q', query.trim());
   if (page && !httpsUrl(page, origin)) throw new Error('Invalid sports catalog page.');
-  const result = parseReplayCatalog(await loadHtml(page || url.href, signal), origin);
+  const result = parseReplayCatalog(await loadHtml(page || url.href, signal, origin + '/', 'catalog'), origin);
   result.items = result.items.filter(item => item.league === league);
   return result;
 }
+export class ReplayDiscoveryError extends Error {
+  constructor(message: string, public readonly retryable = false, public readonly cancelled = false) { super(message); }
+}
+
+export interface ReplaySourceLoader {
+  initial: () => Promise<ReplaySource[]>;
+  more: () => Promise<ReplaySource[]>;
+  hasMore: () => boolean;
+}
+
+/** Direct embeds are immediately usable. Resolve intermediary pages only when
+ * needed, so an alternate's loading/verification never blocks a working source. */
+export function createReplaySourceLoader(replay: SportsReplay, signal: AbortSignal,
+  progress: (message: string) => void = () => {}): ReplaySourceLoader {
+  let pending: ReplaySource[] = [];
+  let available: ReplaySource[] = [];
+  const alive = () => { if (signal.aborted) throw new DOMException('Aborted', 'AbortError'); };
+  async function discover(url: string, referer?: string): Promise<ReplaySource[]> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      alive();
+      try {
+        const sources = parseReplaySources(await loadHtml(url, signal, referer));
+        alive();
+        if (!sources.length && attempt === 0) { progress('Retrying source discovery…'); continue; }
+        return sources;
+      } catch (error) {
+        alive();
+        const transient = error instanceof ReplayDiscoveryError ? error.retryable
+          : error instanceof TypeError || (error instanceof Error && error.name === 'AbortError');
+        if (!transient || attempt === 1) throw error;
+        progress('Retrying source discovery…');
+      }
+    }
+    return [];
+  }
+  const add = (sources: ReplaySource[]) => {
+    available = [...new Map([...available, ...sources].map(source => [source.url, source])).values()];
+    return available;
+  };
+  const more = async () => {
+    let lastError: unknown;
+    while (pending.length) {
+      alive();
+      const page = pending.shift()!;
+      progress(`Checking ${page.label}…`);
+      try {
+        const sources = (await discover(page.url, replay.url))
+          .filter(source => !playerPageOrigins.has(new URL(source.url).origin))
+          .map(source => ({ ...source, label: `${page.label} / ${source.label}` }));
+        if (sources.length) return add(sources);
+      } catch (error) {
+        alive();
+        if (error instanceof ReplayDiscoveryError && error.cancelled) throw error;
+        lastError = error;
+      }
+    }
+    if (!available.length && lastError) throw lastError;
+    return available;
+  };
+  return {
+    async initial() {
+      if (!httpsUrl(replay.url) || !catalogOrigins.has(new URL(replay.url).origin)) throw new Error('Invalid sports replay page.');
+      progress('Finding a replay…');
+      const sources = await discover(replay.url);
+      pending = sources.filter(source => playerPageOrigins.has(new URL(source.url).origin));
+      available = sources.filter(source => !playerPageOrigins.has(new URL(source.url).origin));
+      if (available.length) return available;
+      return more();
+    },
+    more,
+    hasMore: () => pending.length > 0,
+  };
+}
+
+/** First usable sources only; additional servers are deliberately lazy. */
 export async function loadReplaySources(replay: SportsReplay, signal: AbortSignal): Promise<ReplaySource[]> {
-  if (!httpsUrl(replay.url) || !catalogOrigins.has(new URL(replay.url).origin)) throw new Error('Invalid sports replay page.');
-  const sources = parseReplaySources(await loadHtml(replay.url, signal));
-  const resolved = await Promise.allSettled(sources.map(async source => {
-    if (!playerPageOrigins.has(new URL(source.url).origin)) return [source];
-    const embeds = parseReplaySources(await loadHtml(source.url, signal, replay.url));
-    return embeds.filter(embed => !playerPageOrigins.has(new URL(embed.url).origin))
-      .map(embed => ({ ...embed, label: `${source.label} / ${embed.label}` }));
-  }));
-  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-  const available = resolved.flatMap(result => result.status === 'fulfilled' ? result.value : []);
-  if (!available.length && resolved.some(result => result.status === 'rejected')) throw (resolved.find(result => result.status === 'rejected') as PromiseRejectedResult).reason;
-  return [...new Map(available.map(source => [source.url, source])).values()];
+  return createReplaySourceLoader(replay, signal).initial();
 }

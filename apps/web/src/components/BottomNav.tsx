@@ -16,7 +16,7 @@ const tabs = [
   { id: 'home', label: 'Home', icon: House },
   { id: 'movies', label: 'Movies', icon: Clapperboard },
   { id: 'shows', label: 'Shows', icon: Tv },
-  { id: 'sports', label: 'Sports', icon: Trophy },
+  { id: 'sports', label: 'Sports Replays', icon: Trophy },
   { id: 'library', label: 'Library', icon: Library },
 ] as const;
 

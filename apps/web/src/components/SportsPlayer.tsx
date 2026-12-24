@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { EmbedPlayerHeader, PlayerIcon, playerStyles } from '@theia/player';
 import { useModal } from '@theia/ui';
-import { loadReplaySources, type SportsReplay } from '../sports/replays';
+import { createReplaySourceLoader, type ReplaySourceLoader, type SportsReplay } from '../sports/replays';
 import { autoplayReplayUrl, initialReplaySource, nextReplaySource, replayChoices, replayTitle, type ReplayChoice } from '../sports/playback';
 import './SportsPlayer.css';
 
@@ -34,6 +34,9 @@ function ReplayFrame({ source, generation, onReady, onFailure }: {
 }
 
 export function SportsPlayer({ replay, onBack }: { replay: SportsReplay; onBack: () => void }) {
+  const loader = useRef<ReplaySourceLoader>();
+  const [findingMore, setFindingMore] = useState(false);
+  const [discoveryMessage, setDiscoveryMessage] = useState('Finding a replay…');
   const [sources, setSources] = useState<ReplayChoice[]>([]);
   const [session, setSession] = useState<{ source: ReplayChoice; generation: number }>();
   const current = useRef(session);
@@ -65,17 +68,27 @@ export function SportsPlayer({ replay, onBack }: { replay: SportsReplay; onBack:
     const controller = new AbortController();
     setResolving(true); setError(''); setNotice(''); setSession(undefined); current.current = undefined;
     failed.current.clear();
-    loadReplaySources(replay, controller.signal).then(items => {
+    setFindingMore(false);
+    const discovery = createReplaySourceLoader(replay, controller.signal, message => {
+      if (!controller.signal.aborted) setDiscoveryMessage(message);
+    });
+    loader.current = discovery;
+    discovery.initial().then(async items => {
       if (controller.signal.aborted) return;
-      const choices = replayChoices(items);
+      let choices = replayChoices(items);
+      let first = initialReplaySource(choices);
+      while (!first && discovery.hasMore()) {
+        choices = replayChoices(await discovery.more());
+        if (controller.signal.aborted) return;
+        first = initialReplaySource(choices);
+      }
       setSources(choices);
-      const first = initialReplaySource(choices);
       if (first) choose(first);
       else setError('No replay source is available for the start of this game. Try again later.');
     }).catch(reason => {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Couldn’t load this replay. Try again.');
     }).finally(() => { if (!controller.signal.aborted) setResolving(false); });
-    return () => { controller.abort(); current.current = undefined; };
+    return () => { controller.abort(); current.current = undefined; loader.current = undefined; };
   }, [replay, attempt]);
   useEffect(() => {
     if (!picker) return;
@@ -87,16 +100,36 @@ export function SportsPlayer({ replay, onBack }: { replay: SportsReplay; onBack:
     const timeout = setTimeout(() => setNotice(''), 4500);
     return () => clearTimeout(timeout);
   }, [notice]);
-  const fail = (token: number) => {
+  const fail = async (token: number) => {
     const active = current.current;
     if (!active || active.generation !== token || failed.current.has(active.source.url)) return;
     failed.current.add(active.source.url);
-    const next = nextReplaySource(sources, active.source, failed.current);
+    let choices = sources;
+    let next = nextReplaySource(choices, active.source, failed.current);
+    const discovery = loader.current;
+    if (!next && discovery?.hasMore()) {
+      setFindingMore(true); setPicker(false);
+      try {
+        while (!next && discovery.hasMore()) {
+          choices = replayChoices(await discovery.more());
+          if (current.current?.generation !== token) return;
+          setSources(choices);
+          next = nextReplaySource(choices, active.source, failed.current);
+        }
+      } catch (reason) {
+        if (current.current?.generation !== token) return;
+        setFindingMore(false); setConnecting(false);
+        setError(reason instanceof Error ? reason.message : 'Couldn’t find another source. Try again.');
+        return;
+      }
+      if (current.current?.generation !== token) return;
+      setFindingMore(false);
+    }
     if (next) { setNotice(`Trying ${next.label}…`); choose(next); }
     else { setConnecting(false); setError('No other sources are available for this replay. Retry, or choose a source.'); }
   };
   const tryAnother = () => {
-    if (session) fail(session.generation);
+    if (session) void fail(session.generation);
   };
   const toggleFullscreen = async () => {
     try {
@@ -112,28 +145,29 @@ export function SportsPlayer({ replay, onBack }: { replay: SportsReplay; onBack:
   };
   return createPortal(<div ref={ref} className="video-player sports-cinema" role="dialog" aria-modal="true" aria-label={`${replay.title} replay`} tabIndex={-1}>
     <style>{playerStyles}</style>
-    {session && !error && <ReplayFrame key={session.generation} source={session.source} generation={session.generation}
-      onReady={() => { if (current.current?.generation === session.generation) setConnecting(false); }} onFailure={() => fail(session.generation)} />}
+    {session && !error && !findingMore && <ReplayFrame key={session.generation} source={session.source} generation={session.generation}
+      onReady={() => { if (current.current?.generation === session.generation) setConnecting(false); }} onFailure={() => { void fail(session.generation); }} />}
     <EmbedPlayerHeader title={replayTitle(replay.title)} subtitle={`${replay.league} replay`} onBack={back}>
       <div className="sports-cinema-tools">
-        {session && !error && <button type="button" className="player-text-button sports-another" onClick={tryAnother}>Try another source</button>}
+        {session && !error && !findingMore && <button type="button" className="player-text-button sports-another" onClick={tryAnother}>Try another source</button>}
         {sources.length > 0 && <button ref={sourceButton} type="button" className="player-secondary" aria-label="Choose source" aria-expanded={picker}
-          aria-controls="sports-player-sources" onClick={() => setPicker(value => !value)}><PlayerIcon name="server" /><span>Sources</span></button>}
+          aria-controls="sports-player-sources" disabled={resolving || findingMore} onClick={() => setPicker(value => !value)}><PlayerIcon name="server" /><span>Sources</span></button>}
         <button type="button" className="player-icon" aria-label="Toggle fullscreen" onClick={() => void toggleFullscreen()}><PlayerIcon name="fullscreen" /></button>
       </div>
     </EmbedPlayerHeader>
-    {(resolving || (connecting && !error)) && <div className="sports-cinema-status" role="status"><span className="player-spinner" />
-      <h3>{resolving ? 'Finding a replay…' : 'Opening your replay…'}</h3><p>{resolving ? 'Checking available sources for this game.' : session?.source.label}</p></div>}
+    {(resolving || findingMore || (connecting && !error)) && <div className="sports-cinema-status" role="status"><span className="player-spinner" />
+      <h3>{resolving || findingMore ? discoveryMessage : 'Opening your replay…'}</h3><p>{resolving || findingMore ? 'Checking available sources for this game.' : session?.source.label}</p></div>}
     {notice && !error && <p className="sports-cinema-notice" role="status">{notice}</p>}
     {fullscreenError && <p className="sports-cinema-notice" role="alert">{fullscreenError}</p>}
     {error && <div className="player-recovery" role="alert"><div className="player-state-icon"><PlayerIcon name="server" /></div>
       <h3>Replay couldn’t start</h3><p>{error}</p><div className="player-recovery-actions">
         <button type="button" className="player-primary" onClick={retry}>Try again</button>
         {sources.length > 1 && <button type="button" className="player-secondary" onClick={() => setPicker(true)}>Choose source</button>}
-        <button type="button" className="player-secondary" onClick={back}>Back to sports</button></div></div>}
+        <button type="button" className="player-secondary" onClick={back}>Back to sports replays</button></div></div>}
     {picker && <div ref={menuRef} id="sports-player-sources" className="player-servers is-embed sports-cinema-sources" role="dialog" aria-label="Replay sources">
-      <div className="player-servers-heading"><div><h3>Replay sources</h3><p>Full replays start automatically.</p></div>
+      <div className="player-servers-heading"><div><h3>Replay sources</h3><p>Full replays start automatically. Other servers are checked when needed.</p></div>
         <button type="button" className="player-icon" aria-label="Close source selector" onClick={() => setPicker(false)}><PlayerIcon name="close" /></button></div>
+      {loader.current?.hasMore() && <button type="button" className="player-server-option" onClick={() => { setPicker(false); tryAnother(); }}>Try more sources</button>}
       {sources.map(source => <button type="button" key={source.url} className="player-server-option" aria-pressed={source.url === session?.source.url}
         onClick={() => { setNotice(''); choose(source, true); }}><span className="player-server-label">{source.label}<small>{failed.current.has(source.url) ? 'Couldn’t load. Select to retry.' : source.condensed ? 'Condensed replay' : source.part ? `Full replay, part ${source.part}` : 'Full replay'}</small></span>
         {source.url === session?.source.url && <PlayerIcon name="check" />}</button>)}

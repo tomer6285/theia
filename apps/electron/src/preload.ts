@@ -18,7 +18,7 @@ const electronApi = {
         void ipcRenderer.invoke('sports:stop-player', id).catch(() => {});
       };
     },
-    readPage: (id: string, url: string) => ipcRenderer.invoke('sports:read-page', id, url),
+    readPage: (id: string, url: string, kind?: 'catalog' | 'sources') => ipcRenderer.invoke('sports:read-page', id, url, kind),
     cancel: (id: string) => ipcRenderer.invoke('sports:cancel', id),
   },
   updates: {
