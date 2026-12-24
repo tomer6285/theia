@@ -20,7 +20,7 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   theiaStore.setState({ progress: {}, history: [] });
-  theiaStore.getState().updateSettings({ autoResume: true, autoPlayNext: true, volume: 100, muted: false, proxyUrl: '', preferredSubtitles: ['en'] });
+  theiaStore.getState().updateSettings({ autoPlayNext: true, volume: 100, muted: false, proxyUrl: '', preferredSubtitles: ['en'] });
 });
 afterEach(() => { cleanup(); setDefaultProxyUrl(''); vi.unstubAllGlobals(); });
 
@@ -36,8 +36,7 @@ describe('web playback', () => {
     unmount();
     expect(theiaStore.getState().getProgress(media.id)?.positionSeconds).toBe(61);
   });
-  it('respects disabled auto-resume and explicit initial positions', () => {
-    theiaStore.getState().updateSettings({ autoResume: false });
+  it('respects explicit initial positions over saved progress', () => {
     theiaStore.getState().updateProgress({ mediaId: media.id, positionSeconds: 25, durationSeconds: 100,
       percentage: 25, completed: false, updatedAt: Date.now() }, media);
     const { container } = render(<VideoPlayerWeb media={media} stream={stream} initialTime={10} />);

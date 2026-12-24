@@ -30,7 +30,7 @@ it('persists title order and atomic moves through unrelated writes and hydration
   state.addToWatchlist(weekend, movie);
   state.renameWatchlist(friends, 'Watch with friends');
   state.toggleFavorite(movie);
-  state.updateSettings({ autoResume: false });
+  state.updateSettings({ autoPlayNext: false });
   state.clearHistory();
 
   await setStorageAdapter(storage);

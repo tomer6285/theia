@@ -59,6 +59,7 @@ it('opens straight to Home with one profile and asks who is watching on subseque
   expect(screen.getByText('Open show')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Profiles & sync' }));
   fireEvent.change(screen.getByLabelText('Profile name'), { target: { value: 'Sam' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add profile' }));
   expect(screen.queryByRole('heading', { name: 'Who’s watching?' })).toBeNull();
@@ -74,8 +75,10 @@ it('opens straight to Home with one profile and asks who is watching on subseque
   expect(theiaStore.getState().profiles[1].id).toBe(theiaStore.getState().activeProfileId);
 
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Profiles & sync' }));
   fireEvent.click(screen.getByRole('button', { name: 'Switch to Default' }));
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Profiles & sync' }));
   fireEvent.click(screen.getByRole('button', { name: 'Remove Sam' }));
   fireEvent.click(screen.getByRole('button', { name: 'Remove profile' }));
   second.unmount();

@@ -211,7 +211,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     const saved = theiaStore.getState().getProgress(media.id, episode?.id, profileId);
     if (videoRef.current && videoRef.current.currentTime > 0) return videoRef.current.currentTime;
     if (lastPosition.current?.key === mediaKey) return lastPosition.current.time;
-    return initialTime ?? (theiaStore.getState().settings.autoResume && saved && !saved.completed ? saved.positionSeconds : 0);
+    return initialTime ?? (saved && !saved.completed ? saved.positionSeconds : 0);
   }, [embedSession]);
   const embedUrl = React.useMemo(() => {
     if (!supportsEmbedProgress(stream)) return stream.url;
@@ -293,7 +293,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
     const saved = theiaStore.getState().getProgress(media.id, episode?.id, profileId);
     requestedTime.current = lastPosition.current?.key === mediaKey ? lastPosition.current.time
       : initialTime !== undefined ? Math.max(0, initialTime)
-      : settings.autoResume && saved && !saved.completed ? saved.positionSeconds : 0;
+      : saved && !saved.completed ? saved.positionSeconds : 0;
     lastValidTime.current = undefined;
     setCurrentTime(requestedTime.current);
     setDuration(0);
@@ -680,7 +680,7 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
             const request = ++resumeRequest.current;
             const fixedStart = initialTime === 0 || (onPlaybackFailure && initialTime !== undefined);
             const fromBeginning = fixedStart || lastPosition.current?.key === mediaKey;
-            const canResume = !fromBeginning && (initialTime !== undefined || theiaStore.getState().settings.autoResume);
+            const canResume = !fromBeginning;
             if (canResume) {
               const connected = isTraktConnected(profileId);
               if (connected) {

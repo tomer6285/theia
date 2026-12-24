@@ -90,7 +90,6 @@ const DEFAULT_SETTINGS: UserSettings = {
   serverPriority: ['vidlink', 'vixsrc', 'vidora'],
   proxyUrl: '',
   autoPlayNext: true,
-  autoResume: true,
   showSkipButtons: true,
   autoSkipIntroRecap: false,
   hideResultsWithoutPosters: false,
@@ -146,7 +145,7 @@ function parseStoredState(raw: unknown): Partial<PersistedState> {
     if (!isRecord(parsed)) return {};
     const settings = { ...DEFAULT_SETTINGS };
     if (isRecord(parsed.settings)) {
-      for (const key of ['offlineMode', 'autoPlayNext', 'autoResume', 'showSkipButtons', 'autoSkipIntroRecap', 'hideResultsWithoutPosters', 'muted'] as const) {
+      for (const key of ['offlineMode', 'autoPlayNext', 'showSkipButtons', 'autoSkipIntroRecap', 'hideResultsWithoutPosters', 'muted'] as const) {
         if (typeof parsed.settings[key] === 'boolean') settings[key] = parsed.settings[key];
       }
       for (const key of ['preferredLanguages', 'preferredSubtitles', 'serverPriority'] as const) {

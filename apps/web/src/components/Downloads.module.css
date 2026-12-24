@@ -11,7 +11,7 @@
   font-weight: 800;
   margin: 0 0 20px;
 }
-.folderSetting h4 {
+.folderSetting > .folderLabel {
   font-size: 14px;
   font-weight: 650;
   margin-bottom: 8px;
@@ -111,3 +111,5 @@
 @media (prefers-reduced-motion: reduce) {
   .offlineSetting * { transition: none !important; }
 }
+
+.settingsCard.embedded { padding: 24px 0 0; border: 0; border-radius: 0; background: none; }

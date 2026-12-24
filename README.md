@@ -18,7 +18,7 @@ cd theia
 docker compose up -d --build
 ```
 
-Then open **http://localhost:3000** on the host machine. The built-in playback proxy works automatically as long as **Settings → Playback proxy address** is left blank.
+Then open **http://localhost:3000** on the host machine. The built-in playback proxy works automatically as long as **Settings → Advanced → Playback proxy address** is left blank.
 
 ### Access from other devices on your network
 
@@ -69,8 +69,8 @@ To enable Trakt on your domain (for example, `https://theia.example.com`):
 
 - **Switch servers anytime:** If a stream fails or buffers, pick another server from the player.
 - **Subtitles & audio:** Use the built-in player controls to switch audio tracks or adjust subtitles. External embedded players manage their own controls and won’t update your watch progress in Theia.
-- **Back up your library:** Go to **Settings → Watch backup** to export or import your watch history, resume positions, favorites, and custom lists as JSON (credentials and proxy settings are never included).
-- **Sync across devices:** Sign in to **Trakt** in **Settings** to keep your watch history, progress, and favorites in sync everywhere.
+- **Back up your library:** Go to **Settings → Data & updates → Watch backup** to export or import your watch history, resume positions, favorites, and custom lists as JSON (credentials and proxy settings are never included).
+- **Sync across devices:** Sign in to **Trakt** in **Settings → Profiles & sync** to keep your watch history, progress, and favorites in sync everywhere.
 
 ## Build installers & APKs with `release.sh`
 

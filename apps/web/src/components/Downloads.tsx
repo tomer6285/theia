@@ -21,7 +21,7 @@ export function useDownloads() {
   return state;
 }
 const message = (error: unknown) => error instanceof Error ? error.message : 'Download operation failed';
-export function DownloadSettings() {
+export function DownloadSettings({ embedded = false }: { embedded?: boolean } = {}) {
   const state = useDownloads();
   const [error, setError] = useState('');
   const [pending, setPending] = useState<'directory' | 'offline'>();
@@ -33,10 +33,11 @@ export function DownloadSettings() {
     catch (error) { setError(message(error)); }
     finally { setPending(undefined); }
   };
-  return <section className={styles.settingsCard} aria-labelledby="download-settings-heading">
-    <h3 id="download-settings-heading">Downloads</h3>
+  const FolderHeading = embedded ? 'h3' : 'h4';
+  return <section className={`${styles.settingsCard}${embedded ? ` ${styles.embedded}` : ''}`} aria-label={embedded ? 'Download settings' : undefined} aria-labelledby={embedded ? undefined : 'download-settings-heading'}>
+    {!embedded && <h3 id="download-settings-heading">Downloads</h3>}
     <div className={styles.folderSetting}>
-      <h4 id="download-folder-label">Download folder</h4>
+      <FolderHeading className={styles.folderLabel} id="download-folder-label">Download folder</FolderHeading>
       <div className={styles.folderRow}>
         <div className={styles.folderPath} aria-labelledby="download-folder-label">
           <FolderOpen size={18} aria-hidden="true" />

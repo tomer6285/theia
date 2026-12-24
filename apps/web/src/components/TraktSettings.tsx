@@ -3,7 +3,7 @@ import { connectTrakt, disconnectTrakt, linkAnimeToTrakt, reportTraktError, sync
 import { useWatchState } from '@theia/ui';
 import styles from './TraktSettings.module.css';
 
-export function TraktSettings() {
+export function TraktSettings({ embedded = false }: { embedded?: boolean } = {}) {
   const titleId = useId();
   const status = useSyncExternalStore(traktStatus.subscribe, traktStatus.getState);
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,7 @@ export function TraktSettings() {
     ? status.syncing ? 'Syncing…' : status.lastSync ? `Last synced ${new Date(status.lastSync).toLocaleString()}` : 'Connected to Trakt'
     : authorization ? 'Waiting for sign-in…' : busy ? 'Connecting…' : 'Not connected';
 
-  return <section className={styles.card} aria-labelledby={titleId}>
+  return <section className={`${styles.card}${embedded ? ` ${styles.embedded}` : ''}`} aria-labelledby={titleId}>
     <div className={styles.identity}>
       <span className={styles.icon} aria-hidden="true">⇄</span>
       <div>
