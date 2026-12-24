@@ -120,6 +120,7 @@ export interface WatchHistoryItem {
 }
 
 export interface UserSettings {
+  offlineMode: boolean;
   defaultPlayer: 'native' | 'hls';
   preferredLanguages: string[];
   preferredSubtitles: string[];

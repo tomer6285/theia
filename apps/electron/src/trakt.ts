@@ -1,3 +1,4 @@
+import { desktopOffline } from './downloads';
 import { app, BrowserWindow, ipcMain, net, safeStorage, type IpcMainInvokeEvent } from 'electron';
 import { createHash } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -63,6 +64,7 @@ export function installTraktHandlers(
       || (!catalog && !/^\/(users\/settings|sync\/(playback(\/\d+)?|last_activities|history(\/remove)?|favorites(\/remove)?)|scrobble\/(start|pause|stop))$/.test(url.pathname)))) {
       throw new Error('Invalid Trakt API request.');
     }
+    if (desktopOffline) throw new Error('Offline mode is on');
     const response = await net.fetch(url.href, { method, headers, body, redirect: 'error', signal: AbortSignal.timeout(12000) });
     return { body: await response.text(), status: response.status, headers: Object.fromEntries(response.headers.entries()) };
   });
@@ -75,6 +77,7 @@ export function installTraktHandlers(
 
   ipcMain.handle('trakt:authorize', async (event, input: string) => {
     checkSender(event);
+    if (desktopOffline) throw new Error('Offline mode is on');
     const url = new URL(input);
     if (url.origin !== 'https://auth.trakt.tv' || url.pathname !== '/oauth/authorize') throw new Error('Invalid Trakt sign-in URL.');
     if (authorization) throw new Error('Trakt sign-in is already in progress.');

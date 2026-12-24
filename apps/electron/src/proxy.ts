@@ -1,3 +1,4 @@
+import { desktopOffline } from './downloads';
 import { createServer, Server } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { Readable } from 'node:stream';
@@ -18,6 +19,7 @@ export async function startDesktopProxy(): Promise<{ url: string; close: () => v
       for (const [key, value] of Object.entries(req.headers)) {
         if (typeof value === 'string') headers.set(key, value);
       }
+      if (desktopOffline) { res.writeHead(503).end('Offline mode is on'); return; }
       const response = await streamProxy.fetch(new Request(url, {
         method: req.method, headers, signal: controller.signal,
       }));

@@ -1,0 +1,210 @@
+import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
+import { promises as fs, createReadStream, createWriteStream } from 'node:fs';
+import path from 'node:path';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { DownloadItem, DownloadSnapshot, MediaItem, Episode, StreamSource } from '../../../packages/core/src';
+
+export let desktopOffline = false;
+
+/** Downloads own their directories; renderer input never selects a file to read or delete. */
+export async function startDownloads(getWindow: () => BrowserWindow | null, trustedUrl: string) {
+  const manifest = path.join(app.getPath('userData'), 'downloads.json');
+  let state: DownloadSnapshot = { directory: path.join(app.getPath('downloads'), 'Theia'), offline: false, items: [] };
+  try { state = JSON.parse(await fs.readFile(manifest, 'utf8')); }
+  catch (error: any) { if (error.code !== 'ENOENT') throw error; }
+  const token = randomBytes(32).toString('hex');
+  desktopOffline = state.offline;
+  session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
+    const url = new URL(details.url);
+    const localMedia = url.hostname === '127.0.0.1' && url.pathname.startsWith(`/${token}/`);
+    const dev = !app.isPackaged && url.hostname === 'localhost' && url.port === '3000';
+    callback({ cancel: desktopOffline && !localMedia && !dev });
+  });
+  for (const item of state.items) if (item.status === 'downloading') item.status = 'queued';
+  let writes = Promise.resolve();
+  const changed = () => {
+    const json = JSON.stringify(state);
+    writes = writes.catch(() => {}).then(async () => {
+      await fs.writeFile(manifest + '.tmp', json);
+      await fs.rename(manifest + '.tmp', manifest);
+    });
+    getWindow()?.webContents.send('downloads:changed');
+    return writes;
+  };
+  let active: { id: string; controller: AbortController } | undefined;
+  let running = false;
+  const server = createServer(async (req, res) => {
+    try {
+      const parts = new URL(req.url || '/', 'http://localhost').pathname.split('/');
+      const item = state.items.find(i => i.id === parts[2] && i.status === 'completed');
+      const name = parts[3];
+      if (parts[1] !== token || !item || !name || !/^[a-zA-Z0-9.-]+$/.test(name) || parts.length !== 4) { res.writeHead(404).end(); return; }
+      const file = path.join(item.directory, item.id, name);
+      const stat = await fs.stat(file);
+      const mime = name.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : name.endsWith('.vtt') ? 'text/vtt' : name.endsWith('.mp4') ? 'video/mp4' : 'application/octet-stream';
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Accept-Ranges': 'bytes', 'Content-Type': mime };
+      let start = 0, end = stat.size - 1;
+      if (req.headers.range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+        if (!match || (!match[1] && !match[2])) { res.writeHead(416, { ...headers, 'Content-Range': `bytes */${stat.size}` }).end(); return; }
+        start = match[1] ? Number(match[1]) : Math.max(0, stat.size - Number(match[2]));
+        end = match[1] && match[2] ? Math.min(Number(match[2]), end) : end;
+        if (start > end || start >= stat.size) { res.writeHead(416, { ...headers, 'Content-Range': `bytes */${stat.size}` }).end(); return; }
+      }
+      res.writeHead(req.headers.range ? 206 : 200, { ...headers, 'Content-Length': end - start + 1, ...(req.headers.range ? { 'Content-Range': `bytes ${start}-${end}/${stat.size}` } : {}) });
+      if (req.method === 'HEAD') { res.end(); return; }
+      const stream = createReadStream(file, { start, end });
+      res.on('close', () => stream.destroy());
+      stream.on('error', () => res.destroy());
+      stream.pipe(res);
+    } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Local media server unavailable');
+  const base = `http://127.0.0.1:${address.port}/${token}`;
+  const remote = async (url: string, headers: Record<string, string> | undefined, signal: AbortSignal) => {
+    if (desktopOffline) throw new Error('Offline mode is on');
+    if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('Unsupported media URL');
+    const response = await fetch(url, { headers, signal });
+    if (!response.ok) throw new Error(`Download failed (${response.status})`);
+    return response;
+  };
+  const run = async () => {
+    if (running || state.offline) return;
+    running = true;
+    try {
+      while (!state.offline) {
+        const item = state.items.find(i => i.status === 'queued');
+        if (!item) break;
+        const controller = new AbortController(); active = { id: item.id, controller };
+        item.status = 'downloading'; item.bytes = 0; item.error = undefined;
+        try {
+          await changed();
+          const folder = path.join(item.directory, item.id);
+          await fs.rm(folder, { recursive: true, force: true });
+          await fs.mkdir(folder, { recursive: true });
+          let count = 0;
+          const save = async (url: string, extension = 'bin') => {
+            const name = `${count++}.${extension}`;
+            const response = await remote(url, item.source.headers, controller.signal);
+            if (!response.body) throw new Error('Empty download');
+            const body = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream);
+            let last = 0;
+            body.on('data', chunk => { item.bytes += chunk.length; if (Date.now() - last > 500) { last = Date.now(); getWindow()?.webContents.send('downloads:changed'); } });
+            await pipeline(body, createWriteStream(path.join(folder, name + '.part')), { signal: controller.signal });
+            await fs.rename(path.join(folder, name + '.part'), path.join(folder, name));
+            return name;
+          };
+          const playlist = async (url: string, depth = 0): Promise<string> => {
+            if (depth > 5) throw new Error('Playlist nesting too deep');
+            const response = await remote(url, item.source.headers, controller.signal);
+            const text = await response.text();
+            if (!text.startsWith('#EXTM3U')) throw new Error('Invalid HLS playlist');
+            if (/#EXT-X-KEY:.*METHOD=(?!NONE)/.test(text) || text.includes('#EXT-X-SESSION-KEY')) throw new Error('Encrypted HLS downloads are not supported');
+            if (text.includes('#EXT-X-STREAM-INF')) {
+              // Save one video quality and preserve its audio/subtitle rendition groups.
+              const masterLines = text.split(/\r?\n/);
+              const variants = masterLines.flatMap((line, index) => line.startsWith('#EXT-X-STREAM-INF:')
+                ? [{ index, bandwidth: Number(/BANDWIDTH=(\d+)/.exec(line)?.[1] || 0), height: /RESOLUTION=\d+x(\d+)/.exec(line)?.[1] }] : []);
+              const requestedHeight = /^(\d+)p$/.exec(item.source.quality)?.[1];
+              const candidates = variants.filter(v => !requestedHeight || v.height === requestedHeight);
+              const chosen = (candidates.length ? candidates : variants).sort((a, b) => b.bandwidth - a.bandwidth)[0];
+              const lines: string[] = [];
+              for (let index = 0; index < masterLines.length; index++) {
+                const line = masterLines[index];
+                if (line.startsWith('#EXT-X-STREAM-INF:') && index !== chosen?.index) { index++; continue; }
+                if (line && !line.startsWith('#')) lines.push(await playlist(new URL(line.trim(), response.url).href, depth + 1));
+                else {
+                  let rewritten = line;
+                  for (const match of line.matchAll(/URI="([^"]+)"/g)) rewritten = rewritten.replace(match[0], `URI="${await playlist(new URL(match[1], response.url).href, depth + 1)}"`);
+                  lines.push(rewritten);
+                }
+              }
+              const name = `${count++}.m3u8`;
+              await fs.writeFile(path.join(folder, name), lines.join('\n'));
+              return name;
+            }
+            if (!text.includes('#EXT-X-ENDLIST')) throw new Error('Live HLS downloads are not supported');
+            if (text.includes('#EXT-X-BYTERANGE') || text.includes('BYTERANGE=')) throw new Error('Byte-range HLS downloads are not supported');
+            const lines: string[] = [];
+            for (const line of text.split(/\r?\n/)) {
+              if (line && !line.startsWith('#')) lines.push(await save(new URL(line.trim(), response.url).href));
+              else if (line.includes('URI="')) {
+                let result = line;
+                for (const match of line.matchAll(/URI="([^"]+)"/g)) {
+                  const local = await save(new URL(match[1], response.url).href);
+                  result = result.replace(match[0], `URI="${local}"`);
+                }
+                lines.push(result);
+              } else lines.push(line);
+            }
+            const name = `${count++}.m3u8`;
+            await fs.writeFile(path.join(folder, name), lines.join('\n'));
+            return name;
+          };
+          item.entry = item.source.format === 'hls' ? await playlist(item.source.url) : await save(item.source.url, 'mp4');
+          const subtitles = [];
+          for (const track of item.source.subtitles || []) subtitles.push({ ...track, url: await save(track.url, track.format) });
+          if (item.media.poster) {
+            try { item.posterFile = await save(item.media.poster, 'jpg'); } catch { /* Artwork is optional. */ }
+          }
+          if (controller.signal.aborted) throw new Error('Download paused');
+          item.source = { ...item.source, subtitles };
+          item.status = 'completed';
+        } catch (error) {
+          item.status = controller.signal.aborted ? 'paused' : 'failed';
+          item.error = error instanceof Error ? error.message : 'Download failed';
+        } finally { active = undefined; await changed(); }
+      }
+    } finally { running = false; }
+  };
+  ipcMain.handle('downloads:request', async (event, action: string, ...args: any[]) => {
+    if (event.sender !== getWindow()?.webContents || event.senderFrame !== event.sender.mainFrame || !(event.senderFrame.url.split(/[?#]/)[0] === trustedUrl || (!app.isPackaged && new URL(event.senderFrame.url).origin === 'http://localhost:3000'))) throw new Error('Untrusted download request');
+    if (action === 'state') return { ...state, items: state.items.map(item => ({ ...item, media: { ...item.media, poster: item.status === 'completed' && item.posterFile ? `${base}/${item.id}/${item.posterFile}` : undefined } })) };
+    if (action === 'directory') {
+      const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] });
+      if (!result.canceled) {
+        await fs.access(result.filePaths[0], 2);
+        state.directory = result.filePaths[0]; await changed();
+      }
+    } else if (action === 'offline') {
+      if (typeof args[0] !== 'boolean') throw new Error('Invalid offline setting');
+      state.offline = args[0]; desktopOffline = state.offline;
+      if (state.offline) active?.controller.abort();
+      await changed(); void run().catch(error => console.error('Download queue failed:', error));
+    } else if (action === 'enqueue') {
+      if (state.offline) throw new Error('Turn off offline mode to download');
+      const [media, episode, source] = args as [MediaItem, Episode | undefined, StreamSource];
+      if (!media?.id || !media.title || !['mp4', 'hls'].includes(source?.format) || !['http:', 'https:'].includes(new URL(source.url).protocol)) throw new Error('This source cannot be downloaded');
+      if (!state.items.some(i => i.media.id === media.id && i.episode?.id === episode?.id)) {
+        state.items.push({ id: randomUUID(), media, episode, source, status: 'queued', bytes: 0, directory: state.directory });
+        await changed(); void run().catch(error => console.error('Download queue failed:', error));
+      }
+    } else {
+      const item = state.items.find(i => i.id === args[0]);
+      if (!item) throw new Error('Download not found');
+      if (action === 'playback') {
+        if (item.status !== 'completed') throw new Error('Download is not complete');
+        await fs.access(path.join(item.directory, item.id, item.entry!));
+        return { ...item.source, id: item.id, provider: 'download', name: 'Downloaded', url: `${base}/${item.id}/${item.entry}`, headers: undefined, requiresProxy: false,
+          subtitles: item.source.subtitles?.map(t => ({ ...t, url: `${base}/${item.id}/${t.url}` })) };
+      }
+      if (action === 'pause') {
+        if (active?.id === item.id) active.controller.abort();
+        else if (item.status === 'queued') item.status = 'paused';
+        await changed(); return;
+      }
+      if (active?.id === item.id) throw new Error('Wait for the download to stop before retrying or deleting it');
+      if (action === 'remove') { await fs.rm(path.join(item.directory, item.id), { recursive: true, force: true }); state.items = state.items.filter(i => i !== item); }
+      else if (action === 'retry' && item.status !== 'completed') { item.status = 'queued'; }
+      else throw new Error('Unknown download action');
+      await changed(); void run().catch(error => console.error('Download queue failed:', error));
+    }
+  });
+  void run().catch(error => console.error('Download queue failed:', error));
+  return () => { active?.controller.abort(); server.close(); server.closeAllConnections(); };
+}

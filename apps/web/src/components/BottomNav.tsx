@@ -4,7 +4,7 @@ import React from 'react';
 import { themes, applyTheme } from '../theme';
 import './BottomNav.css';
 
-export type TabType = 'home' | 'movies' | 'shows' | 'library' | 'settings';
+export type TabType = 'home' | 'movies' | 'shows' | 'library' | 'settings' | 'downloads';
 
 interface BottomNavProps {
   activeTab: TabType;
@@ -41,6 +41,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
           {tab.label}
         </button>
       ))}
+      {window.theiaElectron?.downloads && <button className="bottom-nav-tab" type="button" onClick={() => onChangeTab('downloads')}
+        aria-current={activeTab === 'downloads' ? 'page' : undefined}>Downloads</button>}
       <ChoiceMenu className="theme-picker" label="Theme" options={themes} value={theme} swatches
         onChoose={name => { applyTheme(name); setTheme(name); }}>
         <Palette size={19} aria-hidden="true" />Theme

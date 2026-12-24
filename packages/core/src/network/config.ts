@@ -16,6 +16,10 @@ export function getProxyUrl(): string {
 }
 
 export function proxyResourceUrl(url: string, referer: string): string {
+  if (typeof window !== 'undefined' && (window as any).theiaElectron?.isElectron) {
+    const local = new URL(url);
+    if (local.hostname === '127.0.0.1') return url;
+  }
   const endpoint = getProxyUrl();
   if (!endpoint) return url;
   const proxy = new URL(endpoint, typeof location !== 'undefined' ? location.href : undefined);

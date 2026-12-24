@@ -442,3 +442,11 @@ html[data-theme=Golden] .bottom-nav .bottom-nav-tab:focus-visible { outline-colo
   .theme-picker > button.bottom-nav-tab { height: 56px; }
 }
 .search-catalog .choice-menu { top: calc(100% + 19px); }
+
+.downloads-view { max-width: 1000px; margin: auto; padding: 24px; }
+.download-settings { border: 1px solid var(--line, #555); border-radius: 12px; padding: 22px; overflow-wrap: anywhere; }
+.download-actions button, .downloads-view button { background: var(--ink, #171720); border: 1px solid var(--line, #777); border-radius: 8px; padding: 10px 14px; margin: 4px 8px 4px 0; cursor: pointer; }
+.download-actions button:disabled, .downloads-view button:disabled { opacity: .5; cursor: not-allowed; }
+.downloads-view article { min-height: 120px; }
+.downloads-view article img { float: left; border-radius: 6px; margin: 0 16px 12px 0; }
+.downloads-view article::after { content: ''; display: block; clear: both; }

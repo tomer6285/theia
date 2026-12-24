@@ -135,3 +135,11 @@ pnpm --filter @theia/web dev
 - **Web:** Open `http://localhost:3000`
 - **Desktop:** Run `pnpm start:electron` after `pnpm build`
 - **Android:** Run `pnpm --filter @theia/mobile start`
+
+## Desktop downloads and offline playback
+
+In the desktop app, open a movie or select a show episode and choose **Download episode** or **Download season**. The selected source and audio choice are used where available. Open **Downloads** to view the queue, pause, retry, delete, or play saved episodes. The next-episode button prefers a completed local download.
+
+Under **Settings → Downloads**, choose a download folder or enable **Offline mode**. Changing the folder affects new downloads; existing downloads keep their original locations. Offline mode pauses active downloads, opens the saved library, and blocks remote playback, proxy, sync, and update requests. Watch progress stays local and pending Trakt changes sync after offline mode is disabled.
+
+Downloads support MP4 and unencrypted, on-demand HLS, including local subtitles and optional poster artwork. Embedded players, live streams, and byte-range HLS downloads are unavailable. HLS master playlists save one video quality and their audio/subtitle renditions. Retrying a paused or failed download starts that episode again; expired source links may require deleting the entry and downloading again from the show page. Download storage is available only in the desktop app.

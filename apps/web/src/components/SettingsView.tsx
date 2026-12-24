@@ -1,3 +1,4 @@
+import { DownloadSettings } from './Downloads';
 import { TraktSettings } from './TraktSettings';
 import { WatchBackupSettings } from './WatchBackupSettings';
 import { DesktopUpdateSettings } from './DesktopUpdates';
@@ -54,6 +55,7 @@ export const SettingsView: React.FC = () => {
 
       <div className="settings-columns">
         <div className="settings-group">
+          <DownloadSettings />
           <HouseholdProfiles />
           <DesktopUpdateSettings />
           <WatchBackupSettings />

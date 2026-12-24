@@ -10,6 +10,7 @@ import {
   Episode,
   theiaStore,
 } from '@theia/core';
+import { DownloadButtons } from './Downloads';
 import { colors, TouchPill, EpisodeSheet, useModal } from '@theia/ui';
 
 const secondaryActionStyle: React.CSSProperties = {
@@ -572,6 +573,7 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
               {isFav ? '♥' : '♡'}
             </button>
           </div>
+          <DownloadButtons media={media} episode={selectedEpisode ?? undefined} source={selectedStream ?? undefined} />
           <AddToWatchlist key={libraryMedia.id} media={libraryMedia} />
 
           {media.type === 'series' && (
