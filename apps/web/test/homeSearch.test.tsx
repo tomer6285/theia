@@ -98,6 +98,7 @@ it('hides search results without working artwork when the setting is enabled', a
     expect(screen.getByRole('heading', { name: 'Results (3)' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Playback' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Hide results without posters' }));
     fireEvent.click(screen.getByRole('button', { name: 'Home' }));
     await search();

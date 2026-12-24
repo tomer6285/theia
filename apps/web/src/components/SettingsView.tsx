@@ -10,17 +10,17 @@ import { Play, Download, Users, Database, SlidersHorizontal } from 'lucide-react
 import styles from './SettingsView.module.css';
 
 const sections = [
+  { id: 'general', label: 'General', icon: Users, description: 'Manage profiles and keep Theia up to date.' },
   { id: 'playback', label: 'Playback', icon: Play, description: 'Choose what happens between episodes.' },
   { id: 'downloads', label: 'Downloads', icon: Download, description: 'Choose where to save and when to connect.' },
-  { id: 'profiles', label: 'Profiles & sync', icon: Users, description: 'Manage viewers and connect your Trakt account.' },
-  { id: 'data', label: 'Data & updates', icon: Database, description: 'Back up your library and keep Theia up to date.' },
-  { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal, description: 'Connection settings for playback.' },
+  { id: 'sync', label: 'Sync & backup', icon: Database, description: 'Sync with Trakt or import and export your watch data.' },
+  { id: 'advanced', label: 'Advanced / Experimental', icon: SlidersHorizontal, description: 'Connection settings for playback.' },
 ] as const;
 type Section = typeof sections[number]['id'];
 
 export const SettingsView: React.FC = () => {
   const { settings } = useWatchState();
-  const [section, setSection] = useState<Section>('playback');
+  const [section, setSection] = useState<Section>('general');
   const [proxyUrl, setProxyUrl] = useState(settings.proxyUrl || '');
   const [validationError, setValidationError] = useState('');
   const [proxySaved, setProxySaved] = useState(false);
@@ -73,8 +73,8 @@ export const SettingsView: React.FC = () => {
           </div>
         </>}
         {section === 'downloads' && <DownloadSettings embedded />}
-        {section === 'profiles' && <div className={styles.sections}><div className={styles.settingsSection}><HouseholdProfiles embedded /></div><div className={styles.settingsSection}><TraktSettings embedded /></div></div>}
-        {section === 'data' && <div className={styles.sections}><div className={styles.settingsSection}><WatchBackupSettings embedded /></div><div className={styles.settingsSection}><DesktopUpdateSettings /></div></div>}
+        {section === 'general' && <div className={styles.sections}><div className={styles.settingsSection}><HouseholdProfiles embedded /></div><div className={styles.settingsSection}><DesktopUpdateSettings /></div></div>}
+        {section === 'sync' && <div className={styles.sections}><div className={styles.settingsSection}><TraktSettings embedded /></div><div className={styles.settingsSection}><WatchBackupSettings embedded /></div></div>}
         {section === 'advanced' && <form className={styles.proxyForm} onSubmit={saveProxy}>
           <label htmlFor="playback-proxy">Playback proxy address</label>
           <p id="proxy-help">{getDefaultProxyUrl() ? 'Leave blank to use Theia’s built-in proxy.' : 'Some sources need a proxy. Leave blank for a direct connection.'}</p>
