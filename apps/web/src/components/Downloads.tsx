@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { providerManager, theiaStore, type DownloadSnapshot, type Episode, type MediaItem, type StreamSource } from '@theia/core';
-import { TouchPill } from '@theia/ui';
+import { TouchSwitch } from '@theia/ui';
+import { Download, FolderOpen, HardDriveDownload, Pause, Play, RotateCcw, Trash2, WifiOff, Film } from 'lucide-react';
+import styles from './Downloads.module.css';
 
 const api = () => window.theiaElectron?.downloads;
 export function useDownloads() {
@@ -22,16 +24,37 @@ const message = (error: unknown) => error instanceof Error ? error.message : 'Do
 export function DownloadSettings() {
   const state = useDownloads();
   const [error, setError] = useState('');
+  const [pending, setPending] = useState<'directory' | 'offline'>();
   if (!api()) return null;
-  return <section className="download-settings">
-    <h3>Downloads</h3>
-    <p>Download folder: {state?.directory || 'Loading…'}</p>
-    <TouchPill label="Choose download folder" onClick={() => { void api()!.chooseDirectory().catch(e => setError(message(e))); }} />
-    <p>Changing the folder affects new downloads. Existing files stay in their current folder.</p>
-    <label><input type="checkbox" checked={state?.offline ?? false} disabled={!state}
-      onChange={event => { void api()!.offline(event.target.checked).catch(e => setError(message(e))); }} /> Offline mode</label>
-    <p>Browse saved episodes and play without online requests. Active downloads pause; resume them from Downloads after turning offline mode off.</p>
-    {error && <p role="alert">{error}</p>}
+  const run = async (action: 'directory' | 'offline', work: () => Promise<void>) => {
+    setError('');
+    setPending(action);
+    try { await work(); }
+    catch (error) { setError(message(error)); }
+    finally { setPending(undefined); }
+  };
+  return <section className={styles.settingsCard} aria-labelledby="download-settings-heading">
+    <h3 id="download-settings-heading">Downloads</h3>
+    <div className={styles.folderSetting}>
+      <h4 id="download-folder-label">Download folder</h4>
+      <div className={styles.folderRow}>
+        <div className={styles.folderPath} aria-labelledby="download-folder-label">
+          <FolderOpen size={18} aria-hidden="true" />
+          <span>{state?.directory || 'Loading…'}</span>
+        </div>
+        <button type="button" className={styles.button} aria-label="Choose download folder" disabled={!state || Boolean(pending)}
+          onClick={() => void run('directory', () => api()!.chooseDirectory())}>
+          {pending === 'directory' ? 'Choosing…' : 'Change'}
+        </button>
+      </div>
+      <p className={styles.help}>New downloads are saved here. Existing files stay in their current folder.</p>
+    </div>
+    <div className={styles.offlineSetting}>
+      <TouchSwitch label="Offline mode" description="Play saved episodes without connecting. Active downloads pause."
+        checked={state?.offline ?? false} disabled={!state || Boolean(pending)}
+        onChange={checked => void run('offline', () => api()!.offline(checked))} />
+    </div>
+    {error && <p className={styles.error} role="alert">{error}</p>}
   </section>;
 }
 export function DownloadButtons({ media, episode, source }: { media: MediaItem; episode?: Episode; source?: StreamSource }) {
@@ -48,43 +71,95 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
       for (const item of episodes) {
         if (state?.items.some(d => d.media.id === media.id && d.episode?.id === item?.id)) continue;
         try {
-        const sources = !season && source ? [source] : await providerManager.resolveStreams({
-          anime: media.anime, imdbId: media.imdbId || media.id, tmdbId: media.tmdbId, type: media.type,
-          season: item?.season, episode: item?.episode, title: media.title,
-        });
-        const downloadable = sources.filter(s => s.format !== 'embed' && (!source?.audio || s.audio === source.audio));
-        const selected = downloadable.find(s => s.provider === source?.provider && s.quality === source?.quality)
-          || downloadable.find(s => s.provider === source?.provider) || downloadable[0];
-        if (!selected) throw new Error(`No downloadable source for ${item?.title || media.title}`);
-        await api()!.enqueue(media, item, selected); added++;
+          const sources = !season && source ? [source] : await providerManager.resolveStreams({
+            anime: media.anime, imdbId: media.imdbId || media.id, tmdbId: media.tmdbId, type: media.type,
+            season: item?.season, episode: item?.episode, title: media.title,
+          });
+          const downloadable = sources.filter(s => s.format !== 'embed' && (!source?.audio || s.audio === source.audio));
+          const selected = downloadable.find(s => s.provider === source?.provider && s.quality === source?.quality)
+            || downloadable.find(s => s.provider === source?.provider) || downloadable[0];
+          if (!selected) throw new Error(`No downloadable source for ${item?.title || media.title}`);
+          await api()!.enqueue(media, item, selected); added++;
         } catch (error) { failures.push(`${item?.title || media.title}: ${message(error)}`); }
       }
       setStatus([added ? `${added} download${added === 1 ? '' : 's'} queued.` : failures.length ? '' : 'Already in Downloads.', ...failures].filter(Boolean).join(' '));
     } catch (error) { setStatus(message(error)); }
     finally { setBusy(false); }
   };
-  return <div className="download-actions">
-    <button type="button" disabled={busy || state?.offline || !source || source.format === 'embed'} onClick={() => void enqueue(false)}>Download {episode ? 'episode' : 'movie'}</button>
-    {episode && <button type="button" disabled={busy || state?.offline} onClick={() => void enqueue(true)}>Download season {episode.season}</button>}
-    {status && <p role="status">{status}</p>}
+  return <div className={styles.episodeDownloads}>
+    <div className={styles.actions}>
+    <button type="button" className={styles.button} disabled={busy || state?.offline || !source || source.format === 'embed'} onClick={() => void enqueue(false)}>
+      <Download size={16} aria-hidden="true" />Download {episode ? 'episode' : 'movie'}
+    </button>
+    {episode && <button type="button" className={styles.button} disabled={busy || state?.offline} onClick={() => void enqueue(true)}>
+      <HardDriveDownload size={16} aria-hidden="true" />Download season {episode.season}
+    </button>}
+    </div>
+    {busy && <p className={styles.help} role="status">Finding downloads…</p>}
+    {status && <p className={styles.help} role="status">{status}</p>}
   </div>;
 }
+const statusLabels = { completed: 'Ready to watch', downloading: 'Downloading', queued: 'Queued', paused: 'Paused', failed: 'Download failed' } as const;
+
 export function DownloadsView({ onPlay }: { onPlay: (media: MediaItem, stream: StreamSource, episode?: Episode) => void }) {
   const state = useDownloads();
   const [error, setError] = useState('');
   const action = (work: () => Promise<unknown>) => { setError(''); void work().catch(e => setError(message(e))); };
-  return <section className="downloads-view"><h1>Downloads</h1>
-    {state?.offline && <p role="status">Offline mode is on. Only downloaded episodes are available.</p>}
-    {!state?.items.length && <p>No downloads yet. Open a show to download an episode or season.</p>}
-    {error && <p role="alert">{error}</p>}
-    {state?.items.map(item => <article key={item.id} style={{ padding: 16, borderBottom: '1px solid var(--line, #555)' }}>
-      {item.media.poster && <img src={item.media.poster} alt="" width={72} loading="lazy" />}
-      <h3>{item.media.title}{item.episode ? ` — S${item.episode.season} E${item.episode.episode}: ${item.episode.title}` : ''}</h3>
-      <p>{item.status} · {(item.bytes / 1024 / 1024).toFixed(1)} MB{item.error ? ` — ${item.error}` : ''}</p>
-      {item.status === 'completed' && <button type="button" onClick={() => action(async () => onPlay(item.media, await api()!.playback(item.id), item.episode))}>Play offline</button>}
-      {['downloading', 'queued'].includes(item.status) && <button type="button" onClick={() => action(() => api()!.pause(item.id))}>Pause</button>}
-      {['failed', 'paused'].includes(item.status) && <button type="button" disabled={state.offline} onClick={() => action(() => api()!.retry(item.id))}>Retry</button>}
-      <button type="button" disabled={item.status === 'downloading'} onClick={() => action(() => api()!.remove(item.id))}>Delete download</button>
-    </article>)}
+  const items = state?.items ?? [];
+  const completed = items.filter(item => item.status === 'completed').length;
+  const bytes = items.reduce((total, item) => total + item.bytes, 0);
+  const size = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return <section className={`catalog-view ${styles.library}`}>
+    <header className={styles.libraryHeader}>
+      <div>
+        <h1>Downloads</h1>
+        <p className={styles.subtitle}>Movies and episodes saved on this device.</p>
+      </div>
+      {items.length > 0 && <p className={styles.summary}>{completed} ready to watch <span aria-hidden="true">/</span> {size(bytes)}</p>}
+    </header>
+    {state?.offline && <div className={styles.offlineNotice} role="status">
+      <WifiOff size={18} aria-hidden="true" />
+      <div><strong>Offline mode is on</strong><p>Play your saved episodes. Turn off offline mode in Settings to download more.</p></div>
+    </div>}
+    {error && <p className={styles.error} role="alert">{error}</p>}
+    {!state ? <p className={styles.help} role="status">Loading downloads…</p> : !items.length ?
+      <div className={styles.empty}>
+        <HardDriveDownload size={32} strokeWidth={1.4} aria-hidden="true" />
+        <h2>No downloads yet</h2>
+        <p>Open a movie or show and choose Download. Saved titles will appear here.</p>
+      </div> : <div className={styles.downloadList}>
+      {items.map(item => <article key={item.id} className={styles.downloadRow} aria-label={`${item.media.title}${item.episode ? `, ${item.episode.title}` : ''}`}>
+        <div className={styles.poster}>
+          {item.media.poster ? <img src={item.media.poster} alt="" loading="lazy" /> : <Film size={24} strokeWidth={1.4} aria-hidden="true" />}
+        </div>
+        <div className={styles.itemInfo}>
+          <h2>{item.media.title}</h2>
+          {item.episode && <p className={styles.episode}>Season {item.episode.season}, episode {item.episode.episode} — {item.episode.title}</p>}
+          <div className={styles.itemMeta}>
+            <span className={`${styles.status} ${item.status === 'completed' ? styles.ready : ''}`}>
+              {item.status === 'downloading' && <Download size={13} aria-hidden="true" />}{statusLabels[item.status]}
+            </span>
+            <span>{size(item.bytes)}</span>
+            {item.source.quality && item.source.quality !== 'auto' && <span>{item.source.quality}</span>}
+          </div>
+          {item.error && <p className={styles.itemError}>{item.error}</p>}
+        </div>
+        <div className={styles.itemActions}>
+          {item.status === 'completed' && <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => action(async () => onPlay(item.media, await api()!.playback(item.id), item.episode))}>
+            <Play size={16} aria-hidden="true" />Play offline
+          </button>}
+          {['downloading', 'queued'].includes(item.status) && <button type="button" className={styles.button} onClick={() => action(() => api()!.pause(item.id))}>
+            <Pause size={16} aria-hidden="true" />Pause
+          </button>}
+          {['failed', 'paused'].includes(item.status) && <button type="button" className={styles.button} disabled={state.offline} onClick={() => action(() => api()!.retry(item.id))}>
+            <RotateCcw size={16} aria-hidden="true" />Retry
+          </button>}
+          <button type="button" className={`${styles.button} ${styles.deleteButton}`} aria-label={`Delete download: ${item.episode?.title || item.media.title}`} title="Delete download"
+            disabled={item.status === 'downloading'} onClick={() => action(() => api()!.remove(item.id))}>
+            <Trash2 size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </article>)}
+    </div>}
   </section>;
 }

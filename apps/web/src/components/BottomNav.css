@@ -49,6 +49,7 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
   .bottom-nav { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; padding: 0; }
+  .bottom-nav-with-downloads { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .theme-picker { margin: 0; }
   .theme-picker > button { width: 100%; }
   .wordmark { display: none; }

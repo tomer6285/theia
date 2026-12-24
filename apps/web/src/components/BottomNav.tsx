@@ -1,5 +1,5 @@
 import { ChoiceMenu } from './ChoiceMenu';
-import { House, Clapperboard, Tv, Palette, Library, Settings } from 'lucide-react';
+import { House, Clapperboard, Tv, Palette, Library, Settings, Download } from 'lucide-react';
 import React from 'react';
 import { themes, applyTheme } from '../theme';
 import './BottomNav.css';
@@ -22,7 +22,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
   const [theme, setTheme] = React.useState(document.documentElement.dataset.theme ?? themes[0]);
   return (
   <div className="bottom-nav-container">
-    <nav className="bottom-nav" aria-label="Main navigation">
+    <nav className={`bottom-nav${window.theiaElectron?.downloads ? ' bottom-nav-with-downloads' : ''}`} aria-label="Main navigation">
       <div className="wordmark">
         <svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true">
           <path fill="currentColor" d="M1 16Q18 -10 35 16Q18 42 1 16Z"/>
@@ -42,7 +42,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
         </button>
       ))}
       {window.theiaElectron?.downloads && <button className="bottom-nav-tab" type="button" onClick={() => onChangeTab('downloads')}
-        aria-current={activeTab === 'downloads' ? 'page' : undefined}>Downloads</button>}
+        aria-current={activeTab === 'downloads' ? 'page' : undefined}><Download size={19} strokeWidth={1.8} aria-hidden="true" />Downloads</button>}
       <ChoiceMenu className="theme-picker" label="Theme" options={themes} value={theme} swatches
         onChoose={name => { applyTheme(name); setTheme(name); }}>
         <Palette size={19} aria-hidden="true" />Theme

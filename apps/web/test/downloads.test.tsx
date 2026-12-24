@@ -35,9 +35,10 @@ it('queues only the selected season and continues after an unavailable episode',
 });
 it('uses the desktop picker and offline preference', async () => {
   const api = bridge(); render(<DownloadSettings />);
-  await screen.findByText('Download folder: /downloads');
+  await screen.findByText('/downloads');
   fireEvent.click(screen.getByRole('button', { name: 'Choose download folder' }));
   expect(api.chooseDirectory).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Offline mode' }));
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'Offline mode' }).hasAttribute('disabled')).toBe(false));
+  fireEvent.click(screen.getByRole('switch', { name: 'Offline mode' }));
   expect(api.offline).toHaveBeenCalledWith(true);
 });
