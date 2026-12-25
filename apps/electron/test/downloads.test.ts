@@ -130,14 +130,14 @@ describe('desktop downloads', () => {
   });
 });
 
-it.each([8, 12, 16] as const)('fetches %i segments concurrently and preserves playlist order when they finish out of order', async concurrency => {
+it.each([8, 12, 16, 24, 36] as const)('fetches %i segments concurrently and preserves playlist order when they finish out of order', async concurrency => {
   server.removeAllListeners('request');
   const waiting = new Map<number, import('node:http').ServerResponse>();
   let current = 0, maximum = 0, released = false;
   server.on('request', (req, res) => {
     if (req.url === '/parallel.m3u8') {
       res.end('#EXTM3U\n#EXT-X-TARGETDURATION:1\n' +
-        Array.from({ length: 24 }, (_, i) => '#EXTINF:1,\nsegment-' + i + '\n').join('') + '#EXT-X-ENDLIST\n');
+        Array.from({ length: 48 }, (_, i) => '#EXTINF:1,\nsegment-' + i + '\n').join('') + '#EXT-X-ENDLIST\n');
       return;
     }
     const index = Number(req.url!.split('-')[1]);
@@ -156,7 +156,7 @@ it.each([8, 12, 16] as const)('fetches %i segments concurrently and preserves pl
   const playlist = await readFile(path.join(root, 'download-staging', item.id, item.entry), 'utf8');
   const files = playlist.split('\n').filter(line => line.endsWith('.bin'));
   expect(await Promise.all(files.map(file => readFile(path.join(root, 'download-staging', item.id, file), 'utf8'))))
-    .toEqual(Array.from({ length: 24 }, (_, i) => 'segment ' + i));
+    .toEqual(Array.from({ length: 48 }, (_, i) => 'segment ' + i));
 });
 
 it.each(['pause', 'offline'])('aborts all active segments on %s, stops scheduling, and clears transfer speed', async action => {
@@ -268,10 +268,10 @@ it('rejects malformed download options', async () => {
     { audioLanguages: 'en' })).rejects.toThrow('Invalid download options');
 });
 
-it.each([12, 16])('defaults to eight requests, validates the setting, and persists %i across restarts', async concurrency => {
+it.each([12, 16, 24, 36])('defaults to eight requests, validates the setting, and persists %i across restarts', async concurrency => {
   expect((await request('state')).concurrency).toBe(8);
-  await expect(request('concurrency', 4)).rejects.toThrow('must be 8, 12, or 16');
-  await expect(request('concurrency', '12')).rejects.toThrow('must be 8, 12, or 16');
+  await expect(request('concurrency', 4)).rejects.toThrow('must be 8, 12, 16, 24, or 36');
+  await expect(request('concurrency', '12')).rejects.toThrow('must be 8, 12, 16, 24, or 36');
   await request('concurrency', concurrency);
   expect(JSON.parse(await readFile(path.join(root, 'downloads.json'), 'utf8')).concurrency).toBe(concurrency);
   await close!();
@@ -392,7 +392,7 @@ it('stops after three failed attempts while preserving completed siblings for ma
   expect(counts.get(1)).toBe(1);
 });
 
-it.each([8, 12, 16])('shares exactly %i request slots fairly between video, audio and subtitles', async concurrency => {
+it.each([8, 12, 16, 24, 36])('shares exactly %i request slots fairly between video, audio and subtitles', async concurrency => {
   server.removeAllListeners('request');
   const held = new Map<string, import('node:http').ServerResponse>();
   let current = 0, maximum = 0, release = false;

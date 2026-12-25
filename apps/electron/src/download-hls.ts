@@ -76,7 +76,7 @@ export function selectDownloadMaster(lines: string[], sourceQuality: string, opt
 }
 
 /** Workers stop scheduling on failure; all in-flight writes settle before returning. */
-export async function downloadInParallel(jobs: (() => Promise<void>)[], signal: AbortSignal, abort: () => void, concurrency: 8 | 12 | 16 = 8) {
+export async function downloadInParallel(jobs: (() => Promise<void>)[], signal: AbortSignal, abort: () => void, concurrency: 8 | 12 | 16 | 24 | 36 = 8) {
   let next = 0;
   let failed = false;
   let failure: unknown;

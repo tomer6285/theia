@@ -174,6 +174,12 @@ it('offers eight requests by default and saves the twelve-request setting', asyn
   expect(screen.getByRole('option', { name: '16 (experimental)' })).toBeTruthy();
   fireEvent.change(select, { target: { value: '16' } });
   expect(api.setConcurrency).toHaveBeenCalledWith(16);
+  for (const value of [24, 36]) {
+    await waitFor(() => expect(select.disabled).toBe(false));
+    expect(screen.getByRole('option', { name: value + ' (experimental)' })).toBeTruthy();
+    fireEvent.change(select, { target: { value: String(value) } });
+    expect(api.setConcurrency).toHaveBeenCalledWith(value);
+  }
 });
 it('labels estimated totals and remaining time and displays a determinate progress bar', async () => {
   const api = bridge();
