@@ -130,6 +130,7 @@ export interface UserSettings {
   showSkipButtons: boolean;
   autoSkipIntroRecap: boolean;
   hideResultsWithoutPosters: boolean;
+  experimentalLiveTv: boolean;
   experimentalSports: boolean;
   volume: number; // player volume, 0–100
   muted: boolean;

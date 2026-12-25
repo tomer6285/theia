@@ -7,6 +7,7 @@ import { BottomNav, TabType } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
 import { MoviesView } from './components/MoviesView';
 import { ShowsView } from './components/ShowsView';
+const LiveTvView = lazy(() => import('./components/LiveTvView'));
 const SportsView = lazy(() => import('./components/SportsView').then(module => ({ default: module.SportsView })));
 import { LibraryView } from './components/LibraryView';
 import { SettingsView } from './components/SettingsView';
@@ -43,8 +44,8 @@ const ViewerApp: React.FC = () => {
     if (offline) setActiveTab(current => current === 'settings' ? current : 'downloads');
   }, [offline]);
   useEffect(() => {
-    if (!settings.experimentalSports && activeTab === 'sports') setActiveTab(offline ? 'downloads' : 'home');
-  }, [settings.experimentalSports, activeTab, offline]);
+    if ((!settings.experimentalLiveTv && activeTab === 'live-tv') || (!settings.experimentalSports && activeTab === 'sports')) setActiveTab(offline ? 'downloads' : 'home');
+  }, [settings.experimentalLiveTv, settings.experimentalSports, activeTab, offline]);
   const [animeQuery, setAnimeQuery] = useState<string>();
   const [homeResetKey, setHomeResetKey] = useState(0);
   const handleChangeTab = (tab: TabType) => {
@@ -195,6 +196,7 @@ const ViewerApp: React.FC = () => {
   return (
     <main id="main-content" className="app-content">
       <BottomNav
+        liveTvEnabled={settings.experimentalLiveTv && !offline}
         sportsEnabled={settings.experimentalSports && !offline}
         activeTab={activeTab}
         onChangeTab={handleChangeTab}
@@ -223,6 +225,7 @@ const ViewerApp: React.FC = () => {
         />
       )}
 
+      {!offline && activeTab === 'live-tv' && settings.experimentalLiveTv && <Suspense fallback={<div role="status">Loading Live TV…</div>}><LiveTvView /></Suspense>}
       {!offline && activeTab === 'sports' && settings.experimentalSports && <Suspense fallback={<div className="loading-state" role="status">Loading sports replays…</div>}><SportsView /></Suspense>}
 
       {!offline && activeTab === 'library' && (

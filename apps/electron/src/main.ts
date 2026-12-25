@@ -1,3 +1,4 @@
+import { identifyYouTubeEmbed } from './youtube';
 import { installSportsHandlers } from './sports-ipc';
 import { installTraktHandlers } from './trakt';
 import { pathToFileURL } from 'url';
@@ -78,7 +79,11 @@ function createWindow() {
   session.defaultSession.webRequest.onBeforeSendHeaders(
     { urls: ['*://*/*'] },
     (details, callback) => {
-      const hostname = new URL(details.url).hostname;
+      const url = new URL(details.url);
+      if (details.webContentsId === mainWindow?.webContents.id) {
+        identifyYouTubeEmbed(url, details.resourceType, details.requestHeaders);
+      }
+      const hostname = url.hostname;
       const matches = (domain: string) => hostname === domain || hostname.endsWith(`.${domain}`);
 
       if (matches('vixsrc.to')) {
