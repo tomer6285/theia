@@ -26,10 +26,10 @@ export interface DownloadItem {
   entry?: string;
   posterFile?: string;
 }
-export interface DownloadSnapshot { directory: string; offline: boolean; items: DownloadItem[]; concurrency?: 8 | 12; }
+export interface DownloadSnapshot { directory: string; offline: boolean; items: DownloadItem[]; concurrency?: 8 | 12 | 16; }
 export interface DownloadsApi {
   state(): Promise<DownloadSnapshot>;
-  setConcurrency(value: 8 | 12): Promise<void>;
+  setConcurrency(value: 8 | 12 | 16): Promise<void>;
   chooseDirectory(): Promise<void>;
   enqueue(media: MediaItem, episode: Episode | undefined, source: StreamSource, options?: DownloadOptions): Promise<void>;
   pause(id: string): Promise<void>;

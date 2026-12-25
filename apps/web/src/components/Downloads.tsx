@@ -54,9 +54,10 @@ export function DownloadSettings({ embedded = false }: { embedded?: boolean } = 
       <label className={styles.qualitySetting}>
         <span>Concurrent requests</span>
         <select value={state?.concurrency ?? 8} disabled={!state || Boolean(pending)}
-          onChange={event => void run('concurrency', () => api()!.setConcurrency(Number(event.target.value) as 8 | 12))}>
+          onChange={event => void run('concurrency', () => api()!.setConcurrency(Number(event.target.value) as 8 | 12 | 16))}>
           <option value={8}>8 (default)</option>
           <option value={12}>12</option>
+          <option value={16}>16 (experimental)</option>
         </select>
       </label>
       <p className={styles.help}>Connections per HLS download. Applies to the next download.</p>

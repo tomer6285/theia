@@ -129,14 +129,14 @@ describe('desktop downloads', () => {
   });
 });
 
-it.each([8, 12] as const)('fetches %i segments concurrently and preserves playlist order when they finish out of order', async concurrency => {
+it.each([8, 12, 16] as const)('fetches %i segments concurrently and preserves playlist order when they finish out of order', async concurrency => {
   server.removeAllListeners('request');
   const waiting = new Map<number, import('node:http').ServerResponse>();
   let current = 0, maximum = 0, released = false;
   server.on('request', (req, res) => {
     if (req.url === '/parallel.m3u8') {
       res.end('#EXTM3U\n#EXT-X-TARGETDURATION:1\n' +
-        Array.from({ length: 12 }, (_, i) => '#EXTINF:1,\nsegment-' + i + '\n').join('') + '#EXT-X-ENDLIST\n');
+        Array.from({ length: 24 }, (_, i) => '#EXTINF:1,\nsegment-' + i + '\n').join('') + '#EXT-X-ENDLIST\n');
       return;
     }
     const index = Number(req.url!.split('-')[1]);
@@ -145,7 +145,7 @@ it.each([8, 12] as const)('fetches %i segments concurrently and preserves playli
     if (released) res.end('segment ' + index);
     else waiting.set(index, res);
   });
-  if (concurrency === 12) await request('concurrency', 12);
+  if (concurrency !== 8) await request('concurrency', concurrency);
   await request('enqueue', media, episode, { format: 'hls', url: origin + '/parallel.m3u8' });
   await vi.waitFor(() => expect(waiting.size).toBe(concurrency));
   released = true;
@@ -155,7 +155,7 @@ it.each([8, 12] as const)('fetches %i segments concurrently and preserves playli
   const playlist = await readFile(path.join(item.directory, item.id, item.entry), 'utf8');
   const files = playlist.split('\n').filter(line => line.endsWith('.bin'));
   expect(await Promise.all(files.map(file => readFile(path.join(item.directory, item.id, file), 'utf8'))))
-    .toEqual(Array.from({ length: 12 }, (_, i) => 'segment ' + i));
+    .toEqual(Array.from({ length: 24 }, (_, i) => 'segment ' + i));
 });
 
 it.each(['pause', 'offline'])('aborts all active segments on %s, stops scheduling, and clears transfer speed', async action => {
@@ -266,15 +266,15 @@ it('rejects malformed download options', async () => {
     { audioLanguages: 'en' })).rejects.toThrow('Invalid download options');
 });
 
-it('defaults to eight requests, validates the setting, and persists twelve across restarts', async () => {
+it.each([12, 16])('defaults to eight requests, validates the setting, and persists %i across restarts', async concurrency => {
   expect((await request('state')).concurrency).toBe(8);
-  await expect(request('concurrency', 4)).rejects.toThrow('must be 8 or 12');
-  await expect(request('concurrency', '12')).rejects.toThrow('must be 8 or 12');
-  await request('concurrency', 12);
-  expect(JSON.parse(await readFile(path.join(root, 'downloads.json'), 'utf8')).concurrency).toBe(12);
+  await expect(request('concurrency', 4)).rejects.toThrow('must be 8, 12, or 16');
+  await expect(request('concurrency', '12')).rejects.toThrow('must be 8, 12, or 16');
+  await request('concurrency', concurrency);
+  expect(JSON.parse(await readFile(path.join(root, 'downloads.json'), 'utf8')).concurrency).toBe(concurrency);
   close!();
   close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html');
-  expect((await request('state')).concurrency).toBe(12);
+  expect((await request('state')).concurrency).toBe(concurrency);
 });
 
 it('reports exact MP4 size and progress while streaming without extra size probes', async () => {

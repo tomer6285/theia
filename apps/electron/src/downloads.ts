@@ -18,7 +18,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   let state: DownloadSnapshot = { directory: path.join(app.getPath('downloads'), 'Theia'), offline: false, items: [] };
   try { state = JSON.parse(await fs.readFile(manifest, 'utf8')); }
   catch (error: any) { if (error.code !== 'ENOENT') throw error; }
-  state.concurrency = state.concurrency === 12 ? 12 : 8;
+  state.concurrency = state.concurrency === 16 ? 16 : state.concurrency === 12 ? 12 : 8;
   const token = randomBytes(32).toString('hex');
   desktopOffline = state.offline;
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
@@ -92,7 +92,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
         const controller = new AbortController(); active = { id: item.id, controller };
         const transferController = new AbortController();
         const signal = AbortSignal.any([controller.signal, transferController.signal]);
-        const concurrency = state.concurrency === 12 ? 12 : 8;
+        const concurrency = state.concurrency === 16 ? 16 : state.concurrency === 12 ? 12 : 8;
         const forecast = new DownloadProgress();
         const publishProgress = () => {
           item.totalBytes = undefined; item.totalBytesEstimated = undefined;
@@ -281,7 +281,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
     if (event.sender !== getWindow()?.webContents || event.senderFrame !== event.sender.mainFrame || !(event.senderFrame.url.split(/[?#]/)[0] === trustedUrl || (!app.isPackaged && new URL(event.senderFrame.url).origin === 'http://localhost:3000'))) throw new Error('Untrusted download request');
     if (action === 'state') return { ...state, items: state.items.map(item => ({ ...item, media: { ...item.media, poster: item.status === 'completed' && item.posterFile ? `${base}/${item.id}/${item.posterFile}` : undefined } })) };
     if (action === 'concurrency') {
-      if (args[0] !== 8 && args[0] !== 12) throw new Error('Concurrent requests must be 8 or 12');
+      if (args[0] !== 8 && args[0] !== 12 && args[0] !== 16) throw new Error('Concurrent requests must be 8, 12, or 16');
       state.concurrency = args[0]; await changed();
     } else if (action === 'directory') {
       const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] });
