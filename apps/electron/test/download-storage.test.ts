@@ -137,3 +137,27 @@ it('publishes fragmented MP4 HLS without leaving its initialization map or fragm
   expect(Number((await inspectSavedVideo(finishedDownloadFile(item), signal())).format.duration)).toBeGreaterThan(1.9);
   expect(await fs.readdir(path.dirname(finishedDownloadFile(item)))).toEqual([path.basename(item.file)]);
 });
+
+it('automatically removes externally deleted videos without touching sibling files', async () => {
+  close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html');
+  await request('enqueue', media, episode, { format: 'mp4', url: origin + '/video.mp4' });
+  const item = await completed();
+  const sibling = path.join(path.dirname(finishedDownloadFile(item)), 'notes.txt');
+  await fs.writeFile(sibling, 'keep');
+  await fs.unlink(finishedDownloadFile(item));
+  // Read the manifest directly: the periodic refresh must work without renderer polling.
+  await vi.waitFor(async () => expect(JSON.parse(await fs.readFile(path.join(mock.root, 'downloads.json'), 'utf8')).items).toEqual([]), { timeout: 6000 });
+  expect((await request('state')).items).toEqual([]);
+  expect(await fs.readFile(sibling, 'utf8')).toBe('keep');
+});
+it('keeps downloaded banners and episode thumbnails available offline', async () => {
+  await fs.writeFile(path.join(fixtures, 'banner.jpg'), 'banner');
+  await fs.writeFile(path.join(fixtures, 'episode.jpg'), 'thumbnail');
+  close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html');
+  await request('enqueue', { ...media, background: origin + '/banner.jpg' }, { ...episode, thumbnail: origin + '/episode.jpg' }, { format: 'mp4', url: origin + '/video.mp4' });
+  await completed();
+  await request('offline', true);
+  const item = (await request('state')).items[0];
+  expect(await (await fetch(item.media.background)).text()).toBe('banner');
+  expect(await (await fetch(item.episode.thumbnail)).text()).toBe('thumbnail');
+});

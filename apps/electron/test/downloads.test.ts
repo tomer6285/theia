@@ -130,7 +130,7 @@ describe('desktop downloads', () => {
   });
 });
 
-it.each([8, 12, 16, 24, 36] as const)('fetches %i segments concurrently and preserves playlist order when they finish out of order', async concurrency => {
+it.each([8, 12, 16] as const)('fetches %i segments concurrently and preserves playlist order when they finish out of order', async concurrency => {
   server.removeAllListeners('request');
   const waiting = new Map<number, import('node:http').ServerResponse>();
   let current = 0, maximum = 0, released = false;
@@ -268,10 +268,10 @@ it('rejects malformed download options', async () => {
     { audioLanguages: 'en' })).rejects.toThrow('Invalid download options');
 });
 
-it.each([12, 16, 24, 36])('defaults to eight requests, validates the setting, and persists %i across restarts', async concurrency => {
+it.each([12, 16])('defaults to eight requests, validates the setting, and persists %i across restarts', async concurrency => {
   expect((await request('state')).concurrency).toBe(8);
-  await expect(request('concurrency', 4)).rejects.toThrow('must be 8, 12, 16, 24, or 36');
-  await expect(request('concurrency', '12')).rejects.toThrow('must be 8, 12, 16, 24, or 36');
+  await expect(request('concurrency', 4)).rejects.toThrow('must be 8, 12, or 16');
+  await expect(request('concurrency', '12')).rejects.toThrow('must be 8, 12, or 16');
   await request('concurrency', concurrency);
   expect(JSON.parse(await readFile(path.join(root, 'downloads.json'), 'utf8')).concurrency).toBe(concurrency);
   await close!();
@@ -392,7 +392,7 @@ it('stops after three failed attempts while preserving completed siblings for ma
   expect(counts.get(1)).toBe(1);
 });
 
-it.each([8, 12, 16, 24, 36])('shares exactly %i request slots fairly between video, audio and subtitles', async concurrency => {
+it.each([8, 12, 16])('shares exactly %i request slots fairly between video, audio and subtitles', async concurrency => {
   server.removeAllListeners('request');
   const held = new Map<string, import('node:http').ServerResponse>();
   let current = 0, maximum = 0, release = false;
@@ -425,4 +425,15 @@ it.each([8, 12, 16, 24, 36])('shares exactly %i request slots fairly between vid
   for (const [url, response] of held) response.end(url);
   await settled();
   expect(maximum).toBe(concurrency);
+});
+
+it.each([24, 36])('resets a previously saved %i request setting to eight and rejects it', async value => {
+  await close!();
+  const manifest = path.join(root, 'downloads.json');
+  const state = JSON.parse(await readFile(manifest, 'utf8'));
+  await writeFile(manifest, JSON.stringify({ ...state, concurrency: value }));
+  close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html', async () => undefined);
+  expect((await request('state')).concurrency).toBe(8);
+  expect(JSON.parse(await readFile(manifest, 'utf8')).concurrency).toBe(8);
+  await expect(request('concurrency', value)).rejects.toThrow('must be 8, 12, or 16');
 });

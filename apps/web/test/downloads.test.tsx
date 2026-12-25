@@ -75,8 +75,8 @@ it('places saved downloads after Lists in Library and plays the saved file', asy
   expect(within(sections).getAllByRole('button').map(button => button.textContent))
     .toEqual(['Favorites', 'History', 'Lists', 'Downloads']);
   fireEvent.click(within(sections).getByRole('button', { name: 'Downloads' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Play offline' }));
-  await waitFor(() => expect(onPlay).toHaveBeenCalledWith(media, source, undefined));
+  fireEvent.click(await screen.findByRole('button', { name: /Play offline: Show/ }));
+  await waitFor(() => expect(onPlay).toHaveBeenCalledWith(expect.objectContaining({ id: media.id }), source, undefined));
 });
 
 it('keeps the header quiet until a download is queued and routes View all into Library', async () => {
@@ -174,12 +174,7 @@ it('offers eight requests by default and saves the twelve-request setting', asyn
   expect(screen.getByRole('option', { name: '16 (experimental)' })).toBeTruthy();
   fireEvent.change(select, { target: { value: '16' } });
   expect(api.setConcurrency).toHaveBeenCalledWith(16);
-  for (const value of [24, 36]) {
-    await waitFor(() => expect(select.disabled).toBe(false));
-    expect(screen.getByRole('option', { name: value + ' (experimental)' })).toBeTruthy();
-    fireEvent.change(select, { target: { value: String(value) } });
-    expect(api.setConcurrency).toHaveBeenCalledWith(value);
-  }
+  expect(within(select).getAllByRole('option').map(option => option.getAttribute('value'))).toEqual(['8', '12', '16']);
 });
 it('labels estimated totals and remaining time and displays a determinate progress bar', async () => {
   const api = bridge();

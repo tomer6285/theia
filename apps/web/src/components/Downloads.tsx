@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { providerManager, theiaStore, type DownloadItem, type DownloadOptions, type DownloadSnapshot, type Episode, type MediaItem, type StreamSource } from '@theia/core';
+import { providerManager, theiaStore, type DownloadOptions, type DownloadSnapshot, type Episode, type MediaItem, type StreamSource } from '@theia/core';
 import { TouchSwitch } from '@theia/ui';
-import { Download, FolderOpen, HardDriveDownload, Pause, Play, RotateCcw, Trash2, WifiOff, Film } from 'lucide-react';
+import { Download, FolderOpen, HardDriveDownload, WifiOff } from 'lucide-react';
 import styles from './Downloads.module.css';
+import { downloadSize } from './DownloadTransfer';
+import { DownloadedLibrary } from './DownloadedLibrary';
 
 const api = () => window.theiaElectron?.downloads;
 export function useDownloads() {
@@ -16,7 +18,10 @@ export function useDownloads() {
     }).catch(() => {}); };
     refresh();
     const unsubscribe = bridge.subscribe(refresh);
-    return () => { live = false; unsubscribe(); };
+    window.addEventListener('focus', refresh);
+    const visible = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', visible);
+    return () => { live = false; unsubscribe(); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', visible); };
   }, []);
   return state;
 }
@@ -54,12 +59,10 @@ export function DownloadSettings({ embedded = false }: { embedded?: boolean } = 
       <label className={styles.qualitySetting}>
         <span>Concurrent requests</span>
         <select value={state?.concurrency ?? 8} disabled={!state || Boolean(pending)}
-          onChange={event => void run('concurrency', () => api()!.setConcurrency(Number(event.target.value) as 8 | 12 | 16 | 24 | 36))}>
+          onChange={event => void run('concurrency', () => api()!.setConcurrency(Number(event.target.value) as 8 | 12 | 16))}>
           <option value={8}>8 (default)</option>
           <option value={12}>12</option>
           <option value={16}>16 (experimental)</option>
-          <option value={24}>24 (experimental)</option>
-          <option value={36}>36 (experimental)</option>
         </select>
       </label>
       <p className={styles.help}>Connections per HLS download. Applies to the next download.</p>
@@ -132,49 +135,10 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
     {status && <p className={styles.help} role="status">{status}</p>}
   </div>;
 }
-export const downloadSize = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-export const downloadSpeed = (bytesPerSecond = 0) => {
-  const rate = Number.isFinite(bytesPerSecond) ? Math.max(0, bytesPerSecond) : 0;
-  return rate >= 1024 ** 2 ? `${(rate / 1024 ** 2).toFixed(1)} MB/s` : `${(rate / 1024).toFixed(0)} KB/s`;
-};
-export const statusLabels = { completed: 'Ready to watch', downloading: 'Downloading', queued: 'Queued', paused: 'Paused', failed: 'Download failed' } as const;
-
-export const downloadStatus = (item: DownloadItem) => item.status !== 'downloading' ? statusLabels[item.status]
-  : item.transferPhase === 'finalizing' ? 'Finishing video'
-  : item.transferPhase === 'mixed' ? 'Downloading tracks'
-  : item.transferPhase === 'audio' ? 'Downloading audio'
-  : item.transferPhase === 'subtitles' ? 'Downloading subtitles'
-  : item.transferPhase === 'artwork' ? 'Saving artwork'
-  : item.transferPhase === 'video' ? 'Downloading video' : 'Downloading';
-
-export function DownloadTransferProgress({ item }: { item: DownloadItem }) {
-  const running = item.status === 'downloading';
-  const showBar = item.status !== 'completed' && item.status !== 'queued';
-  const total = item.totalBytes && Number.isFinite(item.totalBytes) ? item.totalBytes : undefined;
-  const progress = item.progress === undefined ? undefined : Math.max(0, Math.min(.99, item.progress));
-  const seconds = item.secondsRemaining;
-  const remaining = seconds && Number.isFinite(seconds) && seconds > 0
-    ? seconds < 60 ? 'About ' + Math.ceil(seconds) + ' sec left'
-      : seconds < 3600 ? 'About ' + Math.ceil(seconds / 60) + ' min left'
-      : 'About ' + Math.ceil(seconds / 3600) + ' hr left'
-    : undefined;
-  return <div className={styles.transferProgress}>
-    {showBar && <progress className={styles.progressBar} max={1} value={progress}
-      aria-label={`Download progress: ${item.media.title}`}
-      aria-valuetext={progress === undefined ? 'Estimating progress' : `${item.totalBytesEstimated ? 'Approximately ' : ''}${Math.floor(progress * 100)} percent`} />}
-    <div className={styles.transferMeta}>
-      <span>{downloadSize(item.bytes)}{total && item.status !== 'completed' ? ` / ${item.totalBytesEstimated ? '~' : ''}${downloadSize(total)}` : ''}</span>
-      {running && item.transferPhase !== 'finalizing' && <span>{downloadSpeed(item.bytesPerSecond)}</span>}
-      {running && <span>{item.transferPhase === 'finalizing' ? 'Combining and checking files…' : remaining ?? 'Estimating time…'}</span>}
-    </div>
-    {showBar && total && item.totalBytesEstimated && <span className={styles.estimateNote}>Estimated total</span>}
-  </div>;
-}
+export { downloadSize, downloadSpeed, statusLabels, downloadStatus, DownloadTransferProgress } from './DownloadTransfer';
 
 export function DownloadsView({ onPlay, embedded = false }: { embedded?: boolean; onPlay: (media: MediaItem, stream: StreamSource, episode?: Episode) => void }) {
   const state = useDownloads();
-  const [error, setError] = useState('');
-  const action = (work: () => Promise<unknown>) => { setError(''); void work().catch(e => setError(message(e))); };
   const items = state?.items ?? [];
   const completed = items.filter(item => item.status === 'completed').length;
   const bytes = items.reduce((total, item) => total + item.bytes, 0);
@@ -192,45 +156,14 @@ export function DownloadsView({ onPlay, embedded = false }: { embedded?: boolean
       <WifiOff size={18} aria-hidden="true" />
       <div><strong>Offline mode is on</strong><p>Play your saved episodes. Turn off offline mode in Settings to download more.</p></div>
     </div>}
-    {error && <p className={styles.error} role="alert">{error}</p>}
     {!state ? <p className={styles.help} role="status">Loading downloads…</p> : !items.length ?
       <div className={styles.empty}>
         <HardDriveDownload size={32} strokeWidth={1.4} aria-hidden="true" />
         <h2>No downloads yet</h2>
         <p>Open a movie or show and choose Download. Saved titles will appear here.</p>
-      </div> : <div className={styles.downloadList}>
-      {items.map(item => <article key={item.id} className={styles.downloadRow} aria-label={`${item.media.title}${item.episode ? `, ${item.episode.title}` : ''}`}>
-        <div className={styles.poster}>
-          {item.media.poster ? <img src={item.media.poster} alt="" loading="lazy" /> : <Film size={24} strokeWidth={1.4} aria-hidden="true" />}
-        </div>
-        <div className={styles.itemInfo}>
-          <h2>{item.media.title}</h2>
-          {item.episode && <p className={styles.episode}>Season {item.episode.season}, episode {item.episode.episode} — {item.episode.title}</p>}
-          <div className={styles.itemMeta}>
-            <span className={`${styles.status} ${item.status === 'completed' ? styles.ready : ''}`}>
-              {item.status === 'downloading' && <Download size={13} aria-hidden="true" />}{downloadStatus(item)}
-            </span>
-            {item.source.quality && item.source.quality !== 'auto' && <span>{item.source.quality}</span>}
-          </div>
-          <DownloadTransferProgress item={item} />
-          {item.error && <p className={styles.itemError}>{item.error}</p>}
-        </div>
-        <div className={styles.itemActions}>
-          {item.status === 'completed' && <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => action(async () => onPlay(item.media, await api()!.playback(item.id), item.episode))}>
-            <Play size={16} aria-hidden="true" />Play offline
-          </button>}
-          {['downloading', 'queued'].includes(item.status) && <button type="button" className={styles.button} onClick={() => action(() => api()!.pause(item.id))}>
-            <Pause size={16} aria-hidden="true" />Pause
-          </button>}
-          {(['failed', 'paused'].includes(item.status) || (item.status === 'completed' && !item.file && item.error)) && <button type="button" className={styles.button} disabled={state.offline && item.status !== 'completed'} onClick={() => action(() => api()!.retry(item.id))}>
-            <RotateCcw size={16} aria-hidden="true" />{item.status === 'paused' ? 'Resume' : item.status === 'completed' ? 'Retry saving' : 'Retry'}
-          </button>}
-          <button type="button" className={`${styles.button} ${styles.deleteButton}`} aria-label={`Delete download: ${item.episode?.title || item.media.title}`} title="Delete download"
-            disabled={item.status === 'downloading'} onClick={() => action(() => api()!.remove(item.id))}>
-            <Trash2 size={17} aria-hidden="true" />
-          </button>
-        </div>
-      </article>)}
+      </div> : <div>
+      <DownloadedLibrary items={items} offline={state.offline} onPlay={onPlay}
+        onPause={id => api()!.pause(id)} onRetry={id => api()!.retry(id)} onRemove={id => api()!.remove(id)} />
     </div>}
   </section>;
 }

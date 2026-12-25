@@ -15,6 +15,8 @@ import { DownloadHttpError, retryDownload } from './download-retry';
 
 import { assetFolder, stagingFolder, localDownloadFile, finishedDownloadFile, finalizeDownload } from './download-finalize';
 
+import { findMissingDownloads } from './download-reconcile';
+
 export let desktopOffline = false;
 
 /** Downloads own their directories; renderer input never selects a file to read or delete. */
@@ -23,7 +25,8 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   let state: DownloadSnapshot = { directory: path.join(app.getPath('downloads'), 'Theia'), offline: false, items: [] };
   try { state = JSON.parse(await fs.readFile(manifest, 'utf8')); }
   catch (error: any) { if (error.code !== 'ENOENT') throw error; }
-  if (![8, 12, 16, 24, 36].includes(state.concurrency ?? 0)) state.concurrency = 8;
+  const resetConcurrency = ![8, 12, 16].includes(state.concurrency ?? 0);
+  if (resetConcurrency) state.concurrency = 8;
   const token = randomBytes(32).toString('hex');
   desktopOffline = state.offline;
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
@@ -53,6 +56,32 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   let runningWork: Promise<void> | undefined;
   const attemptedMigration = new Set<string>();
   const userData = app.getPath('userData');
+  let lastReconcile = 0;
+  let reconciliation: Promise<void> | undefined;
+  const reconcile = (force = false) => {
+    if (reconciliation) return reconciliation;
+    if (!force && Date.now() - lastReconcile < 1000) return Promise.resolve();
+    reconciliation = (async () => {
+      let learnedDevice = false;
+      const missing = new Set(await findMissingDownloads(state.items.filter(item => active?.id !== item.id), userData, (item, device) => {
+        if (item.status === 'completed' && active?.id !== item.id && item.storageDevice !== device) { item.storageDevice = device; learnedDevice = true; }
+      }));
+      const removed = state.items.filter(item => missing.has(item) && item.status === 'completed' && active?.id !== item.id);
+      if (removed.length || learnedDevice) {
+        state.items = state.items.filter(item => !removed.includes(item));
+        await changed();
+        for (const item of removed) {
+          await fs.rm(assetFolder(userData, item.id), { recursive: true, force: true }).catch(() => {});
+          await fs.rm(stagingFolder(userData, item.id), { recursive: true, force: true }).catch(() => {});
+        }
+      }
+    })().finally(() => { lastReconcile = Date.now(); reconciliation = undefined; });
+    return reconciliation;
+  };
+  const reconcileTimer = setInterval(() => {
+    if (!closed) void reconcile(true).catch(error => console.error('Could not refresh saved downloads:', error));
+  }, 3000);
+  reconcileTimer.unref();
   const server = createServer(async (req, res) => {
     try {
       const parts = new URL(req.url || '/', 'http://localhost').pathname.split('/');
@@ -99,6 +128,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
     if (running || closed) return;
     running = true;
     try {
+      await reconcile(true);
       while (!closed) {
         const item = (!state.offline ? state.items.find(i => i.status === 'queued') : undefined)
           ?? state.items.find(i => i.status === 'completed' && !i.file && i.storageVersion !== 2 && !attemptedMigration.has(i.id));
@@ -133,8 +163,9 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
           getWindow()?.webContents.send('downloads:changed');
           const result = await publish({ item, folder, entry, subtitles, posterFile: item.posterFile, userData, signal, fingerprint });
           if (result) {
-            item.file = result.file; item.offlineSubtitles = result.subtitles; item.posterFile = result.posterFile;
+            item.file = result.file; item.offlineSubtitles = result.subtitles; item.posterFile = result.posterFile; item.backgroundFile = result.backgroundFile; item.thumbnailFile = result.thumbnailFile;
             item.bytes = result.bytes; item.entry = 'media.mp4';
+            item.storageDevice = (await fs.stat(item.directory)).dev;
           } else item.source = { ...item.source, subtitles };
           item.storageVersion = 2;
           item.status = 'completed';
@@ -340,7 +371,20 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
               catch (error) { if (signal.aborted) throw error; resource.bytes = resource.received; resource.done = true; }
             }] });
           }
-          planHash.update(JSON.stringify([...resourceFiles.keys()]));
+          item.backgroundFile = undefined; item.thumbnailFile = undefined;
+          for (const [kind, url] of [['background', item.media.background], ['thumbnail', item.episode?.thumbnail]] as const) {
+            if (!url) continue;
+            const resource = resourceFor(url, 'jpg', 'artwork');
+            groups.push({ phase: 'artwork', jobs: [async () => {
+              try {
+                const name = await save(url, 'jpg', resource);
+                if (kind === 'background') item.backgroundFile = name; else item.thumbnailFile = name;
+              } catch (error) { if (signal.aborted) throw error; resource.bytes = resource.received; resource.done = true; }
+            }] });
+          }
+          const extraArtwork = new Set([item.media.background, item.episode?.thumbnail].filter(url => url && url !== item.media.poster)
+            .map(url => downloadResourceName(url!, 'jpg')));
+          planHash.update(JSON.stringify([...resourceFiles.keys()].filter(name => !extraArtwork.has(name))));
           const fingerprint = planHash.digest('hex');
           checkpoint = await DownloadCheckpoint.open(folder, fingerprint);
           for (const [name, resource] of resourceFiles) {
@@ -380,9 +424,11 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   };
   ipcMain.handle('downloads:request', async (event, action: string, ...args: any[]) => {
     if (event.sender !== getWindow()?.webContents || event.senderFrame !== event.sender.mainFrame || !(event.senderFrame.url.split(/[?#]/)[0] === trustedUrl || (!app.isPackaged && new URL(event.senderFrame.url).origin === 'http://localhost:3000'))) throw new Error('Untrusted download request');
-    if (action === 'state') return { ...state, items: state.items.map(item => ({ ...item, media: { ...item.media, poster: item.status === 'completed' && item.posterFile ? `${base}/${item.id}/${item.posterFile}` : undefined } })) };
+    if (action === 'state') { await reconcile(); return { ...state, items: state.items.map(item => ({ ...item, media: { ...item.media, poster: item.status === 'completed' && item.posterFile ? `${base}/${item.id}/${item.posterFile}` : undefined,
+        background: item.backgroundFile ? `${base}/${item.id}/${item.backgroundFile}` : state.offline ? undefined : item.media.background,
+      }, episode: item.episode ? { ...item.episode, thumbnail: item.thumbnailFile ? `${base}/${item.id}/${item.thumbnailFile}` : state.offline ? undefined : item.episode.thumbnail } : undefined })) }; }
     if (action === 'concurrency') {
-      if (![8, 12, 16, 24, 36].includes(args[0])) throw new Error('Concurrent requests must be 8, 12, 16, 24, or 36');
+      if (![8, 12, 16].includes(args[0])) throw new Error('Concurrent requests must be 8, 12, or 16');
       state.concurrency = args[0]; await changed();
     } else if (action === 'directory') {
       const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] });
@@ -438,10 +484,13 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
       await changed(); void run().catch(error => console.error('Download queue failed:', error));
     }
   });
+  if (resetConcurrency) await changed();
   void run().catch(error => console.error('Download queue failed:', error));
   return async () => {
     closed = true;
+    clearInterval(reconcileTimer);
     active?.controller.abort();
+    await reconciliation?.catch(() => {});
     server.close(); server.closeAllConnections();
     await runningWork?.catch(() => {});
     await writes.catch(() => {});

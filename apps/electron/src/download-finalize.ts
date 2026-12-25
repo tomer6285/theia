@@ -115,7 +115,7 @@ interface FinalizeInput {
   signal: AbortSignal;
   fingerprint?: string;
 }
-export interface FinalizeResult { file: string; subtitles: SubtitleTrack[]; posterFile?: string; bytes: number }
+export interface FinalizeResult { file: string; subtitles: SubtitleTrack[]; posterFile?: string; backgroundFile?: string; thumbnailFile?: string; bytes: number }
 export async function finalizeDownload(input: FinalizeInput): Promise<FinalizeResult> {
   const { item, folder, entry, userData, signal } = input;
   signal.throwIfAborted();
@@ -134,7 +134,9 @@ export async function finalizeDownload(input: FinalizeInput): Promise<FinalizeRe
       const probe = await inspectSavedVideo(file, signal);
       if (probe.streams.some(stream => stream.codec_type === 'video')) {
         for (const track of receipt.subtitles) await fs.access(localDownloadFile(assets, track.url));
-        if (receipt.posterFile) await fs.access(localDownloadFile(assets, receipt.posterFile));
+        for (const artwork of [receipt.posterFile, receipt.backgroundFile, receipt.thumbnailFile]) {
+          if (artwork) await fs.access(localDownloadFile(assets, artwork));
+        }
         return receipt;
       }
     }
@@ -204,6 +206,14 @@ export async function finalizeDownload(input: FinalizeInput): Promise<FinalizeRe
     await fs.copyFile(localDownloadFile(folder, input.posterFile), path.join(assets, 'poster.jpg'));
     posterFile = 'poster.jpg';
   }
+  let backgroundFile: string | undefined, thumbnailFile: string | undefined;
+  for (const kind of ['background', 'thumbnail'] as const) {
+    const name = kind === 'background' ? item.backgroundFile : item.thumbnailFile;
+    if (!name) continue;
+    const target = kind + '.jpg';
+    await fs.copyFile(localDownloadFile(folder, name), path.join(assets, target));
+    if (kind === 'background') backgroundFile = target; else thumbnailFile = target;
+  }
   const relative = downloadDestination(item), directory = path.join(item.directory, path.dirname(relative));
   await fs.mkdir(directory, { recursive: true });
   const temporary = path.join(directory, '.theia-' + item.id + '-' + randomUUID() + '.part');
@@ -215,7 +225,7 @@ export async function finalizeDownload(input: FinalizeInput): Promise<FinalizeRe
       const file = path.join(parsed.dir, parsed.name + (suffix ? ' (' + (suffix + 1) + ')' : '') + parsed.ext);
       try {
         await fs.link(temporary, path.join(item.directory, file));
-        const result = { file, subtitles: captions, posterFile, bytes: (await fs.stat(temporary)).size };
+        const result = { file, subtitles: captions, posterFile, backgroundFile, thumbnailFile, bytes: (await fs.stat(temporary)).size };
         await fs.writeFile(receiptPath + '.tmp', JSON.stringify({ key: receiptKey, result }));
         await fs.rename(receiptPath + '.tmp', receiptPath);
         return result;
