@@ -1,3 +1,4 @@
+import { EmbedPlayerHeader } from './EmbedPlayerHeader';
 import { useSkipSegments } from './useSkipSegments';
 import { PlaybackWatchdog } from './recovery';
 import { createScrobbleSession } from './scrobble';
@@ -1041,18 +1042,11 @@ export const VideoPlayerWeb: React.FC<VideoPlayerProps> = ({
       )}
 
       {stream.format === 'embed' && (
-        <div className="player-embed-header">
-          <div className="player-heading">
-            {onBack && <button type="button" className="player-icon" aria-label="Back" onClick={onBack}><PlayerIcon name="back" /></button>}
-            <div className="player-title-block">
-              <span className="player-eyebrow">{episode ? `Season ${episode.season}, episode ${episode.episode}` : 'Now playing'}</span>
-              <h2>{media.title}</h2>
-            </div>
-          </div>
+        <EmbedPlayerHeader title={media.title} subtitle={episode ? `Season ${episode.season}, episode ${episode.episode}` : 'Now playing'} onBack={onBack}>
           {audioSelector}
           {availableStreams.length > 1 && <button type="button" className="player-secondary" aria-label="Choose server" aria-expanded={isStreamSelectorOpen}
             onClick={() => setIsStreamSelectorOpen((prev) => !prev)}><PlayerIcon name="server" /><span>{stream.name}</span></button>}
-        </div>
+        </EmbedPlayerHeader>
       )}
       {isStreamSelectorOpen && (
         <div className={`player-servers ${stream.format === 'embed' ? 'is-embed' : ''}`} role="dialog" aria-label="Playback servers"

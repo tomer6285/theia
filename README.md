@@ -61,6 +61,12 @@ To enable Trakt on your domain (for example, `https://theia.example.com`):
    docker compose up -d --build
    ```
 
+## Experimental Sports Replays tab
+
+Enable **Settings → Advanced / Experimental → Sports Replays tab** to show Sports Replays beside Shows. Browse NHL listings from HockeyReplays, MLB listings from MLB Live, NFL listings from NFL Video, NBA listings from BasketballReplays and WNBA, college basketball and Euroleague listings from Basketball Video, and search for teams or games. Selecting a game opens the fullscreen player and automatically selects a full replay source. Source links are read as soon as the page is ready; embedded players and alternate servers do not delay discovery. Alternatives are checked only when needed, and transient discovery failures get one automatic retry. Use Sources to pick another server, a condensed replay, or a numbered part. Sports playback does not save watch history or resume positions, appear in Continue Watching, or sync with Trakt.
+
+Replay availability depends on these providers and their external video hosts. The desktop player automatically tries another compatible source on HTTP/network failures or initial load timeouts. It never skips ahead to a later game part. Errors displayed inside a third-party player may not be detectable; use Try another source when needed. Browser autoplay restrictions may still require pressing Play inside the video. On desktop, listings load in a separate browser session. If a source requires verification, Theia opens a small window to complete it and retains that site’s session for future requests. Closing that window cancels the request. Other platforms use the configured playback proxy; if your proxy restricts hostnames, allow `hockeyreplays.com`, `mlblive.net`, `nfl-video.com`, `basketballreplays.net`, `basketball-video.com`, `nhlgamestoday.com` and `nbaontv.com`. Embedded players connect directly to their video hosts.
+
 ## Tips for watching & syncing
 
 - Choose **Anime** in the dropdown beside the search field’s clear button to search Miruro. **Movies & TV** uses Cinemeta and filters titles with known anime IDs. Theia offers **Try Anime** when a Movies & TV result has no streams.

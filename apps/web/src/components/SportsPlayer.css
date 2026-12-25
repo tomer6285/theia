@@ -1,0 +1,20 @@
+.sports-cinema { position:fixed; inset:0; z-index:1000; width:100%; height:100%; background:#000; color:#f5f5f7; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.sports-cinema > iframe { width:100%; height:100%; border:0; }
+.sports-cinema .player-embed-header { padding-right:clamp(16px,4vw,48px); gap:24px; }
+.sports-cinema .player-title-block h2 { max-width:52vw; }
+.sports-cinema-tools { display:flex; align-items:center; gap:10px; flex-shrink:0; pointer-events:auto; }
+.sports-cinema-status { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; pointer-events:none; background:#000; padding:96px 24px; text-align:center; }
+.sports-cinema-status h3 { font-size:20px; font-weight:550; letter-spacing:-.4px; }
+.sports-cinema-status p { font-size:13px; line-height:1.6; color:#b4b8c1; max-width:60ch; }
+.sports-cinema-notice { position:absolute; z-index:45; top:108px; left:50%; transform:translateX(-50%); padding:10px 16px; border-radius:8px; background:#14181ff2; border:1px solid #ffffff1c; color:#c1c7d0; font-size:13px; max-width:calc(100% - 32px); text-align:center; pointer-events:none; }
+.sports-cinema-sources p { margin:7px 0 0; font-size:11px; color:#b4b8c1; line-height:1.5; }
+.sports-cinema .player-servers { z-index:70; }
+@container(max-width:760px) {
+ .sports-cinema .player-embed-header { padding:16px; gap:8px; }
+ .sports-cinema .player-title-block h2 { max-width:45vw; }
+ .sports-cinema-tools { gap:4px; }
+ .sports-cinema .sports-another { position:absolute; right:16px; top:76px; background:#14181ff2; font-size:11px; height:36px; }
+ .sports-cinema .player-secondary span { display:none; }
+ .sports-cinema .player-servers.is-embed { top:122px; max-height:calc(100% - 138px); }
+ .sports-cinema-notice { top:122px; }
+}

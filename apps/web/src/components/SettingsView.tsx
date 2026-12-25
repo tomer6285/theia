@@ -14,7 +14,7 @@ const sections = [
   { id: 'playback', label: 'Playback', icon: Play, description: 'Choose what happens between episodes.' },
   { id: 'downloads', label: 'Downloads', icon: Download, description: 'Choose where to save and when to connect.' },
   { id: 'sync', label: 'Sync & backup', icon: Database, description: 'Sync with Trakt or import and export your watch data.' },
-  { id: 'advanced', label: 'Advanced / Experimental', icon: SlidersHorizontal, description: 'Connection settings for playback.' },
+  { id: 'advanced', label: 'Advanced / Experimental', icon: SlidersHorizontal, description: 'Manage playback connections and experimental features.' },
 ] as const;
 type Section = typeof sections[number]['id'];
 
@@ -75,7 +75,14 @@ export const SettingsView: React.FC = () => {
         {section === 'downloads' && <DownloadSettings embedded />}
         {section === 'general' && <div className={styles.sections}><div className={styles.settingsSection}><HouseholdProfiles embedded /></div><div className={styles.settingsSection}><DesktopUpdateSettings /></div></div>}
         {section === 'sync' && <div className={styles.sections}><div className={styles.settingsSection}><TraktSettings embedded /></div><div className={styles.settingsSection}><WatchBackupSettings embedded /></div></div>}
-        {section === 'advanced' && <form className={styles.proxyForm} onSubmit={saveProxy}>
+        {section === 'advanced' && <>
+          <div className={styles.switchRows}>
+            <TouchSwitch label="Sports Replays tab"
+              description="Browse basketball, NFL, MLB and NHL replays. Replays stay out of history, Continue Watching and Trakt sync."
+              checked={settings.experimentalSports}
+              onChange={experimentalSports => theiaStore.getState().updateSettings({ experimentalSports })} />
+          </div>
+          <form className={styles.proxyForm} onSubmit={saveProxy}>
           <label htmlFor="playback-proxy">Playback proxy address</label>
           <p id="proxy-help">{getDefaultProxyUrl() ? 'Leave blank to use Theia’s built-in proxy.' : 'Some sources need a proxy. Leave blank for a direct connection.'}</p>
           <input id="playback-proxy" type="text" autoComplete="off" spellCheck={false} placeholder="https://your-proxy.example/api/proxy"
@@ -83,7 +90,7 @@ export const SettingsView: React.FC = () => {
             onChange={event => { setProxyUrl(event.target.value); setProxySaved(false); setValidationError(''); }} />
           {validationError && <p className={styles.error} role="alert" id="proxy-error">{validationError}</p>}
           <div className={styles.formActions}><button type="submit">Save proxy</button>{proxySaved && <span role="status">Proxy saved.</span>}</div>
-        </form>}
+        </form></>}
       </section>
     </div>
   </div>;

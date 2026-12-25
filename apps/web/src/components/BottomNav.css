@@ -63,3 +63,12 @@
   .bottom-nav-tab svg { display: block; }
   .bottom-nav-tab[aria-current] { box-shadow: inset 0 2px; }
 }
+
+@media (max-width: 760px) {
+  .bottom-nav.has-sports { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .bottom-nav.has-sports .bottom-nav-tab { font-size: clamp(9px, 2.5vw, 12px); }
+}
+
+@media (max-width: 760px) {
+  .bottom-nav.has-sports.bottom-nav-with-downloads { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
