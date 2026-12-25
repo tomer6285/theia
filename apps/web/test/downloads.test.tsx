@@ -102,7 +102,7 @@ it('keeps the header quiet until a download is queued and routes View all into L
 it('updates an open manager through pause and completion, and supports dismissal', async () => {
   const api = bridge();
   const snapshot: DownloadSnapshot = { directory: '/downloads', offline: false, items: [
-    { id: 'active', media, source, status: 'downloading', bytes: 1048576, bytesPerSecond: 131072, directory: '/downloads' },
+    { id: 'active', media, source, status: 'downloading', bytes: 1048576, bytesPerSecond: 131072, transferPhase: 'audio', directory: '/downloads' },
   ] };
   api.state.mockImplementation(async () => ({ ...snapshot }));
   api.pause.mockResolvedValue(undefined);
@@ -114,6 +114,7 @@ it('updates an open manager through pause and completion, and supports dismissal
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close download manager' }));
   expect(screen.getByText('1.0 MB')).toBeTruthy();
   expect(screen.getByText('128 KB/s')).toBeTruthy();
+  expect(screen.getByText('Downloading audio')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Pause download: Show' }));
   expect(api.pause).toHaveBeenCalledWith('active');
   snapshot.items = [{ ...snapshot.items[0], status: 'paused' }];
@@ -152,10 +153,11 @@ it('passes explicit HLS quality and language preferences without changing the pl
 it('shows transfer speed only while a download is running in Library', async () => {
   const api = bridge();
   api.state.mockResolvedValue({ directory: '/downloads', offline: false, items: [
-    { id: 'running', media, source, status: 'downloading', bytes: 1024, bytesPerSecond: 2 * 1024 * 1024, directory: '/downloads' },
+    { id: 'running', media, source, status: 'downloading', bytes: 1024, bytesPerSecond: 2 * 1024 * 1024, transferPhase: 'video', directory: '/downloads' },
     { id: 'saved', media, source, status: 'completed', bytes: 1024, bytesPerSecond: 999999, directory: '/downloads' },
   ] });
   render(<LibraryView section="downloads" onSelectMedia={vi.fn()} />);
   expect(await screen.findByText('2.0 MB/s')).toBeTruthy();
+  expect(screen.getByText('Downloading video')).toBeTruthy();
   expect(screen.queryByText('977 KB/s')).toBeNull();
 });

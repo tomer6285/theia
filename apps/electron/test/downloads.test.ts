@@ -174,10 +174,13 @@ it.each(['pause', 'offline'])('aborts all active segments on %s, stops schedulin
   await request('enqueue', media, episode, { format: 'hls', url: origin + '/slow.m3u8' });
   await vi.waitFor(() => expect(requests).toBe(4));
   await vi.waitFor(async () => expect((await request('state')).items[0].bytesPerSecond).toBeGreaterThan(0));
-  const id = (await request('state')).items[0].id;
+  const activeItem = (await request('state')).items[0];
+  expect(activeItem.transferPhase).toBe('video');
+  const id = activeItem.id;
   await request(action, action === 'offline' ? true : id);
   const item = await settled('paused');
   expect(item.bytesPerSecond).toBe(0);
+  expect(item.transferPhase).toBeUndefined();
   await vi.waitFor(() => expect(live).toBe(0));
   expect(requests).toBe(4);
   held.forEach(res => res.end());
@@ -213,6 +216,7 @@ it('cancels sibling transfers on a segment failure and continues with the next q
 it('saves only the requested video, preferred audio, and relevant subtitles for offline playback', async () => {
   server.removeAllListeners('request');
   const requested: string[] = [];
+  let audio: import('node:http').ServerResponse | undefined;
   server.on('request', (req, res) => {
     requested.push(req.url!);
     if (req.url === '/master.m3u8') {
@@ -224,15 +228,22 @@ it('saves only the requested video, preferred audio, and relevant subtitles for 
         '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="French",LANGUAGE="fr",URI="subs-fr.m3u8"\n' +
         '#EXT-X-STREAM-INF:BANDWIDTH=1000,RESOLUTION=1280x720,AUDIO="audio",SUBTITLES="subs"\n720.m3u8\n' +
         '#EXT-X-STREAM-INF:BANDWIDTH=2000,RESOLUTION=1920x1080,AUDIO="audio",SUBTITLES="subs"\n1080.m3u8\n');
+    } else if (req.url === '/es.m3u8.bin') {
+      audio = res;
     } else if (req.url!.endsWith('.m3u8')) {
       res.end('#EXTM3U\n#EXTINF:1,\n' + req.url!.slice(1) + '.bin\n#EXT-X-ENDLIST\n');
     } else res.end('data for ' + req.url);
   });
   await request('enqueue', media, episode, { format: 'hls', quality: 'auto', url: origin + '/master.m3u8' },
     { quality: '720p', audioLanguages: ['es'], subtitleLanguages: ['en'] });
+  await vi.waitFor(() => expect(audio).toBeDefined());
+  expect((await request('state')).items[0].transferPhase).toBe('audio');
+  expect(requested).toContain('/720.m3u8.bin');
+  audio!.end('data for /es.m3u8.bin');
   const item = await settled();
   expect(item.source.quality).toBe('720p');
-  expect(requested).toEqual(['/master.m3u8', '/es.m3u8', '/es.m3u8.bin', '/subs-en.m3u8', '/subs-en.m3u8.bin', '/720.m3u8', '/720.m3u8.bin']);
+  expect(requested).toEqual(['/master.m3u8', '/720.m3u8', '/720.m3u8.bin', '/es.m3u8', '/es.m3u8.bin', '/subs-en.m3u8', '/subs-en.m3u8.bin']);
+  expect(item.transferPhase).toBeUndefined();
   const stream = await request('playback', item.id);
   const saved = await (await fetch(stream.url)).text();
   expect(saved).not.toContain(origin);

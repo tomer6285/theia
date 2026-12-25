@@ -10,6 +10,7 @@ export interface DownloadOptions {
 export interface DownloadItem {
   options?: DownloadOptions;
   bytesPerSecond?: number;
+  transferPhase?: 'video' | 'audio' | 'subtitles' | 'artwork';
   id: string;
   media: MediaItem;
   episode?: Episode;

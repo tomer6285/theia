@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { DownloadItem, DownloadSnapshot, DownloadOptions, MediaItem, Episode, StreamSource } from '../../../packages/core/src';
-import { downloadInParallel, matchesDownloadLanguage, selectDownloadMaster } from './download-hls';
+import { downloadInParallel, hlsAttributes, matchesDownloadLanguage, selectDownloadMaster } from './download-hls';
 
 export let desktopOffline = false;
 
@@ -26,6 +26,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   });
   for (const item of state.items) {
     item.bytesPerSecond = 0;
+    item.transferPhase = undefined;
     if (item.status === 'downloading') item.status = 'queued';
   }
   let writes = Promise.resolve();
@@ -89,6 +90,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
         const signal = AbortSignal.any([controller.signal, transferController.signal]);
         let sampledBytes = 0, sampledAt = Date.now();
         item.bytesPerSecond = 0;
+        item.transferPhase = 'video';
         const progress = setInterval(() => {
           const now = Date.now();
           item.bytesPerSecond = (item.bytes - sampledBytes) * 1000 / Math.max(1, now - sampledAt);
@@ -139,7 +141,14 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
             }
             return line.replace(`URI=${uri}`, `URI="${name}"`);
           };
-          const playlist = async (url: string, depth = 0): Promise<string> => {
+          const setPhase = (phase: NonNullable<DownloadItem['transferPhase']>) => {
+            if (item.transferPhase === phase) return;
+            item.transferPhase = phase;
+            sampledBytes = item.bytes; sampledAt = Date.now(); item.bytesPerSecond = 0;
+            getWindow()?.webContents.send('downloads:changed');
+          };
+          const playlist = async (url: string, depth = 0, phase: NonNullable<DownloadItem['transferPhase']> = 'video'): Promise<string> => {
+            setPhase(phase);
             if (depth > 5) throw new Error('Playlist nesting too deep');
             const response = await remote(url, item.source.headers, signal);
             const text = await response.text();
@@ -148,18 +157,30 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
               const selection = selectDownloadMaster(text.split(/\r?\n/), item.source.quality, item.options);
               if (depth === 0 && selection.quality) item.source = { ...item.source, quality: selection.quality };
               const masterLines = selection.lines;
-              const lines: string[] = [];
-              for (let index = 0; index < masterLines.length; index++) {
+              const lines = [...masterLines];
+              // Keep playlist order on disk, but transfer video before audio/subtitle
+              // renditions. Audio playlists often precede video in a master.
+              const order = masterLines.map((_line, index) => index).sort((a, b) => {
+                const priority = (line: string) => line.startsWith('#EXT-X-SESSION-KEY:') ? 0
+                  : line && !line.startsWith('#') ? 1 : 2;
+                return priority(masterLines[a]) - priority(masterLines[b]);
+              });
+              for (const index of order) {
                 const line = masterLines[index];
                 if (line.startsWith('#EXT-X-SESSION-KEY:')) {
-                  lines.push(await localKey(line, response.url));
+                  lines[index] = await localKey(line, response.url);
                   continue;
                 }
-                if (line && !line.startsWith('#')) lines.push(await playlist(new URL(line.trim(), response.url).href, depth + 1));
-                else {
+                if (line && !line.startsWith('#')) {
+                  lines[index] = await playlist(new URL(line.trim(), response.url).href, depth + 1, phase);
+                } else {
                   let rewritten = line;
-                  for (const match of line.matchAll(/URI="([^"]+)"/g)) rewritten = rewritten.replace(match[0], `URI="${await playlist(new URL(match[1], response.url).href, depth + 1)}"`);
-                  lines.push(rewritten);
+                  const type = line.startsWith('#EXT-X-MEDIA:') ? hlsAttributes(line).get('TYPE') : undefined;
+                  const renditionPhase = type === 'AUDIO' ? 'audio' : type === 'SUBTITLES' ? 'subtitles' : phase;
+                  for (const match of line.matchAll(/URI="([^"]+)"/g)) {
+                    rewritten = rewritten.replace(match[0], `URI="${await playlist(new URL(match[1], response.url).href, depth + 1, renditionPhase)}"`);
+                  }
+                  lines[index] = rewritten;
                 }
               }
               const name = `${count++}.m3u8`;
@@ -199,8 +220,10 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
           const subtitleLanguages = item.options?.subtitleLanguages;
           const selectedTracks = subtitleLanguages === undefined ? tracks : tracks.filter(track =>
             subtitleLanguages.some(preferred => matchesDownloadLanguage(track.language, preferred)));
+          if (selectedTracks.length) setPhase('subtitles');
           for (const track of selectedTracks) subtitles.push({ ...track, url: await save(track.url, track.format) });
           if (item.media.poster) {
+            setPhase('artwork');
             try { item.posterFile = await save(item.media.poster, 'jpg'); } catch { /* Artwork is optional. */ }
           }
           if (controller.signal.aborted) throw new Error('Download paused');
@@ -209,7 +232,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
         } catch (error) {
           item.status = controller.signal.aborted ? 'paused' : 'failed';
           item.error = error instanceof Error ? error.message : 'Download failed';
-        } finally { clearInterval(progress); item.bytesPerSecond = 0; active = undefined; await changed(); }
+        } finally { clearInterval(progress); item.bytesPerSecond = 0; item.transferPhase = undefined; active = undefined; await changed(); }
       }
     } finally { running = false; }
   };

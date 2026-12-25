@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Download, Pause, RotateCcw, X } from 'lucide-react';
-import { downloadSize, downloadSpeed, statusLabels, useDownloads } from './Downloads';
+import { downloadSize, downloadSpeed, downloadStatus, useDownloads } from './Downloads';
 import styles from './DownloadManager.module.css';
 
 export function DownloadManager({ onViewAll }: { onViewAll: () => void }) {
@@ -63,7 +63,7 @@ export function DownloadManager({ onViewAll }: { onViewAll: () => void }) {
           <div className={styles.info}>
             <h3>{item.media.title}</h3>
             {item.episode && <p>Season {item.episode.season}, episode {item.episode.episode}</p>}
-            <p className={styles.status}>{statusLabels[item.status]}<span>{downloadSize(item.bytes)}</span>
+            <p className={styles.status}>{downloadStatus(item)}<span>{downloadSize(item.bytes)}</span>
               {item.status === 'downloading' && <span>{downloadSpeed(item.bytesPerSecond)}</span>}</p>
             {item.error && <p>{item.error}</p>}
           </div>

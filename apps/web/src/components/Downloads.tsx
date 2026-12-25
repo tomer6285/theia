@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { providerManager, theiaStore, type DownloadOptions, type DownloadSnapshot, type Episode, type MediaItem, type StreamSource } from '@theia/core';
+import { providerManager, theiaStore, type DownloadItem, type DownloadOptions, type DownloadSnapshot, type Episode, type MediaItem, type StreamSource } from '@theia/core';
 import { TouchSwitch } from '@theia/ui';
 import { Download, FolderOpen, HardDriveDownload, Pause, Play, RotateCcw, Trash2, WifiOff, Film } from 'lucide-react';
 import styles from './Downloads.module.css';
@@ -125,6 +125,12 @@ export const downloadSpeed = (bytesPerSecond = 0) => {
 };
 export const statusLabels = { completed: 'Ready to watch', downloading: 'Downloading', queued: 'Queued', paused: 'Paused', failed: 'Download failed' } as const;
 
+export const downloadStatus = (item: DownloadItem) => item.status !== 'downloading' ? statusLabels[item.status]
+  : item.transferPhase === 'audio' ? 'Downloading audio'
+  : item.transferPhase === 'subtitles' ? 'Downloading subtitles'
+  : item.transferPhase === 'artwork' ? 'Saving artwork'
+  : item.transferPhase === 'video' ? 'Downloading video' : 'Downloading';
+
 export function DownloadsView({ onPlay, embedded = false }: { embedded?: boolean; onPlay: (media: MediaItem, stream: StreamSource, episode?: Episode) => void }) {
   const state = useDownloads();
   const [error, setError] = useState('');
@@ -162,7 +168,7 @@ export function DownloadsView({ onPlay, embedded = false }: { embedded?: boolean
           {item.episode && <p className={styles.episode}>Season {item.episode.season}, episode {item.episode.episode} — {item.episode.title}</p>}
           <div className={styles.itemMeta}>
             <span className={`${styles.status} ${item.status === 'completed' ? styles.ready : ''}`}>
-              {item.status === 'downloading' && <Download size={13} aria-hidden="true" />}{statusLabels[item.status]}
+              {item.status === 'downloading' && <Download size={13} aria-hidden="true" />}{downloadStatus(item)}
             </span>
             <span>{size(item.bytes)}</span>
             {item.status === 'downloading' && <span>{downloadSpeed(item.bytesPerSecond)}</span>}
