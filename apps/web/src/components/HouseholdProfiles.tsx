@@ -20,14 +20,14 @@ export function ProfilePicker({ onSelect }: { onSelect: (id: string) => void }) 
   );
 }
 
-export function HouseholdProfiles() {
+export function HouseholdProfiles({ embedded = false }: { embedded?: boolean } = {}) {
   const { activeProfileId, profiles } = useWatchState();
   const [name, setName] = useState('');
   const [editingId, setEditingId] = useState<string>();
   const [deletingId, setDeletingId] = useState<string>();
 
   return (
-    <section className={styles.card} aria-labelledby="profiles-heading">
+    <section className={`${styles.card}${embedded ? ` ${styles.embedded}` : ''}`} aria-labelledby="profiles-heading">
       <h3 id="profiles-heading">Household profiles</h3>
       <ul className={styles.list}>
         {profiles.map(({ id, name }) => (

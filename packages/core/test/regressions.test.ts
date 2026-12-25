@@ -33,13 +33,14 @@ describe('persistent state', () => {
   it('hydrates asynchronous adapters, validates saved shapes, and protects store actions', async () => {
     await setStorageAdapter({ getItem: async () => JSON.stringify({
       favorites: [media, null, {}], history: 'broken', progress: { bad: {} },
-      updateSettings: 'overwritten', settings: { autoResume: false, preferredLanguages: 42 },
+      updateSettings: 'overwritten', settings: { autoPlayNext: false, autoResume: false, preferredLanguages: 42 },
     }), setItem: async () => {}, removeItem: async () => {} });
     const state = theiaStore.getState();
     expect(state.favorites).toEqual([media]);
     expect(state.history).toEqual([]);
     expect(state.progress).toEqual({});
-    expect(state.settings.autoResume).toBe(false);
+    expect(state.settings.autoPlayNext).toBe(false);
+    expect(state.settings).not.toHaveProperty('autoResume');
     expect(state.settings.preferredLanguages).toEqual(['en', 'es', 'fr', 'de']);
     expect(typeof state.updateSettings).toBe('function');
   });

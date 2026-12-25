@@ -20,7 +20,7 @@ describe('watch sync', () => {
     vi.resetModules();
     const { exportWatchBackup, importWatchBackup, readWatchBackup, theiaStore } = await import('../src/storage');
     const state = theiaStore.getState();
-    state.updateSettings({ autoResume: false });
+    state.updateSettings({ autoPlayNext: false });
     state.updateProgress(sample, movie);
     state.toggleFavorite(movie);
     const raw = exportWatchBackup();
@@ -32,7 +32,7 @@ describe('watch sync', () => {
     expect(theiaStore.getState().getProgress(movie.id)?.positionSeconds).toBe(12);
     expect(theiaStore.getState().history[0].dismissedFromContinueWatching).toBe(true);
     expect(theiaStore.getState().favorites).toEqual([movie]);
-    expect(theiaStore.getState().settings.autoResume).toBe(false);
+    expect(theiaStore.getState().settings.autoPlayNext).toBe(false);
   });
 
   it.each([

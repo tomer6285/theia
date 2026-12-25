@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { colors, TouchPill } from '@theia/ui';
+import { colors, TouchPill, TouchSwitch } from '@theia/ui';
 
 type UpdateStatus =
   | { state: 'idle' | 'checking' | 'installing' | 'current' }
@@ -102,14 +102,8 @@ export function DesktopUpdateSettings() {
   return (
     <section aria-label="Desktop updates" style={{ display: 'grid', gap: 10 }}>
       <h2 style={{ margin: 0, fontSize: 17 }}>Desktop updates</h2>
-      <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        <input
-          type="checkbox"
-          checked={snapshot.checkAutomatically}
-          onChange={event => run(() => api.setStartupCheck(event.target.checked))}
-        />
-        Check for updates at startup
-      </label>
+      <TouchSwitch label="Check for updates at startup" checked={snapshot.checkAutomatically}
+        onChange={enabled => run(() => api.setStartupCheck(enabled))} />
       <div role="status">{updateMessage(status)}</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <TouchPill label="Check for updates"

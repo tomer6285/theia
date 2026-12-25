@@ -120,13 +120,13 @@ export interface WatchHistoryItem {
 }
 
 export interface UserSettings {
+  offlineMode: boolean;
   defaultPlayer: 'native' | 'hls';
   preferredLanguages: string[];
   preferredSubtitles: string[];
   serverPriority: string[];
   proxyUrl: string;
   autoPlayNext: boolean;
-  autoResume: boolean;
   showSkipButtons: boolean;
   autoSkipIntroRecap: boolean;
   hideResultsWithoutPosters: boolean;

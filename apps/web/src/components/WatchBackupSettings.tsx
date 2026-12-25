@@ -3,7 +3,7 @@ import { describeWatchBackup, exportWatchBackup, importWatchBackup, readWatchBac
 import { colors } from '@theia/ui';
 import styles from './WatchBackupSettings.module.css';
 
-export function WatchBackupSettings() {
+export function WatchBackupSettings({ embedded = false }: { embedded?: boolean } = {}) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [backup, setBackup] = useState<ReturnType<typeof readWatchBackup>>();
   const [reading, setReading] = useState(false);
@@ -44,9 +44,9 @@ export function WatchBackupSettings() {
   return (
     <section
       aria-labelledby="watch-backup-heading"
-      className={styles.card}
+      className={`${styles.card}${embedded ? ` ${styles.embedded}` : ''}`}
       style={{
-        backgroundColor: colors.bg.surface,
+        backgroundColor: embedded ? undefined : colors.bg.surface,
         borderColor: colors.border.subtle,
         color: colors.text.secondary,
       }}
