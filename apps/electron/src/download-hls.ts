@@ -72,11 +72,11 @@ export function selectDownloadMaster(lines: string[], sourceQuality: string, opt
     }
     filtered.push(line);
   }
-  return { lines: filtered, quality: height(chosen) ? height(chosen) + 'p' : undefined };
+  return { lines: filtered, bandwidth: Number(chosen.attributes.get('AVERAGE-BANDWIDTH') ?? chosen.attributes.get('BANDWIDTH') ?? 0), quality: height(chosen) ? height(chosen) + 'p' : undefined };
 }
 
 /** Workers stop scheduling on failure; all in-flight writes settle before returning. */
-export async function downloadInParallel(jobs: (() => Promise<void>)[], signal: AbortSignal, abort: () => void) {
+export async function downloadInParallel(jobs: (() => Promise<void>)[], signal: AbortSignal, abort: () => void, concurrency: 8 | 12 = 8) {
   let next = 0;
   let failed = false;
   let failure: unknown;
@@ -90,7 +90,7 @@ export async function downloadInParallel(jobs: (() => Promise<void>)[], signal: 
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, worker));
   if (failed) throw failure;
   signal.throwIfAborted();
 }

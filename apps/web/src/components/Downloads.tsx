@@ -24,9 +24,9 @@ const message = (error: unknown) => error instanceof Error ? error.message : 'Do
 export function DownloadSettings({ embedded = false }: { embedded?: boolean } = {}) {
   const state = useDownloads();
   const [error, setError] = useState('');
-  const [pending, setPending] = useState<'directory' | 'offline'>();
+  const [pending, setPending] = useState<'directory' | 'offline' | 'concurrency'>();
   if (!api()) return null;
-  const run = async (action: 'directory' | 'offline', work: () => Promise<void>) => {
+  const run = async (action: 'directory' | 'offline' | 'concurrency', work: () => Promise<void>) => {
     setError('');
     setPending(action);
     try { await work(); }
@@ -49,6 +49,17 @@ export function DownloadSettings({ embedded = false }: { embedded?: boolean } = 
         </button>
       </div>
       <p className={styles.help}>New downloads are saved here. Existing files stay in their current folder.</p>
+    </div>
+    <div className={styles.concurrencySetting}>
+      <label className={styles.qualitySetting}>
+        <span>Concurrent requests</span>
+        <select value={state?.concurrency ?? 8} disabled={!state || Boolean(pending)}
+          onChange={event => void run('concurrency', () => api()!.setConcurrency(Number(event.target.value) as 8 | 12))}>
+          <option value={8}>8 (default)</option>
+          <option value={12}>12</option>
+        </select>
+      </label>
+      <p className={styles.help}>Connections per HLS download. Applies to the next download.</p>
     </div>
     <div className={styles.offlineSetting}>
       <TouchSwitch label="Offline mode" description="Play saved episodes without connecting. Active downloads pause."
@@ -131,6 +142,30 @@ export const downloadStatus = (item: DownloadItem) => item.status !== 'downloadi
   : item.transferPhase === 'artwork' ? 'Saving artwork'
   : item.transferPhase === 'video' ? 'Downloading video' : 'Downloading';
 
+export function DownloadTransferProgress({ item }: { item: DownloadItem }) {
+  const running = item.status === 'downloading';
+  const showBar = item.status !== 'completed' && item.status !== 'queued';
+  const total = item.totalBytes && Number.isFinite(item.totalBytes) ? item.totalBytes : undefined;
+  const progress = item.progress === undefined ? undefined : Math.max(0, Math.min(.99, item.progress));
+  const seconds = item.secondsRemaining;
+  const remaining = seconds && Number.isFinite(seconds) && seconds > 0
+    ? seconds < 60 ? 'About ' + Math.ceil(seconds) + ' sec left'
+      : seconds < 3600 ? 'About ' + Math.ceil(seconds / 60) + ' min left'
+      : 'About ' + Math.ceil(seconds / 3600) + ' hr left'
+    : undefined;
+  return <div className={styles.transferProgress}>
+    {showBar && <progress className={styles.progressBar} max={1} value={progress}
+      aria-label={`Download progress: ${item.media.title}`}
+      aria-valuetext={progress === undefined ? 'Estimating progress' : `${item.totalBytesEstimated ? 'Approximately ' : ''}${Math.floor(progress * 100)} percent`} />}
+    <div className={styles.transferMeta}>
+      <span>{downloadSize(item.bytes)}{total && item.status !== 'completed' ? ` / ${item.totalBytesEstimated ? '~' : ''}${downloadSize(total)}` : ''}</span>
+      {running && <span>{downloadSpeed(item.bytesPerSecond)}</span>}
+      {running && <span>{remaining ?? 'Estimating time…'}</span>}
+    </div>
+    {showBar && total && item.totalBytesEstimated && <span className={styles.estimateNote}>Estimated total</span>}
+  </div>;
+}
+
 export function DownloadsView({ onPlay, embedded = false }: { embedded?: boolean; onPlay: (media: MediaItem, stream: StreamSource, episode?: Episode) => void }) {
   const state = useDownloads();
   const [error, setError] = useState('');
@@ -170,10 +205,9 @@ export function DownloadsView({ onPlay, embedded = false }: { embedded?: boolean
             <span className={`${styles.status} ${item.status === 'completed' ? styles.ready : ''}`}>
               {item.status === 'downloading' && <Download size={13} aria-hidden="true" />}{downloadStatus(item)}
             </span>
-            <span>{size(item.bytes)}</span>
-            {item.status === 'downloading' && <span>{downloadSpeed(item.bytesPerSecond)}</span>}
             {item.source.quality && item.source.quality !== 'auto' && <span>{item.source.quality}</span>}
           </div>
+          <DownloadTransferProgress item={item} />
           {item.error && <p className={styles.itemError}>{item.error}</p>}
         </div>
         <div className={styles.itemActions}>

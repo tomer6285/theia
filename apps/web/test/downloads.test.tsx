@@ -18,7 +18,7 @@ const source = { id: 'source', provider: 'test', name: 'Test', quality: '720p', 
 function bridge() {
   const api = { state: vi.fn().mockResolvedValue({ directory: '/downloads', offline: false, items: [] }),
     subscribe: vi.fn(() => () => {}), enqueue: vi.fn().mockResolvedValue(undefined), chooseDirectory: vi.fn().mockResolvedValue(undefined),
-    offline: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), retry: vi.fn().mockResolvedValue(undefined), remove: vi.fn(), playback: vi.fn() };
+    setConcurrency: vi.fn().mockResolvedValue(undefined), offline: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), retry: vi.fn().mockResolvedValue(undefined), remove: vi.fn(), playback: vi.fn() };
   window.theiaElectron = { isElectron: true, platform: 'linux', downloads: api };
   return api;
 }
@@ -160,4 +160,37 @@ it('shows transfer speed only while a download is running in Library', async () 
   expect(await screen.findByText('2.0 MB/s')).toBeTruthy();
   expect(screen.getByText('Downloading video')).toBeTruthy();
   expect(screen.queryByText('977 KB/s')).toBeNull();
+});
+
+it('offers eight requests by default and saves the twelve-request setting', async () => {
+  const api = bridge();
+  render(<DownloadSettings />);
+  const select = screen.getByRole('combobox', { name: 'Concurrent requests' }) as HTMLSelectElement;
+  await waitFor(() => expect(select.disabled).toBe(false));
+  expect(select.value).toBe('8');
+  fireEvent.change(select, { target: { value: '12' } });
+  expect(api.setConcurrency).toHaveBeenCalledWith(12);
+});
+it('labels estimated totals and remaining time and displays a determinate progress bar', async () => {
+  const api = bridge();
+  api.state.mockResolvedValue({ directory: '/downloads', offline: false, items: [
+    { id: 'progress', media, source, status: 'downloading', bytes: 1024 * 1024, totalBytes: 4 * 1024 * 1024,
+      totalBytesEstimated: true, progress: .25, secondsRemaining: 120, bytesPerSecond: 1024, directory: '/downloads' },
+  ] });
+  render(<LibraryView section="downloads" onSelectMedia={vi.fn()} />);
+  expect(await screen.findByText('1.0 MB / ~4.0 MB')).toBeTruthy();
+  expect(screen.getByText('About 2 min left')).toBeTruthy();
+  expect(screen.getByText('Estimated total')).toBeTruthy();
+  expect(screen.getByRole('progressbar', { name: 'Download progress: Show' }).getAttribute('value')).toBe('0.25');
+});
+it('shows indeterminate progress and no fabricated ETA when the total or speed is unknown', async () => {
+  const api = bridge();
+  api.state.mockResolvedValue({ directory: '/downloads', offline: false, items: [
+    { id: 'unknown', media, source, status: 'downloading', bytes: 0, bytesPerSecond: 0, directory: '/downloads' },
+  ] });
+  render(<LibraryView section="downloads" onSelectMedia={vi.fn()} />);
+  const progress = await screen.findByRole('progressbar', { name: 'Download progress: Show' });
+  expect(progress.hasAttribute('value')).toBe(false);
+  expect(screen.getByText('Estimating time…')).toBeTruthy();
+  expect(screen.queryByText('Estimated total')).toBeNull();
 });

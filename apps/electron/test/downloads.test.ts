@@ -129,7 +129,7 @@ describe('desktop downloads', () => {
   });
 });
 
-it('fetches four segments concurrently and preserves playlist order when they finish out of order', async () => {
+it.each([8, 12] as const)('fetches %i segments concurrently and preserves playlist order when they finish out of order', async concurrency => {
   server.removeAllListeners('request');
   const waiting = new Map<number, import('node:http').ServerResponse>();
   let current = 0, maximum = 0, released = false;
@@ -145,12 +145,13 @@ it('fetches four segments concurrently and preserves playlist order when they fi
     if (released) res.end('segment ' + index);
     else waiting.set(index, res);
   });
+  if (concurrency === 12) await request('concurrency', 12);
   await request('enqueue', media, episode, { format: 'hls', url: origin + '/parallel.m3u8' });
-  await vi.waitFor(() => expect(waiting.size).toBe(4));
+  await vi.waitFor(() => expect(waiting.size).toBe(concurrency));
   released = true;
   [...waiting].reverse().forEach(([index, res]) => res.end('segment ' + index));
   const item = await settled();
-  expect(maximum).toBe(4);
+  expect(maximum).toBe(concurrency);
   const playlist = await readFile(path.join(item.directory, item.id, item.entry), 'utf8');
   const files = playlist.split('\n').filter(line => line.endsWith('.bin'));
   expect(await Promise.all(files.map(file => readFile(path.join(item.directory, item.id, file), 'utf8'))))
@@ -172,7 +173,7 @@ it.each(['pause', 'offline'])('aborts all active segments on %s, stops schedulin
     res.write(Buffer.alloc(64 * 1024));
   });
   await request('enqueue', media, episode, { format: 'hls', url: origin + '/slow.m3u8' });
-  await vi.waitFor(() => expect(requests).toBe(4));
+  await vi.waitFor(() => expect(requests).toBe(8));
   await vi.waitFor(async () => expect((await request('state')).items[0].bytesPerSecond).toBeGreaterThan(0));
   const activeItem = (await request('state')).items[0];
   expect(activeItem.transferPhase).toBe('video');
@@ -182,7 +183,7 @@ it.each(['pause', 'offline'])('aborts all active segments on %s, stops schedulin
   expect(item.bytesPerSecond).toBe(0);
   expect(item.transferPhase).toBeUndefined();
   await vi.waitFor(() => expect(live).toBe(0));
-  expect(requests).toBe(4);
+  expect(requests).toBe(8);
   held.forEach(res => res.end());
 });
 
@@ -202,14 +203,14 @@ it('cancels sibling transfers on a segment failure and continues with the next q
     res.write(Buffer.alloc(1024));
   });
   await request('enqueue', media, episode, { format: 'hls', url: origin + '/failure.m3u8' });
-  await vi.waitFor(() => expect(segmentRequests).toBe(4));
+  await vi.waitFor(() => expect(segmentRequests).toBe(8));
   await request('enqueue', { ...media, id: 'next' }, undefined, { format: 'mp4', url: origin + '/next.mp4' });
   held[0].destroy();
   const failed = await settled('failed');
   expect(failed.bytesPerSecond).toBe(0);
   await vi.waitFor(() => expect(live).toBe(0));
   await vi.waitFor(async () => expect((await request('state')).items[1].status).toBe('completed'));
-  expect(segmentRequests).toBe(4);
+  expect(segmentRequests).toBe(8);
   held.forEach(res => res.end());
 });
 
@@ -237,12 +238,15 @@ it('saves only the requested video, preferred audio, and relevant subtitles for 
   await request('enqueue', media, episode, { format: 'hls', quality: 'auto', url: origin + '/master.m3u8' },
     { quality: '720p', audioLanguages: ['es'], subtitleLanguages: ['en'] });
   await vi.waitFor(() => expect(audio).toBeDefined());
-  expect((await request('state')).items[0].transferPhase).toBe('audio');
+  const pendingAudio = (await request('state')).items[0];
+  expect(pendingAudio.transferPhase).toBe('audio');
+  expect(pendingAudio.progress).toBeLessThan(1);
+  expect(pendingAudio.totalBytesEstimated).toBe(true);
   expect(requested).toContain('/720.m3u8.bin');
   audio!.end('data for /es.m3u8.bin');
   const item = await settled();
   expect(item.source.quality).toBe('720p');
-  expect(requested).toEqual(['/master.m3u8', '/720.m3u8', '/720.m3u8.bin', '/es.m3u8', '/es.m3u8.bin', '/subs-en.m3u8', '/subs-en.m3u8.bin']);
+  expect(requested).toEqual(['/master.m3u8', '/720.m3u8', '/es.m3u8', '/subs-en.m3u8', '/720.m3u8.bin', '/es.m3u8.bin', '/subs-en.m3u8.bin']);
   expect(item.transferPhase).toBeUndefined();
   const stream = await request('playback', item.id);
   const saved = await (await fetch(stream.url)).text();
@@ -260,4 +264,38 @@ it('saves only the requested video, preferred audio, and relevant subtitles for 
 it('rejects malformed download options', async () => {
   await expect(request('enqueue', media, episode, { format: 'hls', url: origin + '/master.m3u8' },
     { audioLanguages: 'en' })).rejects.toThrow('Invalid download options');
+});
+
+it('defaults to eight requests, validates the setting, and persists twelve across restarts', async () => {
+  expect((await request('state')).concurrency).toBe(8);
+  await expect(request('concurrency', 4)).rejects.toThrow('must be 8 or 12');
+  await expect(request('concurrency', '12')).rejects.toThrow('must be 8 or 12');
+  await request('concurrency', 12);
+  expect(JSON.parse(await readFile(path.join(root, 'downloads.json'), 'utf8')).concurrency).toBe(12);
+  close!();
+  close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html');
+  expect((await request('state')).concurrency).toBe(12);
+});
+
+it('reports exact MP4 size and progress while streaming without extra size probes', async () => {
+  server.removeAllListeners('request');
+  let response: import('node:http').ServerResponse | undefined;
+  let requests = 0;
+  server.on('request', (_req, res) => {
+    requests++;
+    res.writeHead(200, { 'Content-Length': '100' });
+    res.write(Buffer.alloc(50));
+    response = res;
+  });
+  await request('enqueue', media, undefined, { format: 'mp4', url: origin + '/size.mp4' });
+  await vi.waitFor(async () => expect((await request('state')).items[0].totalBytes).toBe(100));
+  const partial = (await request('state')).items[0];
+  expect(partial.totalBytesEstimated).toBe(false);
+  expect(partial.progress).toBe(.5);
+  expect(partial.secondsRemaining).toBeGreaterThan(0);
+  response!.end(Buffer.alloc(50));
+  const complete = await settled();
+  expect(complete).toMatchObject({ totalBytes: 100, progress: 1, totalBytesEstimated: false });
+  expect(complete.secondsRemaining).toBeUndefined();
+  expect(requests).toBe(1);
 });

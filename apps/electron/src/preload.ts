@@ -23,6 +23,7 @@ const electronApi = {
   },
   downloads: {
     state: () => ipcRenderer.invoke('downloads:request', 'state'),
+    setConcurrency: (value: 8 | 12) => ipcRenderer.invoke('downloads:request', 'concurrency', value),
     chooseDirectory: () => ipcRenderer.invoke('downloads:request', 'directory'),
     enqueue: (media: unknown, episode: unknown, source: unknown, options?: unknown) => ipcRenderer.invoke('downloads:request', 'enqueue', media, episode, source, options),
     pause: (id: string) => ipcRenderer.invoke('downloads:request', 'pause', id),

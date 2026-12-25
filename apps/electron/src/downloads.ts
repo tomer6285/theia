@@ -8,6 +8,8 @@ import { pipeline } from 'node:stream/promises';
 import type { DownloadItem, DownloadSnapshot, DownloadOptions, MediaItem, Episode, StreamSource } from '../../../packages/core/src';
 import { downloadInParallel, hlsAttributes, matchesDownloadLanguage, selectDownloadMaster } from './download-hls';
 
+import { DownloadProgress, type DownloadResource } from './download-progress';
+
 export let desktopOffline = false;
 
 /** Downloads own their directories; renderer input never selects a file to read or delete. */
@@ -16,6 +18,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   let state: DownloadSnapshot = { directory: path.join(app.getPath('downloads'), 'Theia'), offline: false, items: [] };
   try { state = JSON.parse(await fs.readFile(manifest, 'utf8')); }
   catch (error: any) { if (error.code !== 'ENOENT') throw error; }
+  state.concurrency = state.concurrency === 12 ? 12 : 8;
   const token = randomBytes(32).toString('hex');
   desktopOffline = state.offline;
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
@@ -27,6 +30,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   for (const item of state.items) {
     item.bytesPerSecond = 0;
     item.transferPhase = undefined;
+    item.secondsRemaining = undefined;
     if (item.status === 'downloading') item.status = 'queued';
   }
   let writes = Promise.resolve();
@@ -88,13 +92,22 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
         const controller = new AbortController(); active = { id: item.id, controller };
         const transferController = new AbortController();
         const signal = AbortSignal.any([controller.signal, transferController.signal]);
+        const concurrency = state.concurrency === 12 ? 12 : 8;
+        const forecast = new DownloadProgress();
+        const publishProgress = () => {
+          item.totalBytes = undefined; item.totalBytesEstimated = undefined;
+          item.progress = undefined; item.secondsRemaining = undefined;
+          Object.assign(item, forecast.snapshot(item.bytes, item.bytesPerSecond ?? 0));
+        };
         let sampledBytes = 0, sampledAt = Date.now();
+        publishProgress();
         item.bytesPerSecond = 0;
         item.transferPhase = 'video';
         const progress = setInterval(() => {
           const now = Date.now();
           item.bytesPerSecond = (item.bytes - sampledBytes) * 1000 / Math.max(1, now - sampledAt);
           sampledBytes = item.bytes; sampledAt = now;
+          publishProgress();
           getWindow()?.webContents.send('downloads:changed');
         }, 500);
         item.status = 'downloading'; item.bytes = 0; item.error = undefined;
@@ -105,14 +118,17 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
           await fs.mkdir(folder, { recursive: true });
           let count = 0;
           const received = (bytes: number) => { item.bytes += bytes; };
-          const save = async (url: string, extension = 'bin') => {
+          const save = async (url: string, extension = 'bin', resource?: DownloadResource) => {
             const name = `${count++}.${extension}`;
             const response = await remote(url, item.source.headers, signal);
+            const length = Number(response.headers.get('content-length'));
+            if (resource && response.headers.has('content-length') && !response.headers.has('content-encoding') && Number.isFinite(length) && length >= 0) resource.bytes = length;
             if (!response.body) throw new Error('Empty download');
             const body = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream);
-            body.on('data', chunk => received(chunk.length));
+            body.on('data', chunk => { received(chunk.length); if (resource) resource.received += chunk.length; });
             await pipeline(body, createWriteStream(path.join(folder, name + '.part')), { signal });
             await fs.rename(path.join(folder, name + '.part'), path.join(folder, name));
+            if (resource) { resource.bytes = resource.received; resource.done = true; publishProgress(); }
             return name;
           };
           // Keep segments encrypted. The existing HLS player reads identity keys locally.
@@ -138,6 +154,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
               await fs.writeFile(path.join(folder, name), data, { mode: 0o600 });
               keys.set(url, name);
               item.bytes += data.length;
+              forecast.overheadBytes += data.length;
             }
             return line.replace(`URI=${uri}`, `URI="${name}"`);
           };
@@ -147,8 +164,9 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
             sampledBytes = item.bytes; sampledAt = Date.now(); item.bytesPerSecond = 0;
             getWindow()?.webContents.send('downloads:changed');
           };
-          const playlist = async (url: string, depth = 0, phase: NonNullable<DownloadItem['transferPhase']> = 'video'): Promise<string> => {
-            setPhase(phase);
+          const finalizers: (() => Promise<void>)[] = [];
+          const groups: { phase: NonNullable<DownloadItem['transferPhase']>; jobs: (() => Promise<void>)[] }[] = [];
+          const playlist = async (url: string, depth = 0, phase: NonNullable<DownloadItem['transferPhase']> = 'video', bandwidth = 0): Promise<string> => {
             if (depth > 5) throw new Error('Playlist nesting too deep');
             const response = await remote(url, item.source.headers, signal);
             const text = await response.text();
@@ -172,7 +190,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
                   continue;
                 }
                 if (line && !line.startsWith('#')) {
-                  lines[index] = await playlist(new URL(line.trim(), response.url).href, depth + 1, phase);
+                  lines[index] = await playlist(new URL(line.trim(), response.url).href, depth + 1, phase, selection.bandwidth);
                 } else {
                   let rewritten = line;
                   const type = line.startsWith('#EXT-X-MEDIA:') ? hlsAttributes(line).get('TYPE') : undefined;
@@ -193,53 +211,79 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
             const jobs: (() => Promise<void>)[] = [];
             // Rewrite key tags in order. Media jobs may finish in any order, but
             // each result is written back to its original playlist line.
+            let duration = 1, bitRate = bandwidth;
             for (let index = 0; index < lines.length; index++) {
               const line = lines[index];
+              if (line.startsWith('#EXT-X-BITRATE:')) bitRate = Number.parseFloat(line.slice(15)) * 1000 || bandwidth;
+              if (line.startsWith('#EXTINF:')) duration = Number.parseFloat(line.slice(8)) || 1;
               if (line && !line.startsWith('#')) {
-                jobs.push(async () => { lines[index] = await save(new URL(line.trim(), response.url).href); });
+                const resource = forecast.add(phase, duration, duration * bitRate / 8);
+                jobs.push(async () => { lines[index] = await save(new URL(line.trim(), response.url).href, 'bin', resource); });
               } else if (line.startsWith('#EXT-X-KEY:')) {
                 lines[index] = await localKey(line, response.url);
               } else if (line.includes('URI="')) {
+                const resource = forecast.add(phase);
                 jobs.push(async () => {
                   let rewritten = line;
                   for (const match of line.matchAll(/URI="([^"]+)"/g)) {
-                    rewritten = rewritten.replace(match[0], `URI="${await save(new URL(match[1], response.url).href)}"`);
+                    rewritten = rewritten.replace(match[0], `URI="${await save(new URL(match[1], response.url).href, 'bin', resource)}"`);
                   }
                   lines[index] = rewritten;
                 });
               }
             }
-            await downloadInParallel(jobs, signal, () => transferController.abort());
             const name = `${count++}.m3u8`;
-            await fs.writeFile(path.join(folder, name), lines.join('\n'));
+            groups.push({ phase, jobs });
+            finalizers.push(async () => { await fs.writeFile(path.join(folder, name), lines.join('\n')); });
             return name;
           };
-          item.entry = item.source.format === 'hls' ? await playlist(item.source.url) : await save(item.source.url, 'mp4');
-          const subtitles = [];
+          if (item.source.format === 'hls') item.entry = await playlist(item.source.url);
+          else {
+            const resource = forecast.add('video');
+            groups.push({ phase: 'video', jobs: [async () => { item.entry = await save(item.source.url, 'mp4', resource); }] });
+          }
+          const subtitles: NonNullable<StreamSource['subtitles']> = [];
           const tracks = item.source.subtitles ?? [];
           const subtitleLanguages = item.options?.subtitleLanguages;
           const selectedTracks = subtitleLanguages === undefined ? tracks : tracks.filter(track =>
             subtitleLanguages.some(preferred => matchesDownloadLanguage(track.language, preferred)));
-          if (selectedTracks.length) setPhase('subtitles');
-          for (const track of selectedTracks) subtitles.push({ ...track, url: await save(track.url, track.format) });
-          if (item.media.poster) {
-            setPhase('artwork');
-            try { item.posterFile = await save(item.media.poster, 'jpg'); } catch { /* Artwork is optional. */ }
+          for (const track of selectedTracks) {
+            const resource = forecast.add('subtitles');
+            groups.push({ phase: 'subtitles', jobs: [async () => {
+              subtitles.push({ ...track, url: await save(track.url, track.format, resource) });
+            }] });
           }
+          if (item.media.poster) {
+            const resource = forecast.add('artwork');
+            groups.push({ phase: 'artwork', jobs: [async () => {
+              try { item.posterFile = await save(item.media.poster!, 'jpg', resource); }
+              catch { resource.bytes = resource.received; resource.done = true; }
+            }] });
+          }
+          forecast.ready = true; publishProgress();
+          for (const group of groups) {
+            setPhase(group.phase);
+            await downloadInParallel(group.jobs, signal, () => transferController.abort(), concurrency);
+          }
+          for (const finalize of finalizers) await finalize();
           if (controller.signal.aborted) throw new Error('Download paused');
           item.source = { ...item.source, subtitles };
           item.status = 'completed';
+          item.totalBytes = item.bytes; item.totalBytesEstimated = false; item.progress = 1;
         } catch (error) {
           item.status = controller.signal.aborted ? 'paused' : 'failed';
           item.error = error instanceof Error ? error.message : 'Download failed';
-        } finally { clearInterval(progress); item.bytesPerSecond = 0; item.transferPhase = undefined; active = undefined; await changed(); }
+        } finally { clearInterval(progress); item.bytesPerSecond = 0; item.transferPhase = undefined; item.secondsRemaining = undefined; active = undefined; await changed(); }
       }
     } finally { running = false; }
   };
   ipcMain.handle('downloads:request', async (event, action: string, ...args: any[]) => {
     if (event.sender !== getWindow()?.webContents || event.senderFrame !== event.sender.mainFrame || !(event.senderFrame.url.split(/[?#]/)[0] === trustedUrl || (!app.isPackaged && new URL(event.senderFrame.url).origin === 'http://localhost:3000'))) throw new Error('Untrusted download request');
     if (action === 'state') return { ...state, items: state.items.map(item => ({ ...item, media: { ...item.media, poster: item.status === 'completed' && item.posterFile ? `${base}/${item.id}/${item.posterFile}` : undefined } })) };
-    if (action === 'directory') {
+    if (action === 'concurrency') {
+      if (args[0] !== 8 && args[0] !== 12) throw new Error('Concurrent requests must be 8 or 12');
+      state.concurrency = args[0]; await changed();
+    } else if (action === 'directory') {
       const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] });
       if (!result.canceled) {
         await fs.access(result.filePaths[0], 2);

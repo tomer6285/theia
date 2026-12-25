@@ -10,6 +10,10 @@ export interface DownloadOptions {
 export interface DownloadItem {
   options?: DownloadOptions;
   bytesPerSecond?: number;
+  totalBytes?: number;
+  totalBytesEstimated?: boolean;
+  progress?: number;
+  secondsRemaining?: number;
   transferPhase?: 'video' | 'audio' | 'subtitles' | 'artwork';
   id: string;
   media: MediaItem;
@@ -22,9 +26,10 @@ export interface DownloadItem {
   entry?: string;
   posterFile?: string;
 }
-export interface DownloadSnapshot { directory: string; offline: boolean; items: DownloadItem[]; }
+export interface DownloadSnapshot { directory: string; offline: boolean; items: DownloadItem[]; concurrency?: 8 | 12; }
 export interface DownloadsApi {
   state(): Promise<DownloadSnapshot>;
+  setConcurrency(value: 8 | 12): Promise<void>;
   chooseDirectory(): Promise<void>;
   enqueue(media: MediaItem, episode: Episode | undefined, source: StreamSource, options?: DownloadOptions): Promise<void>;
   pause(id: string): Promise<void>;
