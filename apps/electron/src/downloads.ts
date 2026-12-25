@@ -13,10 +13,12 @@ import { DownloadProgress, type DownloadResource } from './download-progress';
 import { DownloadCheckpoint, downloadResourceName } from './download-resume';
 import { DownloadHttpError, retryDownload } from './download-retry';
 
+import { assetFolder, stagingFolder, localDownloadFile, finishedDownloadFile, finalizeDownload } from './download-finalize';
+
 export let desktopOffline = false;
 
 /** Downloads own their directories; renderer input never selects a file to read or delete. */
-export async function startDownloads(getWindow: () => BrowserWindow | null, trustedUrl: string) {
+export async function startDownloads(getWindow: () => BrowserWindow | null, trustedUrl: string, publish: (input: Parameters<typeof finalizeDownload>[0]) => Promise<Awaited<ReturnType<typeof finalizeDownload>> | undefined> = finalizeDownload) {
   const manifest = path.join(app.getPath('userData'), 'downloads.json');
   let state: DownloadSnapshot = { directory: path.join(app.getPath('downloads'), 'Theia'), offline: false, items: [] };
   try { state = JSON.parse(await fs.readFile(manifest, 'utf8')); }
@@ -47,14 +49,19 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
     return writes;
   };
   let active: { id: string; controller: AbortController } | undefined;
-  let running = false;
+  let running = false, closed = false;
+  let runningWork: Promise<void> | undefined;
+  const attemptedMigration = new Set<string>();
+  const userData = app.getPath('userData');
   const server = createServer(async (req, res) => {
     try {
       const parts = new URL(req.url || '/', 'http://localhost').pathname.split('/');
       const item = state.items.find(i => i.id === parts[2] && i.status === 'completed');
       const name = parts[3];
       if (parts[1] !== token || !item || !name || !/^[a-zA-Z0-9.-]+$/.test(name) || parts.length !== 4) { res.writeHead(404).end(); return; }
-      const file = path.join(item.directory, item.id, name);
+      const file = item.file
+        ? name === 'media.mp4' ? finishedDownloadFile(item) : localDownloadFile(assetFolder(userData, item.id), name)
+        : localDownloadFile(item.storageVersion === 2 ? stagingFolder(userData, item.id) : path.join(item.directory, item.id), name);
       const stat = await fs.stat(file);
       const mime = name.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : name.endsWith('.vtt') ? 'text/vtt' : name.endsWith('.mp4') ? 'video/mp4' : 'application/octet-stream';
       const headers = { 'Access-Control-Allow-Origin': '*', 'Accept-Ranges': 'bytes', 'Content-Type': mime };
@@ -88,13 +95,16 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
     }
     return response;
   };
-  const run = async () => {
-    if (running || state.offline) return;
+  const processQueue = async () => {
+    if (running || closed) return;
     running = true;
     try {
-      while (!state.offline) {
-        const item = state.items.find(i => i.status === 'queued');
+      while (!closed) {
+        const item = (!state.offline ? state.items.find(i => i.status === 'queued') : undefined)
+          ?? state.items.find(i => i.status === 'completed' && !i.file && i.storageVersion !== 2 && !attemptedMigration.has(i.id));
         if (!item) break;
+        const migrating = item.status === 'completed';
+        if (migrating) attemptedMigration.add(item.id);
         const controller = new AbortController(); active = { id: item.id, controller };
         const transferController = new AbortController();
         const signal = AbortSignal.any([controller.signal, transferController.signal]);
@@ -116,11 +126,42 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
           publishProgress();
           getWindow()?.webContents.send('downloads:changed');
         }, 500);
-        item.status = 'downloading'; item.bytes = 0; item.error = undefined;
+        item.status = 'downloading'; if (!migrating) item.bytes = 0; item.error = undefined;
+        const finish = async (folder: string, entry: string, subtitles: NonNullable<StreamSource['subtitles']>, fingerprint?: string) => {
+          item.transferPhase = 'finalizing'; item.secondsRemaining = undefined; item.bytesPerSecond = 0;
+          clearInterval(progress);
+          getWindow()?.webContents.send('downloads:changed');
+          const result = await publish({ item, folder, entry, subtitles, posterFile: item.posterFile, userData, signal, fingerprint });
+          if (result) {
+            item.file = result.file; item.offlineSubtitles = result.subtitles; item.posterFile = result.posterFile;
+            item.bytes = result.bytes; item.entry = 'media.mp4';
+          } else item.source = { ...item.source, subtitles };
+          item.storageVersion = 2;
+          item.status = 'completed';
+          item.totalBytes = item.bytes; item.totalBytesEstimated = false; item.progress = 1;
+          await changed();
+          if (result) {
+            // Publish and persist first; a cleanup failure never discards a playable download.
+            try {
+              await fs.rm(folder, { recursive: true, force: true });
+              await fs.rm(path.join(item.directory, item.id), { recursive: true, force: true });
+            } catch { item.error = 'Video saved. Some temporary files could not be removed.'; }
+          }
+        };
         try {
           await changed();
-          const folder = path.join(item.directory, item.id);
-          await fs.mkdir(folder, { recursive: true });
+          const folder = stagingFolder(userData, item.id);
+          try { await fs.access(folder); }
+          catch {
+            const legacy = path.join(item.directory, item.id);
+            try { await fs.cp(legacy, folder, { recursive: true, errorOnExist: true, force: false }); }
+            catch (error: any) { if (error.code !== 'ENOENT') throw error; await fs.mkdir(folder, { recursive: true }); }
+          }
+          if (migrating) {
+            await finish(folder, item.entry!, item.source.subtitles ?? []);
+            continue;
+          }
+          item.storageVersion = 2;
           let count = 0;
           const planHash = createHash('sha256').update(JSON.stringify([item.source.url, item.source.headers, item.options]));
           const resourceFiles = new Map<string, DownloadResource>();
@@ -300,7 +341,8 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
             }] });
           }
           planHash.update(JSON.stringify([...resourceFiles.keys()]));
-          checkpoint = await DownloadCheckpoint.open(folder, planHash.digest('hex'));
+          const fingerprint = planHash.digest('hex');
+          checkpoint = await DownloadCheckpoint.open(folder, fingerprint);
           for (const [name, resource] of resourceFiles) {
             const size = await checkpoint.size(name);
             if (size !== undefined) {
@@ -319,20 +361,22 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
           updatePhase();
           await downloadInParallel(interleaveDownloadJobs(shared), signal, () => transferController.abort(), concurrency);
           for (const finalize of finalizers) await finalize();
-          const keep = new Set([...resourceFiles.keys(), ...metadataFiles, ...keys.values(), '.resume.json']);
+          const keep = new Set([...resourceFiles.keys(), ...metadataFiles, ...keys.values(), '.resume.json', '.published.json']);
           for (const file of await fs.readdir(folder)) {
             if (!keep.has(file) && !(await fs.lstat(path.join(folder, file))).isDirectory()) await fs.rm(path.join(folder, file), { force: true });
           }
           if (controller.signal.aborted) throw new Error('Download paused');
-          item.source = { ...item.source, subtitles };
-          item.status = 'completed';
-          item.totalBytes = item.bytes; item.totalBytesEstimated = false; item.progress = 1;
+          await finish(folder, item.entry!, subtitles, fingerprint);
         } catch (error) {
-          item.status = controller.signal.aborted ? 'paused' : 'failed';
+          item.status = migrating ? 'completed' : controller.signal.aborted ? 'paused' : 'failed';
           item.error = error instanceof Error ? error.message : 'Download failed';
         } finally { clearInterval(progress); item.bytesPerSecond = 0; item.transferPhase = undefined; item.secondsRemaining = undefined; active = undefined; await changed(); }
       }
     } finally { running = false; }
+  };
+  const run = () => {
+    if (!runningWork) runningWork = processQueue().finally(() => { runningWork = undefined; });
+    return runningWork;
   };
   ipcMain.handle('downloads:request', async (event, action: string, ...args: any[]) => {
     if (event.sender !== getWindow()?.webContents || event.senderFrame !== event.sender.mainFrame || !(event.senderFrame.url.split(/[?#]/)[0] === trustedUrl || (!app.isPackaged && new URL(event.senderFrame.url).origin === 'http://localhost:3000'))) throw new Error('Untrusted download request');
@@ -370,9 +414,9 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
       if (!item) throw new Error('Download not found');
       if (action === 'playback') {
         if (item.status !== 'completed') throw new Error('Download is not complete');
-        await fs.access(path.join(item.directory, item.id, item.entry!));
-        return { ...item.source, id: item.id, provider: 'download', name: 'Downloaded', url: `${base}/${item.id}/${item.entry}`, headers: undefined, requiresProxy: false,
-          subtitles: item.source.subtitles?.map(t => ({ ...t, url: `${base}/${item.id}/${t.url}` })) };
+        await fs.access(item.file ? finishedDownloadFile(item) : path.join(item.storageVersion === 2 ? stagingFolder(userData, item.id) : path.join(item.directory, item.id), item.entry!));
+        return { ...item.source, format: item.file ? 'mp4' : item.source.format, id: item.id, provider: 'download', name: 'Downloaded', url: `${base}/${item.id}/${item.entry}`, headers: undefined, requiresProxy: false,
+          subtitles: (item.file ? item.offlineSubtitles : item.source.subtitles)?.map(t => ({ ...t, url: `${base}/${item.id}/${t.url}` })) };
       }
       if (action === 'pause') {
         if (active?.id === item.id) active.controller.abort();
@@ -380,12 +424,26 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
         await changed(); return;
       }
       if (active?.id === item.id) throw new Error('Wait for the download to stop before retrying or deleting it');
-      if (action === 'remove') { await fs.rm(path.join(item.directory, item.id), { recursive: true, force: true }); state.items = state.items.filter(i => i !== item); }
-      else if (action === 'retry' && item.status !== 'completed') { item.status = 'queued'; }
+      if (action === 'remove') {
+        if (item.file) await fs.rm(finishedDownloadFile(item), { force: true });
+        await fs.rm(stagingFolder(userData, item.id), { recursive: true, force: true });
+        await fs.rm(assetFolder(userData, item.id), { recursive: true, force: true });
+        await fs.rm(path.join(item.directory, item.id), { recursive: true, force: true });
+        state.items = state.items.filter(i => i !== item); }
+      else if (action === 'retry' && !item.file) {
+        if (item.status === 'completed') { attemptedMigration.delete(item.id); item.error = undefined; }
+        else item.status = 'queued';
+      }
       else throw new Error('Unknown download action');
       await changed(); void run().catch(error => console.error('Download queue failed:', error));
     }
   });
   void run().catch(error => console.error('Download queue failed:', error));
-  return () => { active?.controller.abort(); server.close(); server.closeAllConnections(); };
+  return async () => {
+    closed = true;
+    active?.controller.abort();
+    server.close(); server.closeAllConnections();
+    await runningWork?.catch(() => {});
+    await writes.catch(() => {});
+  };
 }

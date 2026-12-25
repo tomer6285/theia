@@ -1,0 +1,203 @@
+{
+  "base": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1",
+  "assets": {
+    "darwin-x64": [
+      {
+        "name": "ffmpeg-darwin-x64.gz",
+        "output": "ffmpeg",
+        "sha256": "ebdddc936f61e14049a2d4b549a412b8a40deeff6540e58a9f2a2da9e6b18894"
+      },
+      {
+        "name": "ffprobe-darwin-x64.gz",
+        "output": "ffprobe",
+        "sha256": "fa3add0ce901f7241abe0dfc0155d958fc834aca3f8ce61f87cc712ae669c1e0"
+      },
+      {
+        "name": "darwin-x64.LICENSE",
+        "output": "darwin-x64.LICENSE",
+        "sha256": "2e1d16c72fd74e12063776371da757322f8b77589386532f4fd8634bde7de1af"
+      },
+      {
+        "name": "darwin-x64.README",
+        "output": "darwin-x64.README",
+        "sha256": "e88a0325f8e5b75210355e37341824f074d3cd82def2125be54c914b62848a36"
+      },
+      {
+        "name": "darwin-arm64.LICENSE",
+        "output": "darwin-arm64.LICENSE",
+        "sha256": "cb48bf09a11f5fb576cddb0431c8f5ed0a60157a9ec942adffc13907cbe083f2"
+      },
+      {
+        "name": "darwin-arm64.README",
+        "output": "darwin-arm64.README",
+        "sha256": "05ba4b92c96605434b1aaae3eedf5a2c280c9607bf78ffca9a5b536d9af2dc6a"
+      }
+    ],
+    "darwin-arm64": [
+      {
+        "name": "ffmpeg-darwin-arm64.gz",
+        "output": "ffmpeg",
+        "sha256": "a90e3db6a3fd35f6074b013f948b1aa45b31c6375489d39e572bea3f18336584"
+      },
+      {
+        "name": "ffprobe-darwin-arm64.gz",
+        "output": "ffprobe",
+        "sha256": "bb2db6f5d8cef919da12fbf592119a987202a8c060a886f3cab091f9cab90b64"
+      },
+      {
+        "name": "darwin-x64.LICENSE",
+        "output": "darwin-x64.LICENSE",
+        "sha256": "2e1d16c72fd74e12063776371da757322f8b77589386532f4fd8634bde7de1af"
+      },
+      {
+        "name": "darwin-x64.README",
+        "output": "darwin-x64.README",
+        "sha256": "e88a0325f8e5b75210355e37341824f074d3cd82def2125be54c914b62848a36"
+      },
+      {
+        "name": "darwin-arm64.LICENSE",
+        "output": "darwin-arm64.LICENSE",
+        "sha256": "cb48bf09a11f5fb576cddb0431c8f5ed0a60157a9ec942adffc13907cbe083f2"
+      },
+      {
+        "name": "darwin-arm64.README",
+        "output": "darwin-arm64.README",
+        "sha256": "05ba4b92c96605434b1aaae3eedf5a2c280c9607bf78ffca9a5b536d9af2dc6a"
+      }
+    ],
+    "linux-x64": [],
+    "linux-arm64": [],
+    "win32-x64": [
+      {
+        "name": "ffmpeg-win32-x64.gz",
+        "output": "ffmpeg.exe",
+        "sha256": "04e1307997530f9cf2fe35cba2ca7e8875ca91da02f89d6c7243df819c94ad00"
+      },
+      {
+        "name": "ffprobe-win32-x64.gz",
+        "output": "ffprobe.exe",
+        "sha256": "3a7e2dc003dc2cd1472827e4c7c4f056ae1ae0ae7c5bbc580c99b49827351ba4"
+      },
+      {
+        "name": "win32-x64.LICENSE",
+        "output": "ffmpeg.LICENSE",
+        "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+      },
+      {
+        "name": "win32-x64.README",
+        "output": "ffmpeg.README",
+        "sha256": "a636a7183c58006351acbaf35303c0ed85c6e1320fd4e80de453ba6157de6311"
+      }
+    ]
+  },
+  "archives": {
+    "linux-x64": [
+      {
+        "url": "https://registry.npmjs.org/@seankit/ffmpeg-linux-x64/-/ffmpeg-linux-x64-9.0.2.tgz",
+        "sha512": "aNMGg6wt+Fj4KMZfIGbUe0EzJlBq1kD8JZdt4OaqFfEL/s7N93Dnsir+gwOkgjw108EhLbRtW5IxaOSeXJDssQ==",
+        "files": [
+          {
+            "entry": "package/bin/ffmpeg",
+            "output": "ffmpeg",
+            "sha256": "384742b75419584d065bbf372613f9f7e8ccf22525b421c16a2ee679a78ee748"
+          },
+          {
+            "entry": "package/LICENSE",
+            "output": "ffmpeg.LICENSE",
+            "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+          },
+          {
+            "entry": "package/BUILDINFO.json",
+            "output": "ffmpeg.BUILDINFO.json",
+            "sha256": "1dd5cebeaf7431fef88582da3f3e70a3de597059b9286b9c61a90f1dd4b77a1e"
+          },
+          {
+            "entry": "package/README.md",
+            "output": "ffmpeg.README",
+            "sha256": "036fa6ba4518419eafc0be7d12f4c8ae9213ad55196c0179f3c4266d508d31db"
+          }
+        ]
+      },
+      {
+        "url": "https://registry.npmjs.org/@seankit/ffprobe-linux-x64/-/ffprobe-linux-x64-9.0.2.tgz",
+        "sha512": "isieiFAUC86jw3zAENXl1dbC6OtIKsyAFfQmMoT7WxILiz+zoDTkdZaQUT+ALInQZvkjn+2w5CK6SU4Be6cedw==",
+        "files": [
+          {
+            "entry": "package/bin/ffprobe",
+            "output": "ffprobe",
+            "sha256": "ae9051af68f52e7ad5706b442577689c74c02da618ca1590caf1ac7199f2931c"
+          },
+          {
+            "entry": "package/LICENSE",
+            "output": "ffprobe.LICENSE",
+            "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+          },
+          {
+            "entry": "package/BUILDINFO.json",
+            "output": "ffprobe.BUILDINFO.json",
+            "sha256": "ec38b6b26b7c0e6346ee96632445b8c7f67f5a6aa76aad70b045c577a7b3c4a7"
+          },
+          {
+            "entry": "package/README.md",
+            "output": "ffprobe.README",
+            "sha256": "a23f6ba4ac4415d8200ba53417563851ba94f4344758163e705750292b1451d3"
+          }
+        ]
+      }
+    ],
+    "linux-arm64": [
+      {
+        "url": "https://registry.npmjs.org/@seankit/ffmpeg-linux-arm64/-/ffmpeg-linux-arm64-9.0.2.tgz",
+        "sha512": "NoYYc+lLCrs7w7Ii6Vh2QTRGzwmp6iqjtcxJnEdTs1eKwt+uwS9yNQ0KqRApnCfIqWY7kOtKH51T3Xr0DlEA2g==",
+        "files": [
+          {
+            "entry": "package/bin/ffmpeg",
+            "output": "ffmpeg",
+            "sha256": "091fe4df4902fedd20f4d5accab14d02947a531d14d789cc7e8f18b0a808e6d1"
+          },
+          {
+            "entry": "package/LICENSE",
+            "output": "ffmpeg.LICENSE",
+            "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+          },
+          {
+            "entry": "package/BUILDINFO.json",
+            "output": "ffmpeg.BUILDINFO.json",
+            "sha256": "1b9aa5e25adde353d8fc1fc17bb3ffaf3a296828ece06f7f10b5116e956873e7"
+          },
+          {
+            "entry": "package/README.md",
+            "output": "ffmpeg.README",
+            "sha256": "d368a370eb6f979eead39bcd407e3d92bb49a477467fcbd021e51206e4ac47c3"
+          }
+        ]
+      },
+      {
+        "url": "https://registry.npmjs.org/@seankit/ffprobe-linux-arm64/-/ffprobe-linux-arm64-9.0.2.tgz",
+        "sha512": "+Nl0ixV3DsZcCQgAoVM2Ksn0B9GCtvT68BddaIishQM28DIPLp5qkj/vs0OPD/m6T8dU+/QBVFweMDPh85wO8Q==",
+        "files": [
+          {
+            "entry": "package/bin/ffprobe",
+            "output": "ffprobe",
+            "sha256": "8e967d51f1e9e7d1c84423417e68625d267128c5014e0c20ae470f53506631ef"
+          },
+          {
+            "entry": "package/LICENSE",
+            "output": "ffprobe.LICENSE",
+            "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+          },
+          {
+            "entry": "package/BUILDINFO.json",
+            "output": "ffprobe.BUILDINFO.json",
+            "sha256": "241614088ed18eb77d569c7a038103af6260a683c1d70586e04abc26852e6512"
+          },
+          {
+            "entry": "package/README.md",
+            "output": "ffprobe.README",
+            "sha256": "99a125ee80a604bcc4fcb94043fd53b0e8b22d6e6143ebb0cb6703dfeaaf1fa5"
+          }
+        ]
+      }
+    ]
+  }
+}

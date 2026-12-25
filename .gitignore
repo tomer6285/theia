@@ -38,3 +38,6 @@ pnpm-debug.log*
 Thumbs.db
 
 release.sh
+
+# Prepared per-platform media tools (downloaded with pinned checksums).
+apps/electron/native/media-tools/

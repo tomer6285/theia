@@ -7,7 +7,7 @@
   "private": true,
   "main": "./dist/apps/electron/src/main.js",
   "scripts": {
-    "build": "tsc",
+    "build": "node scripts/prepare-media-tools.cjs && tsc",
     "typecheck": "tsc --noEmit",
     "start": "electron .",
     "dist": "electron-builder",
@@ -86,7 +86,11 @@
         {
           "from": "native/sparkle-update-helper/build",
           "to": ".",
-          "filter": ["sparkle-update-helper", "sparkle.app/**/*", "Sparkle-LICENSE.txt"]
+          "filter": [
+            "sparkle-update-helper",
+            "sparkle.app/**/*",
+            "Sparkle-LICENSE.txt"
+          ]
         }
       ],
       "target": [
@@ -99,14 +103,20 @@
           ]
         }
       ],
-      "category": "public.app-category.entertainment"
+      "category": "public.app-category.entertainment",
+      "binaries": [
+        "Contents/Resources/media-tools/ffmpeg",
+        "Contents/Resources/media-tools/ffprobe"
+      ]
     },
     "win": {
       "extraResources": [
         {
           "from": "native/nsis-update-helper",
           "to": ".",
-          "filter": ["nsis-update-helper.exe"]
+          "filter": [
+            "nsis-update-helper.exe"
+          ]
         }
       ],
       "target": [
@@ -130,6 +140,8 @@
           "**/*"
         ]
       }
-    ]
+    ],
+    "beforePack": "scripts/prepare-media-tools.cjs",
+    "afterPack": "scripts/copy-media-tools.cjs"
   }
 }

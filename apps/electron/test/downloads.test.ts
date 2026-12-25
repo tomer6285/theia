@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
 import { downloadResourceName } from '../src/download-resume';
 import { startDownloads } from '../src/downloads';
 
-let root: string, close: (() => void) | undefined, origin: string, server: Server;
+let root: string, close: (() => Promise<void>) | undefined, origin: string, server: Server;
 const contents: any = { send: vi.fn(), mainFrame: { url: 'file:///app/index.html' } };
 const event = { sender: contents, senderFrame: contents.mainFrame };
 const request = (action: string, ...args: any[]) => mock.handler(event, action, ...args);
@@ -55,10 +55,10 @@ beforeEach(async () => {
   });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const addr = server.address() as any; origin = `http://127.0.0.1:${addr.port}`;
-  close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html');
+  close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html', async () => undefined);
 });
 afterEach(async () => {
-  close?.();
+  await close?.();
   const stopped = new Promise<void>(resolve => server.close(() => resolve()));
   server.closeAllConnections();
   await stopped;
@@ -81,8 +81,8 @@ describe('desktop downloads', () => {
     await request('offline', true);
     await expect(request('enqueue', media, undefined, { format: 'mp4', url: origin + '/video.mp4' })).rejects.toThrow('offline');
     expect(JSON.parse(await readFile(path.join(root, 'downloads.json'), 'utf8')).offline).toBe(true);
-    close!();
-    close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html');
+    await close!();
+    close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html', async () => undefined);
     stream = await request('playback', item.id);
     expect(await (await fetch(stream.url)).text()).toBe('0123456789');
     const callback = vi.fn(); mock.filter({ url: 'https://example.org' }, callback);
@@ -153,9 +153,9 @@ it.each([8, 12, 16] as const)('fetches %i segments concurrently and preserves pl
   [...waiting].reverse().forEach(([index, res]) => res.end('segment ' + index));
   const item = await settled();
   expect(maximum).toBe(concurrency);
-  const playlist = await readFile(path.join(item.directory, item.id, item.entry), 'utf8');
+  const playlist = await readFile(path.join(root, 'download-staging', item.id, item.entry), 'utf8');
   const files = playlist.split('\n').filter(line => line.endsWith('.bin'));
-  expect(await Promise.all(files.map(file => readFile(path.join(item.directory, item.id, file), 'utf8'))))
+  expect(await Promise.all(files.map(file => readFile(path.join(root, 'download-staging', item.id, file), 'utf8'))))
     .toEqual(Array.from({ length: 24 }, (_, i) => 'segment ' + i));
 });
 
@@ -274,8 +274,8 @@ it.each([12, 16])('defaults to eight requests, validates the setting, and persis
   await expect(request('concurrency', '12')).rejects.toThrow('must be 8, 12, or 16');
   await request('concurrency', concurrency);
   expect(JSON.parse(await readFile(path.join(root, 'downloads.json'), 'utf8')).concurrency).toBe(concurrency);
-  close!();
-  close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html');
+  await close!();
+  close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html', async () => undefined);
   expect((await request('state')).concurrency).toBe(concurrency);
 });
 
@@ -319,7 +319,7 @@ it.each(['same session', 'app restart', 'truncated cache', 'changed playlist'])(
   });
   await request('enqueue', media, episode, { format: 'hls', url: origin + '/resume.m3u8' });
   const id = (await request('state')).items[0].id;
-  const folder = path.join(root, 'Theia', id);
+  const folder = path.join(root, 'download-staging', id);
   await vi.waitFor(async () => {
     const checkpoint = JSON.parse(await readFile(path.join(folder, '.resume.json'), 'utf8'));
     expect(Object.keys(checkpoint.files).length).toBe(4);
@@ -328,8 +328,8 @@ it.each(['same session', 'app restart', 'truncated cache', 'changed playlist'])(
   await settled('paused');
   if (mode === 'app restart') {
     await vi.waitFor(async () => expect(JSON.parse(await readFile(path.join(root, 'downloads.json'), 'utf8')).items[0].status).toBe('paused'));
-    close!();
-    close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html');
+    await close!();
+    close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html', async () => undefined);
   }
   if (mode === 'truncated cache') await writeFile(path.join(folder, downloadResourceName(origin + '/segment-0', 'bin')), 'x');
   if (mode === 'changed playlist') version++;

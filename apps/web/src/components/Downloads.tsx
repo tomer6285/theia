@@ -48,7 +48,7 @@ export function DownloadSettings({ embedded = false }: { embedded?: boolean } = 
           {pending === 'directory' ? 'Choosing…' : 'Change'}
         </button>
       </div>
-      <p className={styles.help}>New downloads are saved here. Existing files stay in their current folder.</p>
+      <p className={styles.help}>Finished videos are organized here by title and season. Partial downloads stay in app storage. Folder changes apply to future downloads.</p>
     </div>
     <div className={styles.concurrencySetting}>
       <label className={styles.qualitySetting}>
@@ -138,6 +138,7 @@ export const downloadSpeed = (bytesPerSecond = 0) => {
 export const statusLabels = { completed: 'Ready to watch', downloading: 'Downloading', queued: 'Queued', paused: 'Paused', failed: 'Download failed' } as const;
 
 export const downloadStatus = (item: DownloadItem) => item.status !== 'downloading' ? statusLabels[item.status]
+  : item.transferPhase === 'finalizing' ? 'Finishing video'
   : item.transferPhase === 'mixed' ? 'Downloading tracks'
   : item.transferPhase === 'audio' ? 'Downloading audio'
   : item.transferPhase === 'subtitles' ? 'Downloading subtitles'
@@ -161,8 +162,8 @@ export function DownloadTransferProgress({ item }: { item: DownloadItem }) {
       aria-valuetext={progress === undefined ? 'Estimating progress' : `${item.totalBytesEstimated ? 'Approximately ' : ''}${Math.floor(progress * 100)} percent`} />}
     <div className={styles.transferMeta}>
       <span>{downloadSize(item.bytes)}{total && item.status !== 'completed' ? ` / ${item.totalBytesEstimated ? '~' : ''}${downloadSize(total)}` : ''}</span>
-      {running && <span>{downloadSpeed(item.bytesPerSecond)}</span>}
-      {running && <span>{remaining ?? 'Estimating time…'}</span>}
+      {running && item.transferPhase !== 'finalizing' && <span>{downloadSpeed(item.bytesPerSecond)}</span>}
+      {running && <span>{item.transferPhase === 'finalizing' ? 'Combining and checking files…' : remaining ?? 'Estimating time…'}</span>}
     </div>
     {showBar && total && item.totalBytesEstimated && <span className={styles.estimateNote}>Estimated total</span>}
   </div>;
@@ -219,8 +220,8 @@ export function DownloadsView({ onPlay, embedded = false }: { embedded?: boolean
           {['downloading', 'queued'].includes(item.status) && <button type="button" className={styles.button} onClick={() => action(() => api()!.pause(item.id))}>
             <Pause size={16} aria-hidden="true" />Pause
           </button>}
-          {['failed', 'paused'].includes(item.status) && <button type="button" className={styles.button} disabled={state.offline} onClick={() => action(() => api()!.retry(item.id))}>
-            <RotateCcw size={16} aria-hidden="true" />{item.status === 'paused' ? 'Resume' : 'Retry'}
+          {(['failed', 'paused'].includes(item.status) || (item.status === 'completed' && !item.file && item.error)) && <button type="button" className={styles.button} disabled={state.offline && item.status !== 'completed'} onClick={() => action(() => api()!.retry(item.id))}>
+            <RotateCcw size={16} aria-hidden="true" />{item.status === 'paused' ? 'Resume' : item.status === 'completed' ? 'Retry saving' : 'Retry'}
           </button>}
           <button type="button" className={`${styles.button} ${styles.deleteButton}`} aria-label={`Delete download: ${item.episode?.title || item.media.title}`} title="Delete download"
             disabled={item.status === 'downloading'} onClick={() => action(() => api()!.remove(item.id))}>

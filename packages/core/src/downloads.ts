@@ -8,13 +8,17 @@ export interface DownloadOptions {
 }
 
 export interface DownloadItem {
+  /** Finished video path relative to the chosen download directory. */
+  file?: string;
+  storageVersion?: 2;
+  offlineSubtitles?: import('./types').SubtitleTrack[];
   options?: DownloadOptions;
   bytesPerSecond?: number;
   totalBytes?: number;
   totalBytesEstimated?: boolean;
   progress?: number;
   secondsRemaining?: number;
-  transferPhase?: 'video' | 'audio' | 'subtitles' | 'artwork' | 'mixed';
+  transferPhase?: 'video' | 'audio' | 'subtitles' | 'artwork' | 'mixed' | 'finalizing';
   id: string;
   media: MediaItem;
   episode?: Episode;
