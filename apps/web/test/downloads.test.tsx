@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { DownloadButtons, DownloadSettings } from '../src/components/Downloads';
-import { providerManager } from '@theia/core';
+import { DownloadManager } from '../src/components/DownloadManager';
+import { BottomNav } from '../src/components/BottomNav';
+import { LibraryView } from '../src/components/LibraryView';
+import { type DownloadSnapshot, providerManager } from '@theia/core';
 
 afterEach(() => { cleanup(); delete window.theiaElectron; vi.restoreAllMocks(); });
 const media = { id: 'show', title: 'Show', type: 'series' as const, episodes: [
@@ -15,7 +18,7 @@ const source = { id: 'source', provider: 'test', name: 'Test', quality: '720p', 
 function bridge() {
   const api = { state: vi.fn().mockResolvedValue({ directory: '/downloads', offline: false, items: [] }),
     subscribe: vi.fn(() => () => {}), enqueue: vi.fn().mockResolvedValue(undefined), chooseDirectory: vi.fn().mockResolvedValue(undefined),
-    offline: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), retry: vi.fn(), remove: vi.fn(), playback: vi.fn() };
+    offline: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), retry: vi.fn().mockResolvedValue(undefined), remove: vi.fn(), playback: vi.fn() };
   window.theiaElectron = { isElectron: true, platform: 'linux', downloads: api };
   return api;
 }
@@ -50,6 +53,81 @@ it('hides Live TV when the desktop goes offline', async () => {
   api.state.mockResolvedValue({ directory: '/downloads', offline: true, items: [] });
   theiaStore.getState().updateSettings({ experimentalLiveTv: true, offlineMode: true });
   render(<App />);
-  expect(screen.getByRole('button', { name: 'Downloads' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Downloads' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Library' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole('button', { name: 'Favorites' }).hasAttribute('disabled')).toBe(true);
+  await screen.findByText('No downloads yet');
   expect(screen.queryByRole('button', { name: 'Live TV' })).toBeNull();
+});
+
+it('places saved downloads after Lists in Library and plays the saved file', async () => {
+  const api = bridge();
+  api.state.mockResolvedValue({ directory: '/downloads', offline: false, items: [
+    { id: 'saved', media, source, status: 'completed', bytes: 1024, directory: '/downloads' },
+  ] });
+  api.playback.mockResolvedValue(source);
+  const onPlay = vi.fn();
+  render(<LibraryView onSelectMedia={vi.fn()} onPlay={onPlay} />);
+  const sections = screen.getByRole('group', { name: 'Library sections' });
+  expect(within(sections).getAllByRole('button').map(button => button.textContent))
+    .toEqual(['Favorites', 'History', 'Lists', 'Downloads']);
+  fireEvent.click(within(sections).getByRole('button', { name: 'Downloads' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Play offline' }));
+  await waitFor(() => expect(onPlay).toHaveBeenCalledWith(media, source, undefined));
+});
+
+it('keeps the header quiet until a download is queued and routes View all into Library', async () => {
+  const api = bridge();
+  const snapshot: DownloadSnapshot = { directory: '/downloads', offline: false, items: [] };
+  api.state.mockImplementation(async () => ({ ...snapshot }));
+  let refresh = () => {};
+  api.subscribe.mockImplementation(listener => { refresh = listener; return () => {}; });
+  const onOpenDownloads = vi.fn();
+  render(<BottomNav activeTab="home" onChangeTab={vi.fn()} onOpenDownloads={onOpenDownloads} />);
+  await waitFor(() => expect(api.subscribe).toHaveBeenCalledOnce());
+  expect(screen.queryByRole('button', { name: /Downloads/ })).toBeNull();
+  snapshot.items = [{ id: 'queued', media, source, status: 'queued', bytes: 0, directory: '/downloads' }];
+  await act(async () => refresh());
+  const trigger = await screen.findByRole('button', { name: 'Downloads: 1 active' });
+  expect(trigger.compareDocumentPosition(screen.getByRole('button', { name: 'Theme' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole('button', { name: 'View all downloads' }));
+  expect(onOpenDownloads).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('updates an open manager through pause and completion, and supports dismissal', async () => {
+  const api = bridge();
+  const snapshot: DownloadSnapshot = { directory: '/downloads', offline: false, items: [
+    { id: 'active', media, source, status: 'downloading', bytes: 1048576, directory: '/downloads' },
+  ] };
+  api.state.mockImplementation(async () => ({ ...snapshot }));
+  api.pause.mockResolvedValue(undefined);
+  let refresh = () => {};
+  api.subscribe.mockImplementation(listener => { refresh = listener; return () => {}; });
+  render(<DownloadManager onViewAll={vi.fn()} />);
+  const trigger = await screen.findByRole('button', { name: 'Downloads: 1 active' });
+  fireEvent.click(trigger);
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close download manager' }));
+  expect(screen.getByText('1.0 MB')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Pause download: Show' }));
+  expect(api.pause).toHaveBeenCalledWith('active');
+  snapshot.items = [{ ...snapshot.items[0], status: 'paused' }];
+  await act(async () => refresh());
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Retry download: Show' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry download: Show' }));
+  expect(api.retry).toHaveBeenCalledWith('active');
+  snapshot.items = [{ ...snapshot.items[0], status: 'completed' }];
+  await act(async () => refresh());
+  expect(screen.getByText('Ready to watch')).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Downloads/ })).toBeNull();
+
+  snapshot.items = [{ ...snapshot.items[0], status: 'downloading' }];
+  await act(async () => refresh());
+  fireEvent.click(await screen.findByRole('button', { name: 'Downloads: 1 active' }));
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

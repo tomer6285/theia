@@ -41,7 +41,7 @@
 .help { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .folderSetting .help { margin-top: 8px; }
 .offlineSetting { margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--line); }
-.button {
+.button, .libraryEmbedded .button {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -113,3 +113,9 @@
 }
 
 .settingsCard.embedded { padding: 24px 0 0; border: 0; border-radius: 0; background: none; }
+
+.library.libraryEmbedded { padding: 12px 0 0; margin: 0; max-width: none; }
+.libraryEmbedded .libraryHeader h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.03em; }
+.libraryEmbedded .subtitle { margin-top: 6px; }
+.libraryEmbedded .primary { color: var(--ink); background: var(--iris); border-color: var(--iris); }
+.libraryEmbedded .deleteButton { background: transparent; border-color: transparent; color: var(--muted); }

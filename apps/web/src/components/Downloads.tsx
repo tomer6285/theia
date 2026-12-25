@@ -100,20 +100,22 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
     {status && <p className={styles.help} role="status">{status}</p>}
   </div>;
 }
-const statusLabels = { completed: 'Ready to watch', downloading: 'Downloading', queued: 'Queued', paused: 'Paused', failed: 'Download failed' } as const;
+export const downloadSize = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+export const statusLabels = { completed: 'Ready to watch', downloading: 'Downloading', queued: 'Queued', paused: 'Paused', failed: 'Download failed' } as const;
 
-export function DownloadsView({ onPlay }: { onPlay: (media: MediaItem, stream: StreamSource, episode?: Episode) => void }) {
+export function DownloadsView({ onPlay, embedded = false }: { embedded?: boolean; onPlay: (media: MediaItem, stream: StreamSource, episode?: Episode) => void }) {
   const state = useDownloads();
   const [error, setError] = useState('');
   const action = (work: () => Promise<unknown>) => { setError(''); void work().catch(e => setError(message(e))); };
   const items = state?.items ?? [];
   const completed = items.filter(item => item.status === 'completed').length;
   const bytes = items.reduce((total, item) => total + item.bytes, 0);
-  const size = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-  return <section className={`catalog-view ${styles.library}`}>
+  const size = downloadSize;
+  const Heading = embedded ? 'h2' : 'h1';
+  return <section className={`catalog-view ${styles.library}${embedded ? ` ${styles.libraryEmbedded}` : ''}`}>
     <header className={styles.libraryHeader}>
       <div>
-        <h1>Downloads</h1>
+        <Heading>Downloads</Heading>
         <p className={styles.subtitle}>Movies and episodes saved on this device.</p>
       </div>
       {items.length > 0 && <p className={styles.summary}>{completed} ready to watch <span aria-hidden="true">/</span> {size(bytes)}</p>}
