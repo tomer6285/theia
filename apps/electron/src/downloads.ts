@@ -5,7 +5,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import type { DownloadItem, DownloadSnapshot, MediaItem, Episode, StreamSource } from '../../../packages/core/src';
+import type { DownloadItem, DownloadSnapshot, DownloadOptions, MediaItem, Episode, StreamSource } from '../../../packages/core/src';
+import { downloadInParallel, matchesDownloadLanguage, selectDownloadMaster } from './download-hls';
 
 export let desktopOffline = false;
 
@@ -23,7 +24,10 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
     const dev = !app.isPackaged && url.hostname === 'localhost' && url.port === '3000';
     callback({ cancel: desktopOffline && !localMedia && !dev });
   });
-  for (const item of state.items) if (item.status === 'downloading') item.status = 'queued';
+  for (const item of state.items) {
+    item.bytesPerSecond = 0;
+    if (item.status === 'downloading') item.status = 'queued';
+  }
   let writes = Promise.resolve();
   const changed = () => {
     const json = JSON.stringify(state);
@@ -81,6 +85,16 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
         const item = state.items.find(i => i.status === 'queued');
         if (!item) break;
         const controller = new AbortController(); active = { id: item.id, controller };
+        const transferController = new AbortController();
+        const signal = AbortSignal.any([controller.signal, transferController.signal]);
+        let sampledBytes = 0, sampledAt = Date.now();
+        item.bytesPerSecond = 0;
+        const progress = setInterval(() => {
+          const now = Date.now();
+          item.bytesPerSecond = (item.bytes - sampledBytes) * 1000 / Math.max(1, now - sampledAt);
+          sampledBytes = item.bytes; sampledAt = now;
+          getWindow()?.webContents.send('downloads:changed');
+        }, 500);
         item.status = 'downloading'; item.bytes = 0; item.error = undefined;
         try {
           await changed();
@@ -88,14 +102,14 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
           await fs.rm(folder, { recursive: true, force: true });
           await fs.mkdir(folder, { recursive: true });
           let count = 0;
+          const received = (bytes: number) => { item.bytes += bytes; };
           const save = async (url: string, extension = 'bin') => {
             const name = `${count++}.${extension}`;
-            const response = await remote(url, item.source.headers, controller.signal);
+            const response = await remote(url, item.source.headers, signal);
             if (!response.body) throw new Error('Empty download');
             const body = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream);
-            let last = 0;
-            body.on('data', chunk => { item.bytes += chunk.length; if (Date.now() - last > 500) { last = Date.now(); getWindow()?.webContents.send('downloads:changed'); } });
-            await pipeline(body, createWriteStream(path.join(folder, name + '.part')), { signal: controller.signal });
+            body.on('data', chunk => received(chunk.length));
+            await pipeline(body, createWriteStream(path.join(folder, name + '.part')), { signal });
             await fs.rename(path.join(folder, name + '.part'), path.join(folder, name));
             return name;
           };
@@ -115,7 +129,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
             const url = new URL(uri.slice(1, -1), baseUrl).href;
             let name = keys.get(url);
             if (!name) {
-              const response = await remote(url, item.source.headers, controller.signal);
+              const response = await remote(url, item.source.headers, signal);
               const data = new Uint8Array(await response.arrayBuffer());
               if (data.length !== 16) throw new Error('Invalid HLS AES-128 key');
               name = `${count++}.key`;
@@ -127,21 +141,16 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
           };
           const playlist = async (url: string, depth = 0): Promise<string> => {
             if (depth > 5) throw new Error('Playlist nesting too deep');
-            const response = await remote(url, item.source.headers, controller.signal);
+            const response = await remote(url, item.source.headers, signal);
             const text = await response.text();
             if (!text.startsWith('#EXTM3U')) throw new Error('Invalid HLS playlist');
             if (text.includes('#EXT-X-STREAM-INF')) {
-              // Save one video quality and preserve its audio/subtitle rendition groups.
-              const masterLines = text.split(/\r?\n/);
-              const variants = masterLines.flatMap((line, index) => line.startsWith('#EXT-X-STREAM-INF:')
-                ? [{ index, bandwidth: Number(/BANDWIDTH=(\d+)/.exec(line)?.[1] || 0), height: /RESOLUTION=\d+x(\d+)/.exec(line)?.[1] }] : []);
-              const requestedHeight = /^(\d+)p$/.exec(item.source.quality)?.[1];
-              const candidates = variants.filter(v => !requestedHeight || v.height === requestedHeight);
-              const chosen = (candidates.length ? candidates : variants).sort((a, b) => b.bandwidth - a.bandwidth)[0];
+              const selection = selectDownloadMaster(text.split(/\r?\n/), item.source.quality, item.options);
+              if (depth === 0 && selection.quality) item.source = { ...item.source, quality: selection.quality };
+              const masterLines = selection.lines;
               const lines: string[] = [];
               for (let index = 0; index < masterLines.length; index++) {
                 const line = masterLines[index];
-                if (line.startsWith('#EXT-X-STREAM-INF:') && index !== chosen?.index) { index++; continue; }
                 if (line.startsWith('#EXT-X-SESSION-KEY:')) {
                   lines.push(await localKey(line, response.url));
                   continue;
@@ -159,26 +168,38 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
             }
             if (!text.includes('#EXT-X-ENDLIST')) throw new Error('Live HLS downloads are not supported');
             if (text.includes('#EXT-X-BYTERANGE') || text.includes('BYTERANGE=')) throw new Error('Byte-range HLS downloads are not supported');
-            const lines: string[] = [];
-            for (const line of text.split(/\r?\n/)) {
-              if (line && !line.startsWith('#')) lines.push(await save(new URL(line.trim(), response.url).href));
-              else if (line.startsWith('#EXT-X-KEY:')) lines.push(await localKey(line, response.url));
-              else if (line.includes('URI="')) {
-                let result = line;
-                for (const match of line.matchAll(/URI="([^"]+)"/g)) {
-                  const local = await save(new URL(match[1], response.url).href);
-                  result = result.replace(match[0], `URI="${local}"`);
-                }
-                lines.push(result);
-              } else lines.push(line);
+            const lines = text.split(/\r?\n/);
+            const jobs: (() => Promise<void>)[] = [];
+            // Rewrite key tags in order. Media jobs may finish in any order, but
+            // each result is written back to its original playlist line.
+            for (let index = 0; index < lines.length; index++) {
+              const line = lines[index];
+              if (line && !line.startsWith('#')) {
+                jobs.push(async () => { lines[index] = await save(new URL(line.trim(), response.url).href); });
+              } else if (line.startsWith('#EXT-X-KEY:')) {
+                lines[index] = await localKey(line, response.url);
+              } else if (line.includes('URI="')) {
+                jobs.push(async () => {
+                  let rewritten = line;
+                  for (const match of line.matchAll(/URI="([^"]+)"/g)) {
+                    rewritten = rewritten.replace(match[0], `URI="${await save(new URL(match[1], response.url).href)}"`);
+                  }
+                  lines[index] = rewritten;
+                });
+              }
             }
+            await downloadInParallel(jobs, signal, () => transferController.abort());
             const name = `${count++}.m3u8`;
             await fs.writeFile(path.join(folder, name), lines.join('\n'));
             return name;
           };
           item.entry = item.source.format === 'hls' ? await playlist(item.source.url) : await save(item.source.url, 'mp4');
           const subtitles = [];
-          for (const track of item.source.subtitles || []) subtitles.push({ ...track, url: await save(track.url, track.format) });
+          const tracks = item.source.subtitles ?? [];
+          const subtitleLanguages = item.options?.subtitleLanguages;
+          const selectedTracks = subtitleLanguages === undefined ? tracks : tracks.filter(track =>
+            subtitleLanguages.some(preferred => matchesDownloadLanguage(track.language, preferred)));
+          for (const track of selectedTracks) subtitles.push({ ...track, url: await save(track.url, track.format) });
           if (item.media.poster) {
             try { item.posterFile = await save(item.media.poster, 'jpg'); } catch { /* Artwork is optional. */ }
           }
@@ -188,7 +209,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
         } catch (error) {
           item.status = controller.signal.aborted ? 'paused' : 'failed';
           item.error = error instanceof Error ? error.message : 'Download failed';
-        } finally { active = undefined; await changed(); }
+        } finally { clearInterval(progress); item.bytesPerSecond = 0; active = undefined; await changed(); }
       }
     } finally { running = false; }
   };
@@ -208,10 +229,16 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
       await changed(); void run().catch(error => console.error('Download queue failed:', error));
     } else if (action === 'enqueue') {
       if (state.offline) throw new Error('Turn off offline mode to download');
-      const [media, episode, source] = args as [MediaItem, Episode | undefined, StreamSource];
+      const [media, episode, source, options] = args as [MediaItem, Episode | undefined, StreamSource, DownloadOptions | undefined];
+      if (options !== undefined && (!options || typeof options !== 'object' ||
+        (options.quality !== undefined && !['best', '1080p', '720p', '480p', '360p'].includes(options.quality)) ||
+        [options.audioLanguages, options.subtitleLanguages].some(values => values !== undefined &&
+          (!Array.isArray(values) || values.length > 50 || values.some(value => typeof value !== 'string' || value.length > 100))))) {
+        throw new Error('Invalid download options');
+      }
       if (!media?.id || !media.title || !['mp4', 'hls'].includes(source?.format) || !['http:', 'https:'].includes(new URL(source.url).protocol)) throw new Error('This source cannot be downloaded');
       if (!state.items.some(i => i.media.id === media.id && i.episode?.id === episode?.id)) {
-        state.items.push({ id: randomUUID(), media, episode, source, status: 'queued', bytes: 0, directory: state.directory });
+        state.items.push({ id: randomUUID(), media, episode, source, options, status: 'queued', bytes: 0, directory: state.directory });
         await changed(); void run().catch(error => console.error('Download queue failed:', error));
       }
     } else {

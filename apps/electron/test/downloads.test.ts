@@ -58,8 +58,9 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   close?.();
-  await new Promise<void>(resolve => server.close(() => resolve()));
+  const stopped = new Promise<void>(resolve => server.close(() => resolve()));
   server.closeAllConnections();
+  await stopped;
   await rm(root, { recursive: true, force: true });
 });
 describe('desktop downloads', () => {
@@ -126,4 +127,126 @@ describe('desktop downloads', () => {
     const item = await settled('failed'); expect(item.error).toContain('Unsupported HLS encryption');
     await expect(mock.handler({ sender: {}, senderFrame: {} }, 'state')).rejects.toThrow('Untrusted');
   });
+});
+
+it('fetches four segments concurrently and preserves playlist order when they finish out of order', async () => {
+  server.removeAllListeners('request');
+  const waiting = new Map<number, import('node:http').ServerResponse>();
+  let current = 0, maximum = 0, released = false;
+  server.on('request', (req, res) => {
+    if (req.url === '/parallel.m3u8') {
+      res.end('#EXTM3U\n#EXT-X-TARGETDURATION:1\n' +
+        Array.from({ length: 12 }, (_, i) => '#EXTINF:1,\nsegment-' + i + '\n').join('') + '#EXT-X-ENDLIST\n');
+      return;
+    }
+    const index = Number(req.url!.split('-')[1]);
+    current++; maximum = Math.max(maximum, current);
+    res.once('finish', () => current--);
+    if (released) res.end('segment ' + index);
+    else waiting.set(index, res);
+  });
+  await request('enqueue', media, episode, { format: 'hls', url: origin + '/parallel.m3u8' });
+  await vi.waitFor(() => expect(waiting.size).toBe(4));
+  released = true;
+  [...waiting].reverse().forEach(([index, res]) => res.end('segment ' + index));
+  const item = await settled();
+  expect(maximum).toBe(4);
+  const playlist = await readFile(path.join(item.directory, item.id, item.entry), 'utf8');
+  const files = playlist.split('\n').filter(line => line.endsWith('.bin'));
+  expect(await Promise.all(files.map(file => readFile(path.join(item.directory, item.id, file), 'utf8'))))
+    .toEqual(Array.from({ length: 12 }, (_, i) => 'segment ' + i));
+});
+
+it.each(['pause', 'offline'])('aborts all active segments on %s, stops scheduling, and clears transfer speed', async action => {
+  server.removeAllListeners('request');
+  let requests = 0, live = 0;
+  const held: import('node:http').ServerResponse[] = [];
+  server.on('request', (req, res) => {
+    if (req.url === '/slow.m3u8') {
+      res.end('#EXTM3U\n' + Array.from({ length: 12 }, (_, i) => '#EXTINF:1,\nsegment-' + i + '\n').join('') + '#EXT-X-ENDLIST\n');
+      return;
+    }
+    requests++; live++;
+    res.once('close', () => live--);
+    held.push(res);
+    res.write(Buffer.alloc(64 * 1024));
+  });
+  await request('enqueue', media, episode, { format: 'hls', url: origin + '/slow.m3u8' });
+  await vi.waitFor(() => expect(requests).toBe(4));
+  await vi.waitFor(async () => expect((await request('state')).items[0].bytesPerSecond).toBeGreaterThan(0));
+  const id = (await request('state')).items[0].id;
+  await request(action, action === 'offline' ? true : id);
+  const item = await settled('paused');
+  expect(item.bytesPerSecond).toBe(0);
+  await vi.waitFor(() => expect(live).toBe(0));
+  expect(requests).toBe(4);
+  held.forEach(res => res.end());
+});
+
+it('cancels sibling transfers on a segment failure and continues with the next queued item', async () => {
+  server.removeAllListeners('request');
+  let live = 0, segmentRequests = 0;
+  const held: import('node:http').ServerResponse[] = [];
+  server.on('request', (req, res) => {
+    if (req.url === '/next.mp4') { res.end('next video'); return; }
+    if (req.url === '/failure.m3u8') {
+      res.end('#EXTM3U\n' + Array.from({ length: 12 }, (_, i) => '#EXTINF:1,\nsegment-' + i + '\n').join('') + '#EXT-X-ENDLIST\n');
+      return;
+    }
+    live++; segmentRequests++;
+    res.once('close', () => live--);
+    held.push(res);
+    res.write(Buffer.alloc(1024));
+  });
+  await request('enqueue', media, episode, { format: 'hls', url: origin + '/failure.m3u8' });
+  await vi.waitFor(() => expect(segmentRequests).toBe(4));
+  await request('enqueue', { ...media, id: 'next' }, undefined, { format: 'mp4', url: origin + '/next.mp4' });
+  held[0].destroy();
+  const failed = await settled('failed');
+  expect(failed.bytesPerSecond).toBe(0);
+  await vi.waitFor(() => expect(live).toBe(0));
+  await vi.waitFor(async () => expect((await request('state')).items[1].status).toBe('completed'));
+  expect(segmentRequests).toBe(4);
+  held.forEach(res => res.end());
+});
+
+it('saves only the requested video, preferred audio, and relevant subtitles for offline playback', async () => {
+  server.removeAllListeners('request');
+  const requested: string[] = [];
+  server.on('request', (req, res) => {
+    requested.push(req.url!);
+    if (req.url === '/master.m3u8') {
+      res.end('#EXTM3U\n' +
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",LANGUAGE="en",DEFAULT=YES,URI="en.m3u8"\n' +
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Spanish",LANGUAGE="es",URI="es.m3u8"\n' +
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="other",NAME="Other",LANGUAGE="en",URI="unused.m3u8"\n' +
+        '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",URI="subs-en.m3u8"\n' +
+        '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="French",LANGUAGE="fr",URI="subs-fr.m3u8"\n' +
+        '#EXT-X-STREAM-INF:BANDWIDTH=1000,RESOLUTION=1280x720,AUDIO="audio",SUBTITLES="subs"\n720.m3u8\n' +
+        '#EXT-X-STREAM-INF:BANDWIDTH=2000,RESOLUTION=1920x1080,AUDIO="audio",SUBTITLES="subs"\n1080.m3u8\n');
+    } else if (req.url!.endsWith('.m3u8')) {
+      res.end('#EXTM3U\n#EXTINF:1,\n' + req.url!.slice(1) + '.bin\n#EXT-X-ENDLIST\n');
+    } else res.end('data for ' + req.url);
+  });
+  await request('enqueue', media, episode, { format: 'hls', quality: 'auto', url: origin + '/master.m3u8' },
+    { quality: '720p', audioLanguages: ['es'], subtitleLanguages: ['en'] });
+  const item = await settled();
+  expect(item.source.quality).toBe('720p');
+  expect(requested).toEqual(['/master.m3u8', '/es.m3u8', '/es.m3u8.bin', '/subs-en.m3u8', '/subs-en.m3u8.bin', '/720.m3u8', '/720.m3u8.bin']);
+  const stream = await request('playback', item.id);
+  const saved = await (await fetch(stream.url)).text();
+  expect(saved).not.toContain(origin);
+  const urls = [...saved.matchAll(/URI="([^"]+)"/g)].map(match => match[1]);
+  urls.push(saved.split('\n').find(line => line && !line.startsWith('#'))!);
+  for (const url of urls) {
+    const playlistUrl = new URL(url, stream.url);
+    const playlist = await (await fetch(playlistUrl)).text();
+    const segment = playlist.split('\n').find(line => line && !line.startsWith('#'))!;
+    expect(await (await fetch(new URL(segment, playlistUrl))).text()).toContain('data for /');
+  }
+});
+
+it('rejects malformed download options', async () => {
+  await expect(request('enqueue', media, episode, { format: 'hls', url: origin + '/master.m3u8' },
+    { audioLanguages: 'en' })).rejects.toThrow('Invalid download options');
 });

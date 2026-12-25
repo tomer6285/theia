@@ -24,7 +24,7 @@ const electronApi = {
   downloads: {
     state: () => ipcRenderer.invoke('downloads:request', 'state'),
     chooseDirectory: () => ipcRenderer.invoke('downloads:request', 'directory'),
-    enqueue: (media: unknown, episode: unknown, source: unknown) => ipcRenderer.invoke('downloads:request', 'enqueue', media, episode, source),
+    enqueue: (media: unknown, episode: unknown, source: unknown, options?: unknown) => ipcRenderer.invoke('downloads:request', 'enqueue', media, episode, source, options),
     pause: (id: string) => ipcRenderer.invoke('downloads:request', 'pause', id),
     retry: (id: string) => ipcRenderer.invoke('downloads:request', 'retry', id),
     remove: (id: string) => ipcRenderer.invoke('downloads:request', 'remove', id),

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { providerManager, theiaStore, type DownloadSnapshot, type Episode, type MediaItem, type StreamSource } from '@theia/core';
+import { providerManager, theiaStore, type DownloadOptions, type DownloadSnapshot, type Episode, type MediaItem, type StreamSource } from '@theia/core';
 import { TouchSwitch } from '@theia/ui';
 import { Download, FolderOpen, HardDriveDownload, Pause, Play, RotateCcw, Trash2, WifiOff, Film } from 'lucide-react';
 import styles from './Downloads.module.css';
@@ -62,6 +62,7 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
   const state = useDownloads();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
+  const [quality, setQuality] = useState<NonNullable<DownloadOptions['quality']>>('720p');
   if (!api()) return null;
   const enqueue = async (season: boolean) => {
     setBusy(true); setStatus('');
@@ -80,7 +81,12 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
           const selected = downloadable.find(s => s.provider === source?.provider && s.quality === source?.quality)
             || downloadable.find(s => s.provider === source?.provider) || downloadable[0];
           if (!selected) throw new Error(`No downloadable source for ${item?.title || media.title}`);
-          await api()!.enqueue(media, item, selected); added++;
+          const settings = theiaStore.getState().settings;
+          await api()!.enqueue(media, item, selected, {
+            ...(selected.format === 'hls' ? { quality } : {}),
+            audioLanguages: [...settings.preferredLanguages],
+            subtitleLanguages: [...settings.preferredSubtitles],
+          }); added++;
         } catch (error) { failures.push(`${item?.title || media.title}: ${message(error)}`); }
       }
       setStatus([added ? `${added} download${added === 1 ? '' : 's'} queued.` : failures.length ? '' : 'Already in Downloads.', ...failures].filter(Boolean).join(' '));
@@ -89,6 +95,17 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
   };
   return <div className={styles.episodeDownloads}>
     <div className={styles.actions}>
+    {(!source || source.format === 'hls') && <label className={styles.qualitySetting}>
+      <span>Download quality</span>
+      <select value={quality} disabled={busy || state?.offline}
+        onChange={event => setQuality(event.target.value as NonNullable<DownloadOptions['quality']>)}>
+        <option value="720p">Up to 720p</option>
+        <option value="1080p">Up to 1080p</option>
+        <option value="480p">Up to 480p</option>
+        <option value="360p">Up to 360p</option>
+        <option value="best">Best available</option>
+      </select>
+    </label>}
     <button type="button" className={styles.button} disabled={busy || state?.offline || !source || source.format === 'embed'} onClick={() => void enqueue(false)}>
       <Download size={16} aria-hidden="true" />Download {episode ? 'episode' : 'movie'}
     </button>
@@ -96,11 +113,16 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
       <HardDriveDownload size={16} aria-hidden="true" />Download season {episode.season}
     </button>}
     </div>
+    {source?.format === 'hls' && <p className={styles.help}>Uses the highest quality within your limit, or the lowest offered. Audio and subtitles follow your language preferences.</p>}
     {busy && <p className={styles.help} role="status">Finding downloads…</p>}
     {status && <p className={styles.help} role="status">{status}</p>}
   </div>;
 }
 export const downloadSize = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+export const downloadSpeed = (bytesPerSecond = 0) => {
+  const rate = Number.isFinite(bytesPerSecond) ? Math.max(0, bytesPerSecond) : 0;
+  return rate >= 1024 ** 2 ? `${(rate / 1024 ** 2).toFixed(1)} MB/s` : `${(rate / 1024).toFixed(0)} KB/s`;
+};
 export const statusLabels = { completed: 'Ready to watch', downloading: 'Downloading', queued: 'Queued', paused: 'Paused', failed: 'Download failed' } as const;
 
 export function DownloadsView({ onPlay, embedded = false }: { embedded?: boolean; onPlay: (media: MediaItem, stream: StreamSource, episode?: Episode) => void }) {
@@ -143,6 +165,7 @@ export function DownloadsView({ onPlay, embedded = false }: { embedded?: boolean
               {item.status === 'downloading' && <Download size={13} aria-hidden="true" />}{statusLabels[item.status]}
             </span>
             <span>{size(item.bytes)}</span>
+            {item.status === 'downloading' && <span>{downloadSpeed(item.bytesPerSecond)}</span>}
             {item.source.quality && item.source.quality !== 'auto' && <span>{item.source.quality}</span>}
           </div>
           {item.error && <p className={styles.itemError}>{item.error}</p>}

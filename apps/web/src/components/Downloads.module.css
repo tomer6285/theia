@@ -119,3 +119,9 @@
 .libraryEmbedded .subtitle { margin-top: 6px; }
 .libraryEmbedded .primary { color: var(--ink); background: var(--iris); border-color: var(--iris); }
 .libraryEmbedded .deleteButton { background: transparent; border-color: transparent; color: var(--muted); }
+
+.qualitySetting { display: flex; align-items: center; gap: 8px; color: var(--mist); font-size: 13px; }
+.qualitySetting select { min-height: 44px; max-width: 100%; padding: 8px 30px 8px 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--raised); color: var(--text); font: inherit; cursor: pointer; }
+.qualitySetting select:focus-visible { outline: 2px solid var(--iris); outline-offset: 3px; }
+.qualitySetting select:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 400px) { .qualitySetting { flex-wrap: wrap; } }

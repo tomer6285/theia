@@ -6,7 +6,7 @@ import { DownloadButtons, DownloadSettings } from '../src/components/Downloads';
 import { DownloadManager } from '../src/components/DownloadManager';
 import { BottomNav } from '../src/components/BottomNav';
 import { LibraryView } from '../src/components/LibraryView';
-import { type DownloadSnapshot, providerManager } from '@theia/core';
+import { type DownloadSnapshot, providerManager, theiaStore } from '@theia/core';
 
 afterEach(() => { cleanup(); delete window.theiaElectron; vi.restoreAllMocks(); });
 const media = { id: 'show', title: 'Show', type: 'series' as const, episodes: [
@@ -33,7 +33,10 @@ it('queues only the selected season and continues after an unavailable episode',
   render(<DownloadButtons media={media} episode={media.episodes[0]} source={source} />);
   fireEvent.click(screen.getByRole('button', { name: 'Download season 1' }));
   await waitFor(() => expect(api.enqueue).toHaveBeenCalledTimes(1));
-  expect(api.enqueue).toHaveBeenCalledWith(media, media.episodes[1], source);
+  expect(api.enqueue).toHaveBeenCalledWith(media, media.episodes[1], source, {
+    audioLanguages: theiaStore.getState().settings.preferredLanguages,
+    subtitleLanguages: theiaStore.getState().settings.preferredSubtitles,
+  });
   await waitFor(() => expect(screen.getByRole('status').textContent).toContain('No downloadable source'));
 });
 it('uses the desktop picker and offline preference', async () => {
@@ -99,7 +102,7 @@ it('keeps the header quiet until a download is queued and routes View all into L
 it('updates an open manager through pause and completion, and supports dismissal', async () => {
   const api = bridge();
   const snapshot: DownloadSnapshot = { directory: '/downloads', offline: false, items: [
-    { id: 'active', media, source, status: 'downloading', bytes: 1048576, directory: '/downloads' },
+    { id: 'active', media, source, status: 'downloading', bytes: 1048576, bytesPerSecond: 131072, directory: '/downloads' },
   ] };
   api.state.mockImplementation(async () => ({ ...snapshot }));
   api.pause.mockResolvedValue(undefined);
@@ -110,6 +113,7 @@ it('updates an open manager through pause and completion, and supports dismissal
   fireEvent.click(trigger);
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close download manager' }));
   expect(screen.getByText('1.0 MB')).toBeTruthy();
+  expect(screen.getByText('128 KB/s')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Pause download: Show' }));
   expect(api.pause).toHaveBeenCalledWith('active');
   snapshot.items = [{ ...snapshot.items[0], status: 'paused' }];
@@ -130,4 +134,28 @@ it('updates an open manager through pause and completion, and supports dismissal
   fireEvent.click(await screen.findByRole('button', { name: 'Downloads: 1 active' }));
   fireEvent.pointerDown(document.body);
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('passes explicit HLS quality and language preferences without changing the playback source', async () => {
+  const api = bridge();
+  const hls = { ...source, format: 'hls' as const, quality: 'auto' };
+  theiaStore.getState().updateSettings({ preferredLanguages: ['es'], preferredSubtitles: ['en'] });
+  render(<DownloadButtons media={media} episode={media.episodes[0]} source={hls} />);
+  expect((screen.getByRole('combobox', { name: 'Download quality' }) as HTMLSelectElement).value).toBe('720p');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Download quality' }), { target: { value: 'best' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Download episode' }));
+  await waitFor(() => expect(api.enqueue).toHaveBeenCalledWith(media, media.episodes[0], hls,
+    { quality: 'best', audioLanguages: ['es'], subtitleLanguages: ['en'] }));
+  expect(hls.quality).toBe('auto');
+});
+
+it('shows transfer speed only while a download is running in Library', async () => {
+  const api = bridge();
+  api.state.mockResolvedValue({ directory: '/downloads', offline: false, items: [
+    { id: 'running', media, source, status: 'downloading', bytes: 1024, bytesPerSecond: 2 * 1024 * 1024, directory: '/downloads' },
+    { id: 'saved', media, source, status: 'completed', bytes: 1024, bytesPerSecond: 999999, directory: '/downloads' },
+  ] });
+  render(<LibraryView section="downloads" onSelectMedia={vi.fn()} />);
+  expect(await screen.findByText('2.0 MB/s')).toBeTruthy();
+  expect(screen.queryByText('977 KB/s')).toBeNull();
 });
