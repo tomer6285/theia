@@ -55,8 +55,8 @@ it.each(['NBA', 'NFL', 'MLB', 'NHL'] as const)('keeps %s opt-in and out of watch
   expect(screen.queryByRole('button', { name: 'Sports Replays' })).toBeNull();
   expect(sports.loadReplayCatalog).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Settings', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced / Experimental' }));
   fireEvent.click(screen.getByRole('switch', { name: 'Sports Replays tab' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   await waitFor(() => expect(theiaStore.getState().settings.experimentalSports).toBe(true));
   app.unmount();
   await setStorageAdapter(adapter);
@@ -76,8 +76,8 @@ it.each(['NBA', 'NFL', 'MLB', 'NHL'] as const)('keeps %s opt-in and out of watch
   expect(track).not.toHaveBeenCalled();
   expect(updateProgress).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Settings', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced / Experimental' }));
   fireEvent.click(screen.getByRole('switch', { name: 'Sports Replays tab' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   expect(screen.queryByRole('button', { name: 'Sports Replays', exact: true })).toBeNull();
 }, 20000);
 

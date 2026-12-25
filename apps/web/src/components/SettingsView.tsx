@@ -1,27 +1,34 @@
+import { DownloadSettings } from './Downloads';
 import { TraktSettings } from './TraktSettings';
 import { WatchBackupSettings } from './WatchBackupSettings';
 import { DesktopUpdateSettings } from './DesktopUpdates';
 import { HouseholdProfiles } from './HouseholdProfiles';
-import { useWatchState } from '@theia/ui';
-import React, { useState, useRef, useEffect } from 'react';
+import { TouchSwitch, useWatchState } from '@theia/ui';
+import React, { useState } from 'react';
 import { theiaStore, getDefaultProxyUrl } from '@theia/core';
-import { colors, TouchPill, TouchSwitch } from '@theia/ui';
+import { Play, Download, Users, Database, SlidersHorizontal } from 'lucide-react';
+import styles from './SettingsView.module.css';
+
+const sections = [
+  { id: 'general', label: 'General', icon: Users, description: 'Manage profiles and keep Theia up to date.' },
+  { id: 'playback', label: 'Playback', icon: Play, description: 'Choose what happens between episodes.' },
+  { id: 'downloads', label: 'Downloads', icon: Download, description: 'Choose where to save and when to connect.' },
+  { id: 'sync', label: 'Sync & backup', icon: Database, description: 'Sync with Trakt or import and export your watch data.' },
+  { id: 'advanced', label: 'Advanced / Experimental', icon: SlidersHorizontal, description: 'Manage playback connections and experimental features.' },
+] as const;
+type Section = typeof sections[number]['id'];
 
 export const SettingsView: React.FC = () => {
   const { settings } = useWatchState();
+  const [section, setSection] = useState<Section>('general');
   const [proxyUrl, setProxyUrl] = useState(settings.proxyUrl || '');
-  const [autoPlayNext, setAutoPlayNext] = useState(settings.autoPlayNext);
-  const [autoResume, setAutoResume] = useState(settings.autoResume);
-  const [showSkipButtons, setShowSkipButtons] = useState(settings.showSkipButtons);
-  const [autoSkipIntroRecap, setAutoSkipIntroRecap] = useState(settings.autoSkipIntroRecap);
-  const [hideResultsWithoutPosters, setHideResultsWithoutPosters] = useState(settings.hideResultsWithoutPosters);
-  const [experimentalSports, setExperimentalSports] = useState(settings.experimentalSports);
   const [validationError, setValidationError] = useState('');
-  const savedTimer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(savedTimer.current), []);
-  const [savedToast, setSavedToast] = useState(false);
+  const [proxySaved, setProxySaved] = useState(false);
+  const availableSections = sections.filter(item => item.id !== 'downloads' || window.theiaElectron?.downloads);
+  const selected = sections.find(item => item.id === section)!;
 
-  const handleSave = () => {
+  const saveProxy = (event: React.FormEvent) => {
+    event.preventDefault();
     const normalized = proxyUrl.trim();
     if (normalized) {
       try {
@@ -31,193 +38,60 @@ export const SettingsView: React.FC = () => {
       } catch { setValidationError('Enter an HTTP(S) proxy address, or leave it blank.'); return; }
     }
     setValidationError('');
-    theiaStore.getState().updateSettings({
-      proxyUrl: normalized,
-      autoPlayNext,
-      autoResume,
-      showSkipButtons,
-      autoSkipIntroRecap,
-      hideResultsWithoutPosters,
-      experimentalSports,
-    });
-    setSavedToast(true);
-    clearTimeout(savedTimer.current);
-    savedTimer.current = setTimeout(() => setSavedToast(false), 2200);
+    theiaStore.getState().updateSettings({ proxyUrl: normalized });
+    setProxyUrl(normalized);
+    setProxySaved(true);
   };
 
-  return (
-    <div className="settings-view">
-      <div>
-        <h1>Settings</h1>
-        <p style={{ margin: 0, fontSize: '14px', color: colors.text.muted }}>
-          Manage profiles, sync and playback preferences.
-        </p>
-      </div>
-
-      <div className="settings-columns">
-        <div className="settings-group">
-          <HouseholdProfiles />
-          <DesktopUpdateSettings />
-          <WatchBackupSettings />
-          <TraktSettings />
-
-        </div>
-        <div className="settings-group">
-          <div
-            style={{
-              backgroundColor: colors.bg.surface,
-              borderRadius: 12,
-              padding: 22,
-              border: `1.5px solid ${colors.border.subtle}`,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 14,
-            }}
-          >
-            <div>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '17px', color: colors.text.primary, fontWeight: 800 }}>
-                Playback proxy
-              </h3>
-              <p style={{ margin: 0, fontSize: '13px', color: colors.text.muted, lineHeight: '1.5' }}>
-                Some servers need a playback proxy. {getDefaultProxyUrl() ? 'The local server routes these requests automatically. Leave blank to use it, or enter a custom endpoint.' : 'Enter your proxy address here, or leave it blank for a direct connection.'}
-              </p>
-            </div>
-
-            <input
-              type="text"
-              aria-label="Playback proxy address"
-              aria-invalid={Boolean(validationError)}
-              aria-describedby={validationError ? 'proxy-error' : undefined}
-              value={proxyUrl}
-              onChange={(e) => setProxyUrl(e.target.value)}
-              placeholder="https://theia-proxy.your-worker.workers.dev"
-              style={{
-                height: 48,
-                borderRadius: 14,
-                backgroundColor: colors.bg.elevated,
-                border: `1.5px solid ${colors.border.subtle}`,
-                padding: '0 16px',
-                color: colors.text.primary,
-                fontSize: '15px',
-                outline: 'none',
-              }}
-            />
+  return <div className={`settings-view ${styles.page}`}>
+    <header className={styles.pageHeader}><h1>Settings</h1></header>
+    <div className={styles.layout}>
+      <nav className={styles.navigation} aria-label="Settings sections">
+        {availableSections.map(item => <button key={item.id} type="button" aria-current={section === item.id ? 'page' : undefined}
+          aria-controls="settings-panel" onClick={() => setSection(item.id)}>
+          <item.icon size={18} strokeWidth={1.7} aria-hidden="true" />{item.label}
+        </button>)}
+      </nav>
+      <section className={styles.panel} id="settings-panel" aria-labelledby="settings-section-heading">
+        <header className={styles.panelHeader}>
+          <h2 id="settings-section-heading">{selected.label}</h2>
+          <p>{selected.description}</p>
+        </header>
+        {section === 'playback' && <>
+          <div className={styles.switchRows}>
+            <TouchSwitch label="Autoplay next episode" description="Keep watching when an episode ends."
+              checked={settings.autoPlayNext} onChange={autoPlayNext => theiaStore.getState().updateSettings({ autoPlayNext })} />
+            <TouchSwitch label="Show intro and recap skip buttons" description="Show skip controls when timings are available."
+              checked={settings.showSkipButtons} onChange={showSkipButtons => theiaStore.getState().updateSettings({ showSkipButtons })} />
+            <TouchSwitch label="Automatically skip intros and recaps" description="Skip straight to the episode when timings are available."
+              checked={settings.autoSkipIntroRecap} onChange={autoSkipIntroRecap => theiaStore.getState().updateSettings({ autoSkipIntroRecap })} />
           </div>
-
-          {validationError && <p role="alert" id="proxy-error" style={{ color: '#fca5a5' }}>{validationError}</p>}
-          {/* Playback automation with TouchSwitch */}
-          <div
-            style={{
-              backgroundColor: colors.bg.surface,
-              borderRadius: 12,
-              padding: 22,
-              border: `1.5px solid ${colors.border.subtle}`,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
-            }}
-          >
-            <h3 style={{ margin: '0 0 4px 0', fontSize: '17px', color: colors.text.primary, fontWeight: 800 }}>
-              Playback automation
-            </h3>
-
-            <TouchSwitch
-              label="Autoplay next episode"
-              description="Play the next episode when the current one ends. Available for direct video streams."
-              checked={autoPlayNext}
-              onChange={setAutoPlayNext}
-            />
-            <TouchSwitch label="Resume playback" description="Continue from your saved position when you return."
-              checked={autoResume} onChange={setAutoResume} />
-            <TouchSwitch label="Show intro and recap skip buttons"
-              description="Show a skip button when reliable timestamps are available."
-              checked={showSkipButtons} onChange={setShowSkipButtons} />
-            <TouchSwitch label="Automatically skip intros and recaps"
-              description="Skip without pressing a button when reliable timestamps are available."
-              checked={autoSkipIntroRecap} onChange={setAutoSkipIntroRecap} />
+          <div className={styles.subsection}>
+            <h3>Browsing</h3>
+            <TouchSwitch label="Hide results without posters" description="Leave titles with missing or broken artwork out of search."
+              checked={settings.hideResultsWithoutPosters} onChange={hideResultsWithoutPosters => theiaStore.getState().updateSettings({ hideResultsWithoutPosters })} />
           </div>
-
-          <section style={{
-            backgroundColor: colors.bg.surface,
-            borderRadius: 12,
-            padding: 22,
-            border: `1.5px solid ${colors.border.subtle}`,
-          }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: 17, color: colors.text.primary }}>Search</h3>
-            <TouchSwitch
-              label="Hide results without posters"
-              description="Hide search results when their artwork is missing or fails to load."
-              checked={hideResultsWithoutPosters}
-              onChange={setHideResultsWithoutPosters}
-            />
-          </section>
-
-          <section style={{ backgroundColor: colors.bg.surface, borderRadius: 12, padding: 22,
-            border: `1.5px solid ${colors.border.subtle}` }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: 17, color: colors.text.primary }}>Experimental features</h3>
+        </>}
+        {section === 'downloads' && <DownloadSettings embedded />}
+        {section === 'general' && <div className={styles.sections}><div className={styles.settingsSection}><HouseholdProfiles embedded /></div><div className={styles.settingsSection}><DesktopUpdateSettings /></div></div>}
+        {section === 'sync' && <div className={styles.sections}><div className={styles.settingsSection}><TraktSettings embedded /></div><div className={styles.settingsSection}><WatchBackupSettings embedded /></div></div>}
+        {section === 'advanced' && <>
+          <div className={styles.switchRows}>
             <TouchSwitch label="Sports Replays tab"
-              description="Browse basketball, NFL, MLB and NHL replays. Sports replays won’t appear in history or Continue Watching, or sync with Trakt. Availability varies by source."
-              checked={experimentalSports} onChange={setExperimentalSports} />
-          </section>
-
-          {/* Stream Provider Hierarchy */}
-          <div
-            style={{
-              backgroundColor: colors.bg.surface,
-              borderRadius: 12,
-              padding: 22,
-              border: `1.5px solid ${colors.border.subtle}`,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 14,
-            }}
-          >
-            <h3 style={{ margin: 0, fontSize: '17px', color: colors.text.primary, fontWeight: 800 }}>
-              Playback providers
-            </h3>
-            <p style={{ margin: 0, fontSize: '13px', color: colors.text.muted, lineHeight: 1.4 }}>
-              Theia checks these providers and switches automatically if one fails.
-            </p>
-
-            <p style={{ color: colors.text.secondary }}>VidLink, VixSrc and Vidora</p>
+              description="Browse basketball, NFL, MLB and NHL replays. Replays stay out of history, Continue Watching and Trakt sync."
+              checked={settings.experimentalSports}
+              onChange={experimentalSports => theiaStore.getState().updateSettings({ experimentalSports })} />
           </div>
-
-          {/* Save Button */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <button
-              type="button"
-              onClick={handleSave}
-              style={{
-                height: 48,
-                padding: '0 32px',
-                borderRadius: 14,
-                backgroundColor: colors.accent.primary,
-                border: 'none',
-                color: colors.text.inverse,
-                fontWeight: 800,
-                fontSize: '15px',
-                cursor: 'pointer',
-                touchAction: 'manipulation',
-              }}
-            >
-              Save settings
-            </button>
-            {savedToast && (
-              <span role="status" style={{ fontSize: '14px', color: colors.status.success, fontWeight: 700 }}>
-                ✓ Preferences saved!
-              </span>
-            )}
-          </div>
-
-        </div>
-      </div>
-      {/* App Info */}
-      <div style={{ marginTop: 16, borderTop: `1px solid ${colors.border.subtle}`, paddingTop: 18 }}>
-        <div style={{ fontSize: '12px', color: colors.text.muted, lineHeight: '1.6' }}>
-          <strong>Theia v0.1.2</strong><br />
-          Your library and watch progress are saved on this device.
-        </div>
-      </div>
+          <form className={styles.proxyForm} onSubmit={saveProxy}>
+          <label htmlFor="playback-proxy">Playback proxy address</label>
+          <p id="proxy-help">{getDefaultProxyUrl() ? 'Leave blank to use Theia’s built-in proxy.' : 'Some sources need a proxy. Leave blank for a direct connection.'}</p>
+          <input id="playback-proxy" type="text" autoComplete="off" spellCheck={false} placeholder="https://your-proxy.example/api/proxy"
+            aria-invalid={Boolean(validationError)} aria-describedby={validationError ? 'proxy-help proxy-error' : 'proxy-help'} value={proxyUrl}
+            onChange={event => { setProxyUrl(event.target.value); setProxySaved(false); setValidationError(''); }} />
+          {validationError && <p className={styles.error} role="alert" id="proxy-error">{validationError}</p>}
+          <div className={styles.formActions}><button type="submit">Save proxy</button>{proxySaved && <span role="status">Proxy saved.</span>}</div>
+        </form></>}
+      </section>
     </div>
-  );
+  </div>;
 };

@@ -49,6 +49,7 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
   .bottom-nav { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; padding: 0; }
+  .bottom-nav-with-downloads { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .theme-picker { margin: 0; }
   .theme-picker > button { width: 100%; }
   .wordmark { display: none; }
@@ -66,4 +67,8 @@
 @media (max-width: 760px) {
   .bottom-nav.has-sports { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .bottom-nav.has-sports .bottom-nav-tab { font-size: clamp(9px, 2.5vw, 12px); }
+}
+
+@media (max-width: 760px) {
+  .bottom-nav.has-sports.bottom-nav-with-downloads { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }

@@ -5,6 +5,7 @@ import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import { startDesktopProxy } from './proxy';
+import { startDownloads } from './downloads';
 import { allowPlayerPermission } from './permissions';
 import { signalDesktopUpdateReady, signalDesktopUpdateStarted } from './appimage-relaunch';
 import { startDesktopUpdates } from './desktop-update-ipc';
@@ -25,6 +26,7 @@ if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store')
 
 let mainWindow: BrowserWindow | null = null;
 let windowLoaded = Promise.resolve();
+let closeDownloads: (() => void) | undefined;
 let desktopProxy: Awaited<ReturnType<typeof startDesktopProxy>>;
 
 function resolveWebIndexPath(): string {
@@ -133,6 +135,7 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  closeDownloads = await startDownloads(() => mainWindow, pathToFileURL(resolveWebIndexPath()).href);
   ipcMain.handle('desktop-update:request', () => null);
   const installed = await startDesktopUpdates(() => mainWindow, pathToFileURL(resolveWebIndexPath()).href)
     .catch(error => {
@@ -159,7 +162,7 @@ app.whenReady().then(async () => {
   app.quit();
 });
 
-app.on('before-quit', () => desktopProxy?.close());
+app.on('before-quit', () => { closeDownloads?.(); desktopProxy?.close(); });
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

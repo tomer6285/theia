@@ -203,6 +203,7 @@ async function saveJournal(session: Connection) {
 }
 
 async function send(config: TraktPlatform, url: string, init: RequestInit, parent?: AbortSignal) {
+  if (theiaStore.getState().settings.offlineMode) throw new Error('Offline mode is on');
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (parent?.aborted) abort();
@@ -470,6 +471,9 @@ export function queueTraktImport(history: ReturnType<typeof theiaStore.getState>
 
 function subscribeTraktProfiles() {
   return theiaStore.subscribe((state, previous) => {
+    if (previous.settings.offlineMode && !state.settings.offlineMode) {
+      for (const profileId of connections.keys()) void syncTrakt(profileId);
+    }
     if (state.profiles !== previous.profiles) {
       for (const { id } of previous.profiles) {
         if (profileExists(id)) continue;
@@ -784,6 +788,7 @@ async function backfillAnimeHistory(session: Connection) {
 }
 
 export function syncTrakt(profileId = activeProfile()): Promise<void> {
+  if (theiaStore.getState().settings.offlineMode) return Promise.resolve();
   const session = connections.get(profileId);
   if (!session || Date.now() < session.retryAt) return Promise.resolve();
   if (session.running) return session.running;

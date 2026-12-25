@@ -21,6 +21,20 @@ const electronApi = {
     readPage: (id: string, url: string, kind?: 'catalog' | 'sources') => ipcRenderer.invoke('sports:read-page', id, url, kind),
     cancel: (id: string) => ipcRenderer.invoke('sports:cancel', id),
   },
+  downloads: {
+    state: () => ipcRenderer.invoke('downloads:request', 'state'),
+    chooseDirectory: () => ipcRenderer.invoke('downloads:request', 'directory'),
+    enqueue: (media: unknown, episode: unknown, source: unknown) => ipcRenderer.invoke('downloads:request', 'enqueue', media, episode, source),
+    pause: (id: string) => ipcRenderer.invoke('downloads:request', 'pause', id),
+    retry: (id: string) => ipcRenderer.invoke('downloads:request', 'retry', id),
+    remove: (id: string) => ipcRenderer.invoke('downloads:request', 'remove', id),
+    offline: (value: boolean) => ipcRenderer.invoke('downloads:request', 'offline', value),
+    playback: (id: string) => ipcRenderer.invoke('downloads:request', 'playback', id),
+    subscribe: (listener: () => void) => {
+      ipcRenderer.on('downloads:changed', listener);
+      return () => { ipcRenderer.removeListener('downloads:changed', listener); };
+    },
+  },
   updates: {
     status: () => ipcRenderer.invoke('desktop-update:request', 'status'),
     check: () => ipcRenderer.invoke('desktop-update:request', 'check'),

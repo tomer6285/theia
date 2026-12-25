@@ -47,7 +47,7 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
   const [attempt, setAttempt] = useState(0);
   const profileId = useRef(theiaStore.getState().activeProfileId).current;
   const saved = theiaStore.getState().getProgress(media.id, episode?.id, profileId);
-  const start = useRef(initialTime ?? (theiaStore.getState().settings.autoResume && saved && !saved.completed
+  const start = useRef(initialTime ?? (saved && !saved.completed
     ? saved.positionSeconds : 0));
   const video = useRef<Video>(null);
   const skipping = useSkipSegments(stream, episode?.id || media.id, async seconds => {
@@ -108,7 +108,7 @@ export const VideoPlayerNative: React.FC<VideoPlayerProps> = ({
         preparing.current = true;
         const instance = video.current;
         void (async () => {
-          if (initialTime === undefined && theiaStore.getState().settings.autoResume) {
+          if (initialTime === undefined) {
             await refreshTraktResume(profileId);
             if (!mounted.current || !instance || instance !== video.current) return;
             const progress = theiaStore.getState().getProgress(media.id, episode?.id, profileId);

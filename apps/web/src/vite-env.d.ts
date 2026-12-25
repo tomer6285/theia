@@ -3,6 +3,7 @@
 interface Window {
   theiaElectron?: {
     isElectron: boolean;
+    downloads?: import('@theia/core').DownloadsApi;
     platform: string;
     proxyUrl?: string;
     sports?: {

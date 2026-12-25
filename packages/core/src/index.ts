@@ -7,3 +7,5 @@ export * from './storage';
 export * from './network/config';
 export * from './skipSegments';
 export { fetchProviderResponse } from './network/request';
+
+export * from "./downloads";

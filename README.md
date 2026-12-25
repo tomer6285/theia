@@ -18,7 +18,7 @@ cd theia
 docker compose up -d --build
 ```
 
-Then open **http://localhost:3000** on the host machine. The built-in playback proxy works automatically as long as **Settings → Playback proxy address** is left blank.
+Then open **http://localhost:3000** on the host machine. The built-in playback proxy works automatically as long as **Settings → Advanced / Experimental → Playback proxy address** is left blank.
 
 ### Access from other devices on your network
 
@@ -63,7 +63,7 @@ To enable Trakt on your domain (for example, `https://theia.example.com`):
 
 ## Experimental Sports Replays tab
 
-Enable **Settings → Experimental features → Sports Replays tab**, then choose **Save settings** to show Sports Replays beside Shows. Browse NHL listings from HockeyReplays, MLB listings from MLB Live, NFL listings from NFL Video, NBA listings from BasketballReplays and WNBA, college basketball and Euroleague listings from Basketball Video, and search for teams or games. Selecting a game opens the fullscreen player and automatically selects a full replay source. Source links are read as soon as the page is ready; embedded players and alternate servers do not delay discovery. Alternatives are checked only when needed, and transient discovery failures get one automatic retry. Use Sources to pick another server, a condensed replay, or a numbered part. Sports playback does not save watch history or resume positions, appear in Continue Watching, or sync with Trakt.
+Enable **Settings → Advanced / Experimental → Sports Replays tab** to show Sports Replays beside Shows. Browse NHL listings from HockeyReplays, MLB listings from MLB Live, NFL listings from NFL Video, NBA listings from BasketballReplays and WNBA, college basketball and Euroleague listings from Basketball Video, and search for teams or games. Selecting a game opens the fullscreen player and automatically selects a full replay source. Source links are read as soon as the page is ready; embedded players and alternate servers do not delay discovery. Alternatives are checked only when needed, and transient discovery failures get one automatic retry. Use Sources to pick another server, a condensed replay, or a numbered part. Sports playback does not save watch history or resume positions, appear in Continue Watching, or sync with Trakt.
 
 Replay availability depends on these providers and their external video hosts. The desktop player automatically tries another compatible source on HTTP/network failures or initial load timeouts. It never skips ahead to a later game part. Errors displayed inside a third-party player may not be detectable; use Try another source when needed. Browser autoplay restrictions may still require pressing Play inside the video. On desktop, listings load in a separate browser session. If a source requires verification, Theia opens a small window to complete it and retains that site’s session for future requests. Closing that window cancels the request. Other platforms use the configured playback proxy; if your proxy restricts hostnames, allow `hockeyreplays.com`, `mlblive.net`, `nfl-video.com`, `basketballreplays.net`, `basketball-video.com`, `nhlgamestoday.com` and `nbaontv.com`. Embedded players connect directly to their video hosts.
 
@@ -75,8 +75,8 @@ Replay availability depends on these providers and their external video hosts. T
 
 - **Switch servers anytime:** If a stream fails or buffers, pick another server from the player.
 - **Subtitles & audio:** Use the built-in player controls to switch audio tracks or adjust subtitles. External embedded players manage their own controls and won’t update your watch progress in Theia.
-- **Back up your library:** Go to **Settings → Watch backup** to export or import your watch history, resume positions, favorites, and custom lists as JSON (credentials and proxy settings are never included).
-- **Sync across devices:** Sign in to **Trakt** in **Settings** to keep your watch history, progress, and favorites in sync everywhere.
+- **Back up your library:** Go to **Settings → Sync & backup → Watch backup** to export or import your watch history, resume positions, favorites, and custom lists as JSON (credentials and proxy settings are never included).
+- **Sync across devices:** Sign in to **Trakt** in **Settings → Sync & backup** to keep your watch history, progress, and favorites in sync everywhere.
 
 ## Build installers & APKs with `release.sh`
 
@@ -141,3 +141,11 @@ pnpm --filter @theia/web dev
 - **Web:** Open `http://localhost:3000`
 - **Desktop:** Run `pnpm start:electron` after `pnpm build`
 - **Android:** Run `pnpm --filter @theia/mobile start`
+
+## Desktop downloads and offline playback
+
+In the desktop app, open a movie or select a show episode and choose **Download episode** or **Download season**. The selected source and audio choice are used where available. Open **Downloads** to view the queue, pause, retry, delete, or play saved episodes. The next-episode button prefers a completed local download.
+
+Under **Settings → Downloads**, choose a download folder or enable **Offline mode**. Changing the folder affects new downloads; existing downloads keep their original locations. Offline mode pauses active downloads, opens the saved library, and blocks remote playback, proxy, sync, and update requests. Watch progress stays local and pending Trakt changes sync after offline mode is disabled.
+
+Downloads support MP4 and unencrypted, on-demand HLS, including local subtitles and optional poster artwork. Embedded players, live streams, and byte-range HLS downloads are unavailable. HLS master playlists save one video quality and their audio/subtitle renditions. Retrying a paused or failed download starts that episode again; expired source links may require deleting the entry and downloading again from the show page. Download storage is available only in the desktop app.

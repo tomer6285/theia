@@ -83,13 +83,13 @@ export interface WatchState {
 }
 
 const DEFAULT_SETTINGS: UserSettings = {
+  offlineMode: false,
   defaultPlayer: 'native',
   preferredLanguages: ['en', 'es', 'fr', 'de'],
   preferredSubtitles: ['en'],
   serverPriority: ['vidlink', 'vixsrc', 'vidora'],
   proxyUrl: '',
   autoPlayNext: true,
-  autoResume: true,
   showSkipButtons: true,
   autoSkipIntroRecap: false,
   hideResultsWithoutPosters: false,
@@ -146,7 +146,7 @@ function parseStoredState(raw: unknown): Partial<PersistedState> {
     if (!isRecord(parsed)) return {};
     const settings = { ...DEFAULT_SETTINGS };
     if (isRecord(parsed.settings)) {
-      for (const key of ['autoPlayNext', 'autoResume', 'showSkipButtons', 'autoSkipIntroRecap', 'hideResultsWithoutPosters', 'experimentalSports', 'muted'] as const) {
+      for (const key of ['offlineMode', 'autoPlayNext', 'showSkipButtons', 'autoSkipIntroRecap', 'hideResultsWithoutPosters', 'experimentalSports', 'muted'] as const) {
         if (typeof parsed.settings[key] === 'boolean') settings[key] = parsed.settings[key];
       }
       for (const key of ['preferredLanguages', 'preferredSubtitles', 'serverPriority'] as const) {

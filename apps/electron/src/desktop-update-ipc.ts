@@ -1,3 +1,4 @@
+import { desktopOffline } from './downloads';
 import { app, ipcMain, type BrowserWindow } from 'electron';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
@@ -62,6 +63,7 @@ export async function startDesktopUpdates(window: () => BrowserWindow | null, ap
       event.senderFrame.url.split(/[?#]/)[0] !== appDocument) {
       throw new Error('Unauthorized desktop update request');
     }
+    if (desktopOffline && ['check', 'download'].includes(String(action))) throw new Error('Offline mode is on');
     switch (action) {
       case 'status':
         return { status: updates.status, checkAutomatically };
@@ -84,5 +86,5 @@ export async function startDesktopUpdates(window: () => BrowserWindow | null, ap
     }
   });
   // The previous process still owns the install attempt until this window reports ready.
-  return isDesktopUpdateRelaunch() ? false : updates.startup(checkAutomatically);
+  return isDesktopUpdateRelaunch() ? false : updates.startup(checkAutomatically && !desktopOffline);
 }
