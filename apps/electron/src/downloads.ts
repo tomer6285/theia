@@ -99,12 +99,37 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
             await fs.rename(path.join(folder, name + '.part'), path.join(folder, name));
             return name;
           };
+          // Keep segments encrypted. The existing HLS player reads identity keys locally.
+          const keys = new Map<string, string>();
+          const localKey = async (line: string, baseUrl: string) => {
+            if (line === '#EXT-X-KEY:METHOD=NONE') return line;
+            const attributes = new Map<string, string>();
+            for (const match of line.matchAll(/[:,]([A-Z0-9-]+)=("[^"]*"|[^,]*)/g)) {
+              attributes.set(match[1], match[2]);
+            }
+            if (attributes.get('METHOD') !== 'AES-128' || (attributes.get('KEYFORMAT') ?? '"identity"') !== '"identity"') {
+              throw new Error('Unsupported HLS encryption. Only AES-128 with identity keys supports offline playback.');
+            }
+            const uri = attributes.get('URI');
+            if (!uri || !/^"[^"]+"$/.test(uri)) throw new Error('Missing HLS key URL');
+            const url = new URL(uri.slice(1, -1), baseUrl).href;
+            let name = keys.get(url);
+            if (!name) {
+              const response = await remote(url, item.source.headers, controller.signal);
+              const data = new Uint8Array(await response.arrayBuffer());
+              if (data.length !== 16) throw new Error('Invalid HLS AES-128 key');
+              name = `${count++}.key`;
+              await fs.writeFile(path.join(folder, name), data, { mode: 0o600 });
+              keys.set(url, name);
+              item.bytes += data.length;
+            }
+            return line.replace(`URI=${uri}`, `URI="${name}"`);
+          };
           const playlist = async (url: string, depth = 0): Promise<string> => {
             if (depth > 5) throw new Error('Playlist nesting too deep');
             const response = await remote(url, item.source.headers, controller.signal);
             const text = await response.text();
             if (!text.startsWith('#EXTM3U')) throw new Error('Invalid HLS playlist');
-            if (/#EXT-X-KEY:.*METHOD=(?!NONE)/.test(text) || text.includes('#EXT-X-SESSION-KEY')) throw new Error('Encrypted HLS downloads are not supported');
             if (text.includes('#EXT-X-STREAM-INF')) {
               // Save one video quality and preserve its audio/subtitle rendition groups.
               const masterLines = text.split(/\r?\n/);
@@ -117,6 +142,10 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
               for (let index = 0; index < masterLines.length; index++) {
                 const line = masterLines[index];
                 if (line.startsWith('#EXT-X-STREAM-INF:') && index !== chosen?.index) { index++; continue; }
+                if (line.startsWith('#EXT-X-SESSION-KEY:')) {
+                  lines.push(await localKey(line, response.url));
+                  continue;
+                }
                 if (line && !line.startsWith('#')) lines.push(await playlist(new URL(line.trim(), response.url).href, depth + 1));
                 else {
                   let rewritten = line;
@@ -133,6 +162,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
             const lines: string[] = [];
             for (const line of text.split(/\r?\n/)) {
               if (line && !line.startsWith('#')) lines.push(await save(new URL(line.trim(), response.url).href));
+              else if (line.startsWith('#EXT-X-KEY:')) lines.push(await localKey(line, response.url));
               else if (line.includes('URI="')) {
                 let result = line;
                 for (const match of line.matchAll(/URI="([^"]+)"/g)) {
