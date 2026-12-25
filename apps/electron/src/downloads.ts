@@ -1,14 +1,17 @@
 import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
 import { promises as fs, createReadStream, createWriteStream } from 'node:fs';
 import path from 'node:path';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { DownloadItem, DownloadSnapshot, DownloadOptions, MediaItem, Episode, StreamSource } from '../../../packages/core/src';
-import { downloadInParallel, hlsAttributes, matchesDownloadLanguage, selectDownloadMaster } from './download-hls';
+import { downloadInParallel, interleaveDownloadJobs, hlsAttributes, matchesDownloadLanguage, selectDownloadMaster } from './download-hls';
 
 import { DownloadProgress, type DownloadResource } from './download-progress';
+
+import { DownloadCheckpoint, downloadResourceName } from './download-resume';
+import { DownloadHttpError, retryDownload } from './download-retry';
 
 export let desktopOffline = false;
 
@@ -79,7 +82,10 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
     if (desktopOffline) throw new Error('Offline mode is on');
     if (!['http:', 'https:'].includes(new URL(url).protocol)) throw new Error('Unsupported media URL');
     const response = await fetch(url, { headers, signal });
-    if (!response.ok) throw new Error(`Download failed (${response.status})`);
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new DownloadHttpError(response.status, response.headers.get('retry-after'));
+    }
     return response;
   };
   const run = async () => {
@@ -99,14 +105,14 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
           item.progress = undefined; item.secondsRemaining = undefined;
           Object.assign(item, forecast.snapshot(item.bytes, item.bytesPerSecond ?? 0));
         };
-        let sampledBytes = 0, sampledAt = Date.now();
+        let transferredBytes = 0, sampledBytes = 0, sampledAt = Date.now();
         publishProgress();
         item.bytesPerSecond = 0;
         item.transferPhase = 'video';
         const progress = setInterval(() => {
           const now = Date.now();
-          item.bytesPerSecond = (item.bytes - sampledBytes) * 1000 / Math.max(1, now - sampledAt);
-          sampledBytes = item.bytes; sampledAt = now;
+          item.bytesPerSecond = (transferredBytes - sampledBytes) * 1000 / Math.max(1, now - sampledAt);
+          sampledBytes = transferredBytes; sampledAt = now;
           publishProgress();
           getWindow()?.webContents.send('downloads:changed');
         }, 500);
@@ -114,24 +120,52 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
         try {
           await changed();
           const folder = path.join(item.directory, item.id);
-          await fs.rm(folder, { recursive: true, force: true });
           await fs.mkdir(folder, { recursive: true });
           let count = 0;
-          const received = (bytes: number) => { item.bytes += bytes; };
-          const save = async (url: string, extension = 'bin', resource?: DownloadResource) => {
-            const name = `${count++}.${extension}`;
-            const response = await remote(url, item.source.headers, signal);
-            const length = Number(response.headers.get('content-length'));
-            if (resource && response.headers.has('content-length') && !response.headers.has('content-encoding') && Number.isFinite(length) && length >= 0) resource.bytes = length;
-            if (!response.body) throw new Error('Empty download');
-            const body = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream);
-            body.on('data', chunk => { received(chunk.length); if (resource) resource.received += chunk.length; });
-            await pipeline(body, createWriteStream(path.join(folder, name + '.part')), { signal });
-            await fs.rename(path.join(folder, name + '.part'), path.join(folder, name));
-            if (resource) { resource.bytes = resource.received; resource.done = true; publishProgress(); }
-            return name;
+          const planHash = createHash('sha256').update(JSON.stringify([item.source.url, item.source.headers, item.options]));
+          const resourceFiles = new Map<string, DownloadResource>();
+          const resourceFor = (url: string, extension: string, kind: string, duration = 1, hint?: number) => {
+            const name = downloadResourceName(url, extension);
+            let resource = resourceFiles.get(name);
+            if (!resource) { resource = forecast.add(kind, duration, hint); resourceFiles.set(name, resource); }
+            return resource;
+          };
+          let checkpoint: DownloadCheckpoint;
+          const inFlight = new Map<string, Promise<string>>();
+          const save = (url: string, extension = 'bin', resource?: DownloadResource): Promise<string> => {
+            const name = downloadResourceName(url, extension);
+            if (resource?.done) return Promise.resolve(name);
+            const previous = inFlight.get(name);
+            if (previous) return previous;
+            const work = retryDownload(async () => {
+              let received = 0;
+              try {
+                const response = await remote(url, item.source.headers, signal);
+                const length = Number(response.headers.get('content-length'));
+                if (resource && response.headers.has('content-length') && !response.headers.has('content-encoding') && Number.isFinite(length) && length >= 0) resource.bytes = length;
+                if (!response.body) throw new Error('Empty download');
+                const body = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream);
+                body.on('data', chunk => {
+                  received += chunk.length; transferredBytes += chunk.length; item.bytes += chunk.length;
+                  if (resource) resource.received += chunk.length;
+                });
+                await pipeline(body, createWriteStream(path.join(folder, name + '.part')), { signal });
+                await fs.rename(path.join(folder, name + '.part'), path.join(folder, name));
+                await checkpoint.record(name, received);
+                if (resource) { resource.bytes = received; resource.done = true; publishProgress(); }
+                return name;
+              } catch (error) {
+                item.bytes -= received;
+                if (resource) { resource.received -= received; resource.done = false; }
+                await fs.rm(path.join(folder, name + '.part'), { force: true });
+                throw error;
+              }
+            }, signal);
+            inFlight.set(name, work);
+            return work;
           };
           // Keep segments encrypted. The existing HLS player reads identity keys locally.
+          const metadataFiles = new Set<string>();
           const keys = new Map<string, string>();
           const localKey = async (line: string, baseUrl: string) => {
             if (line === '#EXT-X-KEY:METHOD=NONE') return line;
@@ -147,10 +181,13 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
             const url = new URL(uri.slice(1, -1), baseUrl).href;
             let name = keys.get(url);
             if (!name) {
-              const response = await remote(url, item.source.headers, signal);
-              const data = new Uint8Array(await response.arrayBuffer());
+              const data = await retryDownload(async () => {
+                const response = await remote(url, item.source.headers, signal);
+                return new Uint8Array(await response.arrayBuffer());
+              }, signal);
               if (data.length !== 16) throw new Error('Invalid HLS AES-128 key');
-              name = `${count++}.key`;
+              name = downloadResourceName(url, 'key');
+              planHash.update(data);
               await fs.writeFile(path.join(folder, name), data, { mode: 0o600 });
               keys.set(url, name);
               item.bytes += data.length;
@@ -161,15 +198,17 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
           const setPhase = (phase: NonNullable<DownloadItem['transferPhase']>) => {
             if (item.transferPhase === phase) return;
             item.transferPhase = phase;
-            sampledBytes = item.bytes; sampledAt = Date.now(); item.bytesPerSecond = 0;
             getWindow()?.webContents.send('downloads:changed');
           };
           const finalizers: (() => Promise<void>)[] = [];
           const groups: { phase: NonNullable<DownloadItem['transferPhase']>; jobs: (() => Promise<void>)[] }[] = [];
           const playlist = async (url: string, depth = 0, phase: NonNullable<DownloadItem['transferPhase']> = 'video', bandwidth = 0): Promise<string> => {
             if (depth > 5) throw new Error('Playlist nesting too deep');
-            const response = await remote(url, item.source.headers, signal);
-            const text = await response.text();
+            const { text, resolvedUrl } = await retryDownload(async () => {
+              const response = await remote(url, item.source.headers, signal);
+              return { text: await response.text(), resolvedUrl: response.url };
+            }, signal);
+            planHash.update(JSON.stringify([url, text]));
             if (!text.startsWith('#EXTM3U')) throw new Error('Invalid HLS playlist');
             if (text.includes('#EXT-X-STREAM-INF')) {
               const selection = selectDownloadMaster(text.split(/\r?\n/), item.source.quality, item.options);
@@ -186,22 +225,22 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
               for (const index of order) {
                 const line = masterLines[index];
                 if (line.startsWith('#EXT-X-SESSION-KEY:')) {
-                  lines[index] = await localKey(line, response.url);
+                  lines[index] = await localKey(line, resolvedUrl);
                   continue;
                 }
                 if (line && !line.startsWith('#')) {
-                  lines[index] = await playlist(new URL(line.trim(), response.url).href, depth + 1, phase, selection.bandwidth);
+                  lines[index] = await playlist(new URL(line.trim(), resolvedUrl).href, depth + 1, phase, selection.bandwidth);
                 } else {
                   let rewritten = line;
                   const type = line.startsWith('#EXT-X-MEDIA:') ? hlsAttributes(line).get('TYPE') : undefined;
                   const renditionPhase = type === 'AUDIO' ? 'audio' : type === 'SUBTITLES' ? 'subtitles' : phase;
                   for (const match of line.matchAll(/URI="([^"]+)"/g)) {
-                    rewritten = rewritten.replace(match[0], `URI="${await playlist(new URL(match[1], response.url).href, depth + 1, renditionPhase)}"`);
+                    rewritten = rewritten.replace(match[0], `URI="${await playlist(new URL(match[1], resolvedUrl).href, depth + 1, renditionPhase)}"`);
                   }
                   lines[index] = rewritten;
                 }
               }
-              const name = `${count++}.m3u8`;
+              const name = `${count++}.m3u8`; metadataFiles.add(name);
               await fs.writeFile(path.join(folder, name), lines.join('\n'));
               return name;
             }
@@ -217,29 +256,29 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
               if (line.startsWith('#EXT-X-BITRATE:')) bitRate = Number.parseFloat(line.slice(15)) * 1000 || bandwidth;
               if (line.startsWith('#EXTINF:')) duration = Number.parseFloat(line.slice(8)) || 1;
               if (line && !line.startsWith('#')) {
-                const resource = forecast.add(phase, duration, duration * bitRate / 8);
-                jobs.push(async () => { lines[index] = await save(new URL(line.trim(), response.url).href, 'bin', resource); });
+                const resource = resourceFor(new URL(line.trim(), resolvedUrl).href, 'bin', phase, duration, duration * bitRate / 8);
+                jobs.push(async () => { lines[index] = await save(new URL(line.trim(), resolvedUrl).href, 'bin', resource); });
               } else if (line.startsWith('#EXT-X-KEY:')) {
-                lines[index] = await localKey(line, response.url);
+                lines[index] = await localKey(line, resolvedUrl);
               } else if (line.includes('URI="')) {
-                const resource = forecast.add(phase);
+                for (const match of line.matchAll(/URI="([^"]+)"/g)) resourceFor(new URL(match[1], resolvedUrl).href, 'bin', phase);
                 jobs.push(async () => {
                   let rewritten = line;
                   for (const match of line.matchAll(/URI="([^"]+)"/g)) {
-                    rewritten = rewritten.replace(match[0], `URI="${await save(new URL(match[1], response.url).href, 'bin', resource)}"`);
+                    rewritten = rewritten.replace(match[0], `URI="${await save(new URL(match[1], resolvedUrl).href, 'bin', resourceFiles.get(downloadResourceName(new URL(match[1], resolvedUrl).href, 'bin')))}"`);
                   }
                   lines[index] = rewritten;
                 });
               }
             }
-            const name = `${count++}.m3u8`;
+            const name = `${count++}.m3u8`; metadataFiles.add(name);
             groups.push({ phase, jobs });
             finalizers.push(async () => { await fs.writeFile(path.join(folder, name), lines.join('\n')); });
             return name;
           };
           if (item.source.format === 'hls') item.entry = await playlist(item.source.url);
           else {
-            const resource = forecast.add('video');
+            const resource = resourceFor(item.source.url, 'mp4', 'video');
             groups.push({ phase: 'video', jobs: [async () => { item.entry = await save(item.source.url, 'mp4', resource); }] });
           }
           const subtitles: NonNullable<StreamSource['subtitles']> = [];
@@ -248,24 +287,42 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
           const selectedTracks = subtitleLanguages === undefined ? tracks : tracks.filter(track =>
             subtitleLanguages.some(preferred => matchesDownloadLanguage(track.language, preferred)));
           for (const track of selectedTracks) {
-            const resource = forecast.add('subtitles');
+            const resource = resourceFor(track.url, track.format, 'subtitles');
             groups.push({ phase: 'subtitles', jobs: [async () => {
               subtitles.push({ ...track, url: await save(track.url, track.format, resource) });
             }] });
           }
           if (item.media.poster) {
-            const resource = forecast.add('artwork');
+            const resource = resourceFor(item.media.poster, 'jpg', 'artwork');
             groups.push({ phase: 'artwork', jobs: [async () => {
               try { item.posterFile = await save(item.media.poster!, 'jpg', resource); }
-              catch { resource.bytes = resource.received; resource.done = true; }
+              catch (error) { if (signal.aborted) throw error; resource.bytes = resource.received; resource.done = true; }
             }] });
           }
-          forecast.ready = true; publishProgress();
-          for (const group of groups) {
-            setPhase(group.phase);
-            await downloadInParallel(group.jobs, signal, () => transferController.abort(), concurrency);
+          planHash.update(JSON.stringify([...resourceFiles.keys()]));
+          checkpoint = await DownloadCheckpoint.open(folder, planHash.digest('hex'));
+          for (const [name, resource] of resourceFiles) {
+            const size = await checkpoint.size(name);
+            if (size !== undefined) {
+              resource.bytes = resource.received = size; resource.done = true; item.bytes += size;
+            }
           }
+          forecast.ready = true; publishProgress();
+          const pending = groups.map(group => ({ ...group, remaining: group.jobs.length }));
+          const updatePhase = () => {
+            const phases = new Set(pending.filter(group => group.remaining > 0).map(group => group.phase));
+            setPhase(phases.size > 1 ? 'mixed' : [...phases][0] ?? 'video');
+          };
+          const shared = pending.map(group => ({ jobs: group.jobs.map(job => async () => {
+            try { await job(); } finally { group.remaining--; updatePhase(); }
+          }) }));
+          updatePhase();
+          await downloadInParallel(interleaveDownloadJobs(shared), signal, () => transferController.abort(), concurrency);
           for (const finalize of finalizers) await finalize();
+          const keep = new Set([...resourceFiles.keys(), ...metadataFiles, ...keys.values(), '.resume.json']);
+          for (const file of await fs.readdir(folder)) {
+            if (!keep.has(file) && !(await fs.lstat(path.join(folder, file))).isDirectory()) await fs.rm(path.join(folder, file), { force: true });
+          }
           if (controller.signal.aborted) throw new Error('Download paused');
           item.source = { ...item.source, subtitles };
           item.status = 'completed';

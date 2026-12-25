@@ -14,7 +14,7 @@ export interface DownloadItem {
   totalBytesEstimated?: boolean;
   progress?: number;
   secondsRemaining?: number;
-  transferPhase?: 'video' | 'audio' | 'subtitles' | 'artwork';
+  transferPhase?: 'video' | 'audio' | 'subtitles' | 'artwork' | 'mixed';
   id: string;
   media: MediaItem;
   episode?: Episode;

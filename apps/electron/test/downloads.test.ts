@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createCipheriv, createDecipheriv } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -18,6 +18,7 @@ vi.mock('electron', () => ({
   ipcMain: { handle: (_name: string, handler: any) => { mock.handler = handler; } },
   session: { defaultSession: { webRequest: { onBeforeRequest: (_filter: any, handler: any) => { mock.filter = handler; } } } },
 }));
+import { downloadResourceName } from '../src/download-resume';
 import { startDownloads } from '../src/downloads';
 
 let root: string, close: (() => void) | undefined, origin: string, server: Server;
@@ -108,7 +109,7 @@ describe('desktop downloads', () => {
     await request('offline', true);
     const stream = await request('playback', item.id);
     const master = await (await fetch(stream.url)).text();
-    const key = /URI="(\d+\.key)"/.exec(master)![1];
+    const key = /URI="([a-f0-9]+\.key)"/.exec(master)![1];
     const playlist = await (await fetch(new URL(master.split('\n').at(-1)!, stream.url))).text();
     expect(playlist).toContain(`METHOD=AES-128,URI="${key}",KEYFORMAT="identity",IV=0x00000000000000000000000000000001`);
     expect(playlist).toContain('#EXT-X-KEY:METHOD=NONE');
@@ -197,6 +198,7 @@ it('cancels sibling transfers on a segment failure and continues with the next q
       res.end('#EXTM3U\n' + Array.from({ length: 12 }, (_, i) => '#EXTINF:1,\nsegment-' + i + '\n').join('') + '#EXT-X-ENDLIST\n');
       return;
     }
+    if (segmentRequests >= 8) { res.writeHead(404).end(); return; }
     live++; segmentRequests++;
     res.once('close', () => live--);
     held.push(res);
@@ -239,7 +241,7 @@ it('saves only the requested video, preferred audio, and relevant subtitles for 
     { quality: '720p', audioLanguages: ['es'], subtitleLanguages: ['en'] });
   await vi.waitFor(() => expect(audio).toBeDefined());
   const pendingAudio = (await request('state')).items[0];
-  expect(pendingAudio.transferPhase).toBe('audio');
+  await vi.waitFor(async () => expect((await request('state')).items[0].transferPhase).toBe('audio'));
   expect(pendingAudio.progress).toBeLessThan(1);
   expect(pendingAudio.totalBytesEstimated).toBe(true);
   expect(requested).toContain('/720.m3u8.bin');
@@ -298,4 +300,129 @@ it('reports exact MP4 size and progress while streaming without extra size probe
   expect(complete).toMatchObject({ totalBytes: 100, progress: 1, totalBytesEstimated: false });
   expect(complete.secondsRemaining).toBeUndefined();
   expect(requests).toBe(1);
+});
+
+it.each(['same session', 'app restart', 'truncated cache', 'changed playlist'])('preserves finished segments across pause/retry with %s', async mode => {
+  server.removeAllListeners('request');
+  const counts = new Map<number, number>();
+  let resume = false, version = 1;
+  server.on('request', (req, res) => {
+    if (req.url === '/resume.m3u8') {
+      res.end('#EXTM3U\n#EXT-X-VERSION:' + version + '\n' +
+        Array.from({ length: 24 }, (_, i) => '#EXTINF:1,\nsegment-' + i + '\n').join('') + '#EXT-X-ENDLIST\n');
+      return;
+    }
+    const index = Number(req.url!.split('-')[1]);
+    counts.set(index, (counts.get(index) ?? 0) + 1);
+    if (resume || index < 4) res.end('saved ' + index);
+    else res.write('partial');
+  });
+  await request('enqueue', media, episode, { format: 'hls', url: origin + '/resume.m3u8' });
+  const id = (await request('state')).items[0].id;
+  const folder = path.join(root, 'Theia', id);
+  await vi.waitFor(async () => {
+    const checkpoint = JSON.parse(await readFile(path.join(folder, '.resume.json'), 'utf8'));
+    expect(Object.keys(checkpoint.files).length).toBe(4);
+  });
+  await request('pause', id);
+  await settled('paused');
+  if (mode === 'app restart') {
+    await vi.waitFor(async () => expect(JSON.parse(await readFile(path.join(root, 'downloads.json'), 'utf8')).items[0].status).toBe('paused'));
+    close!();
+    close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html');
+  }
+  if (mode === 'truncated cache') await writeFile(path.join(folder, downloadResourceName(origin + '/segment-0', 'bin')), 'x');
+  if (mode === 'changed playlist') version++;
+  resume = true;
+  await request('retry', id);
+  const item = await settled();
+  for (let index = 0; index < 4; index++) {
+    expect(counts.get(index)).toBe(mode === 'changed playlist' || (mode === 'truncated cache' && index === 0) ? 2 : 1);
+  }
+  expect(item.bytes).toBe(Array.from({ length: 24 }, (_, index) => Buffer.byteLength('saved ' + index)).reduce((sum, bytes) => sum + bytes, 0));
+  const stream = await request('playback', id);
+  const playlist = await (await fetch(stream.url)).text();
+  const files = playlist.split('\n').filter(line => line.endsWith('.bin'));
+  expect(await Promise.all(files.map(file => readFile(path.join(folder, file), 'utf8'))))
+    .toEqual(Array.from({ length: 24 }, (_, i) => 'saved ' + i));
+});
+
+it.each(['http', 'socket'])('retries only the failed segment after a transient %s failure', async failure => {
+  server.removeAllListeners('request');
+  const counts = new Map<number, number>();
+  server.on('request', (req, res) => {
+    if (req.url === '/retry.m3u8') {
+      res.end('#EXTM3U\n' + Array.from({ length: 12 }, (_, i) => '#EXTINF:1,\nsegment-' + i + '\n').join('') + '#EXT-X-ENDLIST\n');
+      return;
+    }
+    const index = Number(req.url!.split('-')[1]);
+    counts.set(index, (counts.get(index) ?? 0) + 1);
+    if (index === 0 && counts.get(0) === 1) {
+      if (failure === 'http') res.writeHead(503, { 'Retry-After': '0' }).end();
+      else { res.write('discard this incomplete attempt'); setTimeout(() => res.destroy(), 20); }
+    } else res.end('saved ' + index);
+  });
+  await request('enqueue', media, episode, { format: 'hls', url: origin + '/retry.m3u8' });
+  const item = await settled();
+  expect(counts.get(0)).toBe(2);
+  for (let index = 1; index < 12; index++) expect(counts.get(index)).toBe(1);
+  expect(item.bytes).toBe(Array.from({ length: 12 }, (_, index) => Buffer.byteLength('saved ' + index)).reduce((sum, bytes) => sum + bytes, 0));
+});
+
+it('stops after three failed attempts while preserving completed siblings for manual retry', async () => {
+  server.removeAllListeners('request');
+  const counts = new Map<number, number>();
+  let recover = false;
+  server.on('request', (req, res) => {
+    if (req.url === '/bounded.m3u8') {
+      res.end('#EXTM3U\n#EXTINF:1,\nsegment-0\n#EXTINF:1,\nsegment-1\n#EXT-X-ENDLIST\n');
+      return;
+    }
+    const index = Number(req.url!.split('-')[1]);
+    counts.set(index, (counts.get(index) ?? 0) + 1);
+    if (index === 0 && !recover) res.writeHead(503, { 'Retry-After': '0' }).end();
+    else res.end('saved ' + index);
+  });
+  await request('enqueue', media, episode, { format: 'hls', url: origin + '/bounded.m3u8' });
+  const item = await settled('failed');
+  expect(counts.get(0)).toBe(3);
+  recover = true;
+  await request('retry', item.id);
+  await settled();
+  expect(counts.get(1)).toBe(1);
+});
+
+it.each([8, 12, 16])('shares exactly %i request slots fairly between video, audio and subtitles', async concurrency => {
+  server.removeAllListeners('request');
+  const held = new Map<string, import('node:http').ServerResponse>();
+  let current = 0, maximum = 0, release = false;
+  server.on('request', (req, res) => {
+    if (req.url === '/shared.m3u8') {
+      res.end('#EXTM3U\n' +
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",LANGUAGE="en",DEFAULT=YES,URI="audio.m3u8"\n' +
+        '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",DEFAULT=YES,URI="subs.m3u8"\n' +
+        '#EXT-X-STREAM-INF:BANDWIDTH=1000,RESOLUTION=1280x720,AUDIO="audio",SUBTITLES="subs"\nvideo.m3u8\n');
+      return;
+    }
+    if (req.url!.endsWith('.m3u8')) {
+      const type = req.url!.slice(1, -5);
+      res.end('#EXTM3U\n' + Array.from({ length: 24 }, (_, i) => '#EXTINF:1,\n' + type + '-' + i + '\n').join('') + '#EXT-X-ENDLIST\n');
+      return;
+    }
+    current++; maximum = Math.max(current, maximum);
+    res.once('finish', () => current--);
+    if (release) res.end(req.url);
+    else held.set(req.url!, res);
+  });
+  await request('concurrency', concurrency);
+  await request('enqueue', media, episode, { format: 'hls', quality: 'auto', url: origin + '/shared.m3u8' });
+  await vi.waitFor(() => expect(held.size).toBe(concurrency));
+  expect([...held.keys()].some(url => url.startsWith('/video-'))).toBe(true);
+  expect([...held.keys()].some(url => url.startsWith('/audio-'))).toBe(true);
+  expect([...held.keys()].some(url => url.startsWith('/subs-'))).toBe(true);
+  expect((await request('state')).items[0].transferPhase).toBe('mixed');
+  release = true;
+  for (const [url, response] of held) response.end(url);
+  await settled();
+  expect(maximum).toBe(concurrency);
 });

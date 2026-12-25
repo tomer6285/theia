@@ -120,8 +120,8 @@ it('updates an open manager through pause and completion, and supports dismissal
   snapshot.items = [{ ...snapshot.items[0], status: 'paused' }];
   await act(async () => refresh());
   expect(screen.getByRole('dialog')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Retry download: Show' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Retry download: Show' }));
+  expect(screen.getByRole('button', { name: 'Resume download: Show' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Resume download: Show' }));
   expect(api.retry).toHaveBeenCalledWith('active');
   snapshot.items = [{ ...snapshot.items[0], status: 'completed' }];
   await act(async () => refresh());

@@ -138,6 +138,7 @@ export const downloadSpeed = (bytesPerSecond = 0) => {
 export const statusLabels = { completed: 'Ready to watch', downloading: 'Downloading', queued: 'Queued', paused: 'Paused', failed: 'Download failed' } as const;
 
 export const downloadStatus = (item: DownloadItem) => item.status !== 'downloading' ? statusLabels[item.status]
+  : item.transferPhase === 'mixed' ? 'Downloading tracks'
   : item.transferPhase === 'audio' ? 'Downloading audio'
   : item.transferPhase === 'subtitles' ? 'Downloading subtitles'
   : item.transferPhase === 'artwork' ? 'Saving artwork'
@@ -219,7 +220,7 @@ export function DownloadsView({ onPlay, embedded = false }: { embedded?: boolean
             <Pause size={16} aria-hidden="true" />Pause
           </button>}
           {['failed', 'paused'].includes(item.status) && <button type="button" className={styles.button} disabled={state.offline} onClick={() => action(() => api()!.retry(item.id))}>
-            <RotateCcw size={16} aria-hidden="true" />Retry
+            <RotateCcw size={16} aria-hidden="true" />{item.status === 'paused' ? 'Resume' : 'Retry'}
           </button>}
           <button type="button" className={`${styles.button} ${styles.deleteButton}`} aria-label={`Delete download: ${item.episode?.title || item.media.title}`} title="Delete download"
             disabled={item.status === 'downloading'} onClick={() => action(() => api()!.remove(item.id))}>

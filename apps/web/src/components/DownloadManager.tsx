@@ -73,7 +73,7 @@ export function DownloadManager({ onViewAll }: { onViewAll: () => void }) {
             <Pause size={17} aria-hidden="true" />
           </button>}
           {['failed', 'paused'].includes(item.status) && <button type="button" className={styles.iconButton}
-            disabled={state.offline} aria-label={`Retry download: ${item.episode?.title || item.media.title}`}
+            disabled={state.offline} aria-label={`${item.status === 'paused' ? 'Resume' : 'Retry'} download: ${item.episode?.title || item.media.title}`}
             onClick={() => run(() => window.theiaElectron!.downloads!.retry(item.id))}>
             <RotateCcw size={17} aria-hidden="true" />
           </button>}

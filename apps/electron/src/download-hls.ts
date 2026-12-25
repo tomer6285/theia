@@ -94,3 +94,13 @@ export async function downloadInParallel(jobs: (() => Promise<void>)[], signal: 
   if (failed) throw failure;
   signal.throwIfAborted();
 }
+
+/** Interleave tracks so a long video playlist cannot starve audio/subtitle jobs. */
+export function interleaveDownloadJobs(groups: { jobs: (() => Promise<void>)[] }[]) {
+  const jobs: (() => Promise<void>)[] = [];
+  const maximum = Math.max(0, ...groups.map(group => group.jobs.length));
+  for (let index = 0; index < maximum; index++) {
+    for (const group of groups) if (group.jobs[index]) jobs.push(group.jobs[index]);
+  }
+  return jobs;
+}
