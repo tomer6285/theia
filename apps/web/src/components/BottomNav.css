@@ -48,8 +48,7 @@
     border-block: 1px solid var(--line) 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .bottom-nav { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; padding: 0; }
-  .bottom-nav-with-downloads { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .bottom-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 0; }
   .theme-picker { margin: 0; }
   .theme-picker > button { width: 100%; }
   .wordmark { display: none; }
@@ -65,10 +64,17 @@
 }
 
 @media (max-width: 760px) {
-  .bottom-nav.has-sports { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .bottom-nav.has-sports .bottom-nav-tab { font-size: clamp(9px, 2.5vw, 12px); }
 }
 
+@media (min-width: 761px) and (max-width: 1300px) {
+  .bottom-nav.has-live-tv { gap: 1.4vw; padding-inline: 2vw; }
+  .has-live-tv .wordmark { margin-right: 0; }
+}
+@media (min-width: 761px) and (max-width: 1130px) {
+  .has-live-tv .bottom-nav-tab svg { display: none; }
+  .has-live-tv .wordmark { display: none; }
+}
 @media (max-width: 760px) {
-  .bottom-nav.has-sports.bottom-nav-with-downloads { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .has-live-tv .bottom-nav-tab { font-size: clamp(9px, 2.35vw, 12px); overflow-wrap: anywhere; }
 }

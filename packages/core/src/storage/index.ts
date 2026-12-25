@@ -93,6 +93,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   showSkipButtons: true,
   autoSkipIntroRecap: false,
   hideResultsWithoutPosters: false,
+  experimentalLiveTv: false,
   experimentalSports: false,
   volume: 100,
   muted: false,
@@ -146,7 +147,7 @@ function parseStoredState(raw: unknown): Partial<PersistedState> {
     if (!isRecord(parsed)) return {};
     const settings = { ...DEFAULT_SETTINGS };
     if (isRecord(parsed.settings)) {
-      for (const key of ['offlineMode', 'autoPlayNext', 'showSkipButtons', 'autoSkipIntroRecap', 'hideResultsWithoutPosters', 'experimentalSports', 'muted'] as const) {
+      for (const key of ['offlineMode', 'autoPlayNext', 'showSkipButtons', 'autoSkipIntroRecap', 'hideResultsWithoutPosters', 'experimentalLiveTv', 'experimentalSports', 'muted'] as const) {
         if (typeof parsed.settings[key] === 'boolean') settings[key] = parsed.settings[key];
       }
       for (const key of ['preferredLanguages', 'preferredSubtitles', 'serverPriority'] as const) {

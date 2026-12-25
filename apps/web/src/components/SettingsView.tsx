@@ -77,6 +77,10 @@ export const SettingsView: React.FC = () => {
         {section === 'sync' && <div className={styles.sections}><div className={styles.settingsSection}><TraktSettings embedded /></div><div className={styles.settingsSection}><WatchBackupSettings embedded /></div></div>}
         {section === 'advanced' && <>
           <div className={styles.switchRows}>
+            <TouchSwitch label="Live TV tab"
+              description="Browse live channels by country with Famelack."
+              checked={settings.experimentalLiveTv}
+              onChange={experimentalLiveTv => theiaStore.getState().updateSettings({ experimentalLiveTv })} />
             <TouchSwitch label="Sports Replays tab"
               description="Browse basketball, NFL, MLB and NHL replays. Replays stay out of history, Continue Watching and Trakt sync."
               checked={settings.experimentalSports}

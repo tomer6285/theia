@@ -61,6 +61,10 @@ To enable Trakt on your domain (for example, `https://theia.example.com`):
    docker compose up -d --build
    ```
 
+## Experimental Live TV tab
+
+Enable **Settings → Advanced / Experimental → Live TV tab**. Live TV opens with [Israel](https://famelack.com/tv/il). Select the country name to search the directory, with the United States listed first. Choose a channel to start playback. Listings come from Famelack and availability varies by region. Live TV is hidden in offline mode.
+
 ## Experimental Sports Replays tab
 
 Enable **Settings → Advanced / Experimental → Sports Replays tab** to show Sports Replays beside Shows. Browse NHL listings from HockeyReplays, MLB listings from MLB Live, NFL listings from NFL Video, NBA listings from BasketballReplays and WNBA, college basketball and Euroleague listings from Basketball Video, and search for teams or games. Selecting a game opens the fullscreen player and automatically selects a full replay source. Source links are read as soon as the page is ready; embedded players and alternate servers do not delay discovery. Alternatives are checked only when needed, and transient discovery failures get one automatic retry. Use Sources to pick another server, a condensed replay, or a numbered part. Sports playback does not save watch history or resume positions, appear in Continue Watching, or sync with Trakt.
