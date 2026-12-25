@@ -63,7 +63,7 @@ To enable Trakt on your domain (for example, `https://theia.example.com`):
 
 ## Experimental Live TV tab
 
-Enable **Settings → Advanced / Experimental → Live TV tab**. Live TV opens with [Israel](https://famelack.com/tv/il). Select the country name to search the directory, with the United States listed first. Choose a channel to start playback. Listings come from Famelack and availability varies by region. Live TV is hidden in offline mode.
+Enable **Settings → Advanced / Experimental → Live TV tab**. Live TV opens with the [United States](https://famelack.com/tv/us). Select the country name to search the directory, with the United States listed first. Choose a channel to start playback. Listings come from Famelack and availability varies by region. Live TV is hidden in offline mode.
 
 ## Experimental Sports Replays tab
 

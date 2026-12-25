@@ -26,25 +26,25 @@ it('keeps Live TV opt-in and puts it immediately before Sports Replays after res
   expect(screen.getByText('Live TV').nextElementSibling).toBe(screen.getByText('Sports Replays'));
 });
 
-it('opens Israel, pins the US first, searches countries and clears the player on switch', async () => {
+it('opens the US, pins it first, searches countries and clears the player on switch', async () => {
   const metadata = { IL: { country: 'Israel', channelCount: 1 }, US: { country: 'United States', channelCount: 1 } };
   const youtube = 'https://www.youtube-nocookie.com/embed/abc';
   vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(url.endsWith('metadata.json') ? metadata : [
     { nanoid: '1', name: url.endsWith('il.json') ? 'Israel news' : 'US news', sources: { youtube: [youtube] } },
   ])));
   render(<LiveTvView />);
-  fireEvent.click(await screen.findByText('Israel news'));
-  expect(screen.getByTitle('Israel news').getAttribute('src')).toContain(youtube);
+  fireEvent.click(await screen.findByText('US news'));
+  expect(screen.getByTitle('US news').getAttribute('src')).toContain(youtube);
   const modal = document.querySelector('dialog')!;
   modal.showModal = () => { modal.open = true; };
   modal.close = () => { modal.open = false; };
-  fireEvent.click(screen.getByRole('button', { name: 'Israel' }));
+  fireEvent.click(screen.getByRole('button', { name: 'United States' }));
   expect(within(modal).getAllByRole('button')[1].textContent).toContain('United States');
-  fireEvent.change(screen.getByLabelText('Search countries'), { target: { value: 'usa' } });
-  expect(within(modal).queryByText('Israel')).toBeNull();
-  fireEvent.click(within(modal).getByText('United States'));
-  expect(await screen.findByText('US news')).toBeTruthy();
-  expect(screen.queryByTitle('Israel news')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Search countries'), { target: { value: 'isra' } });
+  expect(within(modal).queryByText('United States')).toBeNull();
+  fireEvent.click(within(modal).getByText('Israel'));
+  expect(await screen.findByText('Israel news')).toBeTruthy();
+  expect(screen.queryByTitle('US news')).toBeNull();
   fireEvent.change(screen.getByLabelText('Search channels'), { target: { value: 'weather' } });
   expect(screen.getByText(/No matches/)).toBeTruthy();
 });

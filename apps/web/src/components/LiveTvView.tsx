@@ -7,7 +7,7 @@ type Country = { code: string; country: string; channelCount: number };
 type Station = { nanoid: string; name: string; isGeoBlocked: boolean; sources: { streams?: string[]; youtube?: string[] } };
 type Channel = Station & { urls: string[] };
 const directory = 'https://data.famelack.com/tv/';
-const initial = { code: 'IL', country: 'Israel', channelCount: 0 };
+const initial = { code: 'US', country: 'United States', channelCount: 0 };
 
 function useDirectory<T>(file: string, parse: (json: any) => T[]) {
   const [items, setItems] = useState<T[]>();

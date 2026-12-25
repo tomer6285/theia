@@ -1,4 +1,7 @@
-.live-tv { max-width: 1680px; margin: auto; }
+/* Keep the player in view while the channel list scrolls independently. */
+.app-content:has(> .live-tv) { display: flex; flex-direction: column; height: 100dvh; flex: none; }
+.catalog-view.live-tv { flex: 1; min-height: 0; padding-bottom: 20px; }
+.tv-monitor { display: flex; flex-direction: column; min-height: 0; }
 .live-tv button, .live-tv label, .live-tv footer, .live-tv dialog header {
   display: flex; align-items: center; gap: 12px;
 }
@@ -26,13 +29,13 @@
 .tv-countries, .tv-list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .tv-countries { height: min(480px, 55dvh); margin-top: 12px; }
 .tv-countries button, .tv-list button { width: 100%; }
-.tv-layout { display: grid; grid-template-columns: minmax(250px, 26%) minmax(0, 1fr); gap: clamp(20px, 3vw, 48px); }
-.tv-guide { display: flex; flex-direction: column; gap: 14px; min-height: 0; height: clamp(360px, 46vw, calc(100dvh - 230px)); }
+.tv-layout { display: grid; flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(250px, 26%) minmax(0, 1fr); gap: clamp(20px, 3vw, 48px); }
+.tv-guide { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 .tv-list button { min-height: 50px; overflow-wrap: anywhere; }
 .tv-list svg { flex-shrink: 0; color: var(--iris); }
 .tv-list button:not([aria-pressed=true]) svg { color: var(--muted); }
 .tv-screen {
-  aspect-ratio: 16 / 9; display: grid; place-items: center; background: black; border-radius: 15px; overflow: hidden;
+  width: 100%; min-height: 0; aspect-ratio: 16 / 9; display: grid; place-items: center; background: black; border-radius: 15px; overflow: hidden;
   grid-template-columns: 100%; grid-template-rows: 100%; text-align: center;
 }
 .tv-screen :is(video, iframe) { width: 100%; height: 100%; border: none; }
@@ -43,7 +46,7 @@
 }
 .tv-pattern svg { width: 47%; height: 47%; padding: 10%; border-radius: 50%; background: var(--ink); color: var(--text); }
 .tv-idle h2 { font-size: clamp(22px, 2.6vw, 38px); letter-spacing: -.04em; margin: 14px 0 4px; }
-.tv-monitor footer { padding: 15px 0; font-weight: 700; flex-wrap: wrap; }
+.tv-monitor footer { flex-shrink: 0; padding: 15px 0; font-weight: 700; flex-wrap: wrap; }
 .tv-monitor footer svg { color: var(--iris); }
 .live-tv :is([role=alert], [role=status], .tv-countries p, .tv-list p) { padding: 16px; text-align: center; }
 .tv-screen [role=alert] { color: white; }
@@ -53,6 +56,7 @@
   .tv-country { max-width: 60%; }
   .tv-layout { grid-template-columns: 100%; gap: 6px; }
   .tv-monitor { grid-row: 1; }
-  .tv-guide { height: max(300px, calc(100dvh - 56vw - 255px)); }
+  .catalog-view.live-tv { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .live-tv .tv-layout { grid-template-rows: auto minmax(160px, 1fr); }
   .tv-idle h2 { margin-top: 6px; }
 }
