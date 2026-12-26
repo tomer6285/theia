@@ -66,7 +66,13 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
   onSearchAnime,
 }) => {
   useWatchState();
-  const dialogRef = useModal(isOpen, onClose);
+  const dialogRef = useModal(isOpen, () => {
+    const download = dialogRef.current?.querySelector<HTMLDetailsElement>('details[data-download-options][open]');
+    if (download) {
+      download.open = false;
+      download.querySelector('summary')?.focus();
+    } else onClose();
+  });
   const [resolveAttempt, setResolveAttempt] = useState(0);
   const [media, setMedia] = useState<MediaItem>(initialMedia);
   const isChangingPart = media.id !== initialMedia.id;
@@ -573,8 +579,10 @@ const MediaDetail: React.FC<MediaDetailModalProps & { collection?: MediaItem; pa
               {isFav ? '♥' : '♡'}
             </button>
           </div>
-          <DownloadButtons media={media} episode={selectedEpisode ?? undefined} source={selectedStream ?? undefined} />
-          <AddToWatchlist key={libraryMedia.id} media={libraryMedia} />
+          <div className="media-detail-utilities">
+            <DownloadButtons key={'download-' + media.id} media={media} episode={selectedEpisode ?? undefined} source={selectedStream ?? undefined} />
+            <AddToWatchlist key={libraryMedia.id} media={libraryMedia} />
+          </div>
 
           {media.type === 'series' && (
             <p role={selectedEpisode && !isChangingPart ? undefined : 'status'}

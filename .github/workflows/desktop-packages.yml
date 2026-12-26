@@ -10,6 +10,8 @@ on:
       - scripts/test-sparkle-upgrade.sh
       - scripts/build-sparkle-update-helper.sh
       - scripts/test-desktop-upgrade.cjs
+      - apps/electron/package.json
+      - apps/electron/scripts/**
       - apps/electron/native/nsis-update-helper/**
       - apps/electron/native/sparkle-update-helper/**
 

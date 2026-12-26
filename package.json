@@ -5,7 +5,7 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "test": "vitest run && node --test scripts/toolchain.test.cjs",
+    "test": "node apps/electron/scripts/prepare-media-tools.cjs && vitest run && node --test scripts/toolchain.test.cjs",
     "lint": "pnpm typecheck",
     "build:electron": "pnpm --filter @theia/web build && pnpm --filter @theia/electron build",
     "dist:electron": "pnpm build:electron && pnpm --filter @theia/electron dist",

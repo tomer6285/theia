@@ -97,11 +97,13 @@
 .tabs {
   display: flex;
   gap: 22px;
+  overflow-x: auto;
   border-bottom: 1px solid var(--history-line);
   margin-bottom: 15px;
 }
 
 .tabs button {
+  flex-shrink: 0;
   min-height: 44px;
   padding: 8px 0 11px;
   color: var(--history-muted);
@@ -308,3 +310,6 @@
   .library .resume, .menu button, .library .episodeTitle { min-height: 44px; }
   .library .resume { min-width: 44px; }
 }
+
+.tabs button:disabled { opacity: .45; cursor: not-allowed; }
+.tabs button:focus-visible { outline: 2px solid var(--iris); outline-offset: -3px; }
