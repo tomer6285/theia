@@ -151,7 +151,12 @@ describe('desktop downloads', () => {
   });
 });
 
-it.each([8, 12, 16] as const)('fetches %i segments concurrently and preserves playlist order when they finish out of order', async concurrency => {
+it.each([
+  ['vidlink', 8, 8],
+  ['vidlink', 12, 12],
+  ['vidlink', 16, 16],
+  ['miruro', 16, 1],
+] as const)('%s with setting %i uses %i concurrent requests and preserves playlist order', async (provider, setting, concurrency) => {
   server.removeAllListeners('request');
   const waiting = new Map<number, import('node:http').ServerResponse>();
   let current = 0, maximum = 0, released = false;
@@ -167,8 +172,8 @@ it.each([8, 12, 16] as const)('fetches %i segments concurrently and preserves pl
     if (released) res.end('segment ' + index);
     else waiting.set(index, res);
   });
-  if (concurrency !== 8) await request('concurrency', concurrency);
-  await request('enqueue', media, episode, { format: 'hls', url: origin + '/parallel.m3u8' });
+  if (setting !== 8) await request('concurrency', setting);
+  await request('enqueue', media, episode, { provider, format: 'hls', url: origin + '/parallel.m3u8' });
   await vi.waitFor(() => expect(waiting.size).toBe(concurrency));
   released = true;
   [...waiting].reverse().forEach(([index, res]) => res.end('segment ' + index));

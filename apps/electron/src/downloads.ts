@@ -139,7 +139,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
         const controller = new AbortController(); active = { id: item.id, controller };
         const transferController = new AbortController();
         const signal = AbortSignal.any([controller.signal, transferController.signal]);
-        const concurrency = state.concurrency ?? 8;
+        const concurrency = item.source.provider === 'miruro' ? 1 : (state.concurrency ?? 8);
         const forecast = new DownloadProgress();
         const publishProgress = () => {
           item.totalBytes = undefined; item.totalBytesEstimated = undefined;

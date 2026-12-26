@@ -179,7 +179,10 @@ it('shows transfer speed only while a download is running in Library', async () 
 it('offers eight requests by default and saves the twelve-request setting', async () => {
   const api = bridge();
   render(<DownloadSettings />);
-  const select = screen.getByRole('combobox', { name: 'Concurrent requests' }) as HTMLSelectElement;
+  const anime = screen.getByRole('combobox', { name: 'Anime' }) as HTMLSelectElement;
+  expect(anime.disabled).toBe(true);
+  expect(Array.from(anime.options, option => option.value)).toEqual(['1']);
+  const select = screen.getByRole('combobox', { name: 'Shows and movies' }) as HTMLSelectElement;
   await waitFor(() => expect(select.disabled).toBe(false));
   expect(select.value).toBe('8');
   fireEvent.change(select, { target: { value: '12' } });
