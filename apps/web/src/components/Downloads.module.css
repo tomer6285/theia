@@ -41,7 +41,7 @@
 .help { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .folderSetting .help { margin-top: 8px; }
 .offlineSetting { margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--line); }
-.button {
+.button, .libraryEmbedded .button {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -113,3 +113,41 @@
 }
 
 .settingsCard.embedded { padding: 24px 0 0; border: 0; border-radius: 0; background: none; }
+
+.library.libraryEmbedded { padding: 12px 0 0; margin: 0; max-width: none; }
+.libraryEmbedded .libraryHeader h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.03em; }
+.libraryEmbedded .subtitle { margin-top: 6px; }
+.libraryEmbedded .primary { color: var(--ink); background: var(--iris); border-color: var(--iris); }
+.libraryEmbedded .deleteButton { background: transparent; border-color: transparent; color: var(--muted); }
+
+.qualitySetting { display: flex; align-items: center; gap: 8px; color: var(--mist); font-size: 13px; }
+.qualitySetting select { min-height: 44px; max-width: 100%; padding: 8px 30px 8px 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--raised); color: var(--text); font: inherit; cursor: pointer; }
+.qualitySetting select:focus-visible { outline: 2px solid var(--iris); outline-offset: 3px; }
+.qualitySetting select:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 400px) { .qualitySetting { flex-wrap: wrap; } }
+
+.concurrencySetting { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.concurrencySetting .help { margin-top: 8px; }
+.transferProgress { margin-top: 10px; min-width: 0; }
+.progressBar { display: block; appearance: none; width: 100%; height: 4px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); accent-color: var(--iris); }
+.progressBar::-webkit-progress-bar { background: var(--line); }
+.progressBar::-webkit-progress-value { background: var(--iris); border-radius: 4px; }
+.progressBar::-moz-progress-bar { background: var(--iris); border-radius: 4px; }
+.progressBar:indeterminate { opacity: .5; }
+.transferMeta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 7px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.estimateNote { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+
+.downloadDisclosure { position: relative; flex: none; color: var(--text); }
+.downloadTrigger { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 8px; background: transparent; color: var(--mist); font-size: 13px; font-weight: 600; cursor: pointer; list-style: none; }
+.downloadTrigger::-webkit-details-marker { display: none; }
+.downloadTrigger:hover, .downloadDisclosure[open] > .downloadTrigger { background: var(--raised); color: var(--text); }
+.downloadTrigger:focus-visible { outline: 2px solid var(--iris); outline-offset: 3px; }
+.downloadDisclosure[open] > .downloadTrigger > svg:last-child { transform: rotate(180deg); }
+.downloadPanel { position: absolute; top: calc(100% + 8px); left: 0; z-index: 20; width: min(320px, calc(100vw - 80px)); padding: 18px; border: 1px solid var(--edge); border-radius: 12px; background: var(--slate); box-shadow: 0 12px 32px #0005; }
+.downloadPanelHeading { margin-bottom: 16px; color: var(--text); font-size: 14px; font-weight: 700; }
+.downloadChoices { display: flex; flex-direction: column; gap: 8px; }
+.downloadChoices .qualitySetting { justify-content: space-between; margin-bottom: 8px; }
+.downloadChoices .qualitySetting select { min-width: 0; max-width: 190px; min-height: 40px; border-radius: 7px; font-size: 13px; }
+.downloadChoices > .button { justify-content: flex-start; width: 100%; border-color: var(--line); border-radius: 8px; font-size: 13px; }
+.downloadHint { margin-top: 12px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.downloadPanel > .help { margin-top: 12px; overflow-wrap: anywhere; }

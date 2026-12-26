@@ -442,3 +442,7 @@ html[data-theme=Golden] .bottom-nav .bottom-nav-tab:focus-visible { outline-colo
   .theme-picker > button.bottom-nav-tab { height: 56px; }
 }
 .search-catalog .choice-menu { top: calc(100% + 19px); }
+
+.media-detail-utilities { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+.media-detail-utilities > div { margin-block: 0; }
+.media-detail-utilities > div > button { min-height: 44px; padding: 8px 12px; border-radius: 8px; background: transparent; color: var(--mist); font-size: 13px; font-weight: 600; }

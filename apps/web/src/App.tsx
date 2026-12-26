@@ -2,14 +2,14 @@ import React, { useState, useRef, useEffect, useSyncExternalStore, lazy, Suspens
 import { MediaItem, StreamSource, Episode, selectProfile, theiaStore, providerManager } from '@theia/core';
 import { TouchPill, useWatchState } from '@theia/ui';
 const VideoPlayer = lazy(() => import('@theia/player').then((module) => ({ default: module.VideoPlayer })));
-import { DownloadsView, useDownloads } from './components/Downloads';
+import { useDownloads } from './components/Downloads';
 import { BottomNav, TabType } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
 import { MoviesView } from './components/MoviesView';
 import { ShowsView } from './components/ShowsView';
 const LiveTvView = lazy(() => import('./components/LiveTvView'));
 const SportsView = lazy(() => import('./components/SportsView').then(module => ({ default: module.SportsView })));
-import { LibraryView } from './components/LibraryView';
+import { LibraryView, type LibrarySection } from './components/LibraryView';
 import { SettingsView } from './components/SettingsView';
 import { MediaDetailModal } from './components/MediaDetailModal';
 import { ProfilePicker } from './components/HouseholdProfiles';
@@ -39,17 +39,19 @@ const ViewerApp: React.FC = () => {
   const nextController = useRef<AbortController | null>(null);
   const playbackRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => nextController.current?.abort(), []);
-  const [activeTab, setActiveTab] = useState<TabType>(offline ? 'downloads' : 'home');
+  const [activeTab, setActiveTab] = useState<TabType>(offline ? 'library' : 'home');
   useEffect(() => {
-    if (offline) setActiveTab(current => current === 'settings' ? current : 'downloads');
+    if (offline) setActiveTab(current => current === 'settings' ? current : 'library');
   }, [offline]);
   useEffect(() => {
-    if ((!settings.experimentalLiveTv && activeTab === 'live-tv') || (!settings.experimentalSports && activeTab === 'sports')) setActiveTab(offline ? 'downloads' : 'home');
+    if ((!settings.experimentalLiveTv && activeTab === 'live-tv') || (!settings.experimentalSports && activeTab === 'sports')) setActiveTab(offline ? 'library' : 'home');
   }, [settings.experimentalLiveTv, settings.experimentalSports, activeTab, offline]);
+  const [librarySection, setLibrarySection] = useState<LibrarySection>('favorites');
+  const openDownloads = () => { setLibrarySection('downloads'); handleChangeTab('library'); };
   const [animeQuery, setAnimeQuery] = useState<string>();
   const [homeResetKey, setHomeResetKey] = useState(0);
   const handleChangeTab = (tab: TabType) => {
-    if (offline && tab !== 'settings') tab = 'downloads';
+    if (offline && tab !== 'settings') tab = 'library';
     if (tab === 'home') {
       setAnimeQuery(undefined);
       setHomeResetKey((key) => key + 1);
@@ -198,6 +200,7 @@ const ViewerApp: React.FC = () => {
       <BottomNav
         liveTvEnabled={settings.experimentalLiveTv && !offline}
         sportsEnabled={settings.experimentalSports && !offline}
+        onOpenDownloads={openDownloads}
         activeTab={activeTab}
         onChangeTab={handleChangeTab}
       />
@@ -228,8 +231,12 @@ const ViewerApp: React.FC = () => {
       {!offline && activeTab === 'live-tv' && settings.experimentalLiveTv && <Suspense fallback={<div role="status">Loading Live TV…</div>}><LiveTvView /></Suspense>}
       {!offline && activeTab === 'sports' && settings.experimentalSports && <Suspense fallback={<div className="loading-state" role="status">Loading sports replays…</div>}><SportsView /></Suspense>}
 
-      {!offline && activeTab === 'library' && (
+      {activeTab === 'library' && (
         <LibraryView
+          offlineOnly={offline}
+          section={offline ? 'downloads' : librarySection}
+          onSectionChange={next => setLibrarySection(offline ? 'downloads' : next)}
+          onPlay={(media, stream, episode) => handleStartPlay(media, stream, [stream], episode)}
           onDiscover={() => handleChangeTab('home')}
           onSelectMedia={handleSelectMedia}
           onQuickPlay={handleResume}
@@ -237,7 +244,6 @@ const ViewerApp: React.FC = () => {
       )}
 
       {activeTab === 'settings' && <SettingsView />}
-      {(activeTab === 'downloads' || (offline && activeTab !== 'settings')) && <DownloadsView onPlay={(media, stream, episode) => handleStartPlay(media, stream, [stream], episode)} />}
 
       {/* Media Detail & Stream Resolver Modal with Swipe-down Dismiss */}
       {selectedMedia && (

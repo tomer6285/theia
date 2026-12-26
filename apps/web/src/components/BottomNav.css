@@ -34,7 +34,8 @@
   color: var(--mist);
   cursor: pointer;
 }
-.theme-picker { margin-left: auto; position: relative; }
+.nav-utilities { display: flex; align-items: center; gap: clamp(8px, 2vw, 28px); margin-left: auto; }
+.theme-picker { position: relative; }
 .theme-picker > button svg { color: var(--iris); }
 .bottom-nav-tab:hover { color: var(--text); }
 .bottom-nav-tab[aria-current] { color: var(--iris); box-shadow: inset 0 -3px; }
@@ -49,6 +50,7 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
   .bottom-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .nav-utilities { display: contents; }
   .theme-picker { margin: 0; }
   .theme-picker > button { width: 100%; }
   .wordmark { display: none; }

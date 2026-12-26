@@ -1,0 +1,79 @@
+.viewer { min-width: 0; }
+.viewer button, .dialog button { font: inherit; cursor: pointer; border: 0; }
+.viewer button:disabled, .dialog button:disabled { opacity: .5; cursor: not-allowed; }
+.viewer button:focus-visible, .dialog button:focus-visible, .viewer input:focus-visible, .dialog input:focus-visible, .dialog select:focus-visible {
+  outline: 2px solid var(--iris); outline-offset: 3px;
+}
+.collectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.collectionHeading h3 { color: var(--text); font-size: 19px; letter-spacing: -.025em; }
+.collectionHeading input, .pickerBar input, .pickerBar select { border: 1px solid var(--line); border-radius: 9px; background: var(--slate); color: var(--text); font: inherit; font-size: 13px; min-height: 44px; padding: 8px 12px; max-width: 100%; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 28px 22px; }
+.card { min-width: 0; }
+.cardArt { position: relative; overflow: hidden; border-radius: 12px; aspect-ratio: 16 / 9; background: var(--slate); }
+.viewer .openCard { display: block; width: 100%; height: 100%; padding: 0; background: transparent; }
+.cardArt img, .episodeArt img, .hero > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.artFallback { display: grid; place-items: center; width: 100%; height: 100%; color: var(--muted); background: var(--raised); }
+.viewer .playOverlay { position: absolute; left: 14px; bottom: 16px; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 8px 12px; border-radius: 8px; color: #fff; background: #000b; font-size: 13px; font-weight: 700; }
+.viewer .playOverlay:hover { background: #000e; }
+.viewer .cardTitle { display: block; padding: 13px 0 5px; color: var(--text); font-size: 17px; font-weight: 750; letter-spacing: -.025em; text-align: left; background: transparent; }
+.cardTitle:hover { color: var(--iris); }
+.cardMeta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.cardMeta span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watchProgress { position: absolute; bottom: 0; left: 0; display: block; appearance: none; width: 100%; height: 4px; border: 0; background: var(--edge); accent-color: var(--iris); }
+.watchProgress::-webkit-progress-bar { background: var(--edge); }
+.watchProgress::-webkit-progress-value { background: var(--iris); }
+.watchProgress::-moz-progress-bar { background: var(--iris); }
+.transfers { margin-top: 32px; border-top: 1px solid var(--line); }
+.transfers summary { display: flex; align-items: center; gap: 9px; min-height: 56px; color: var(--mist); font-size: 14px; font-weight: 650; cursor: pointer; }
+.transfers summary span { margin-left: auto; font-size: 12px; font-weight: 400; }
+.transfer { display: flex; gap: 20px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
+.transferInfo { flex: 1; min-width: 0; }
+.transferInfo > strong { color: var(--text); font-size: 14px; }
+.transferInfo > p, .transferInfo > span { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 3px; }
+.transferActions { display: flex; gap: 4px; }
+.viewer .iconButton, .dialog .iconButton { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 8px; background: transparent; color: var(--mist); flex: none; }
+.viewer .iconButton:hover:not(:disabled), .dialog .iconButton:hover:not(:disabled) { background: var(--raised); color: var(--text); }
+.error { color: var(--text); border-left: 2px solid var(--iris); padding: 8px 12px; font-size: 13px; line-height: 1.5; }
+.noMatches { padding: 32px 0; color: var(--muted); font-size: 14px; }
+.backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: #000b; }
+.dialog { position: relative; width: min(940px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--edge); border-radius: 18px; background: var(--ink); color: var(--text); }
+.hero { position: relative; height: clamp(240px, 30vw, 360px); background: var(--slate); }
+.hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #0002 10%, #000c 100%); pointer-events: none; }
+.hero > .artFallback { position: absolute; inset: 0; }
+.dialog .close { position: absolute; z-index: 2; right: 16px; top: 16px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #0009; color: #fff; }
+.heroTitle { position: absolute; z-index: 1; bottom: 24px; left: 28px; right: 28px; color: #fff; }
+.heroTitle h2 { margin: 0 0 7px; font-size: clamp(26px, 4vw, 38px); font-weight: 800; letter-spacing: -.045em; line-height: 1.1; }
+.heroTitle p { color: #e5e5ed; font-size: 13px; margin: 0; }
+.dialog .heroPlay { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; min-height: 44px; padding: 10px 18px; border-radius: 9px; background: var(--iris); color: var(--ink); font-weight: 750; font-size: 14px; }
+.detailBody { padding: 24px 28px 28px; }
+.description { max-width: 72ch; color: var(--mist); font-size: 14px; line-height: 1.65; margin: 0 0 22px; }
+.pickerBar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.pickerBar label { display: flex; align-items: center; gap: 10px; color: var(--mist); font-size: 13px; }
+.episodeRow { display: flex; align-items: center; gap: 18px; padding: 18px 0; border-top: 1px solid var(--line); }
+.dialog .episodeArt { position: relative; display: block; flex: 0 0 172px; aspect-ratio: 16 / 9; padding: 0; border-radius: 8px; overflow: hidden; background: var(--slate); }
+.artPlay { display: grid; place-items: center; position: absolute; inset: 0; color: #fff; background: #0003; }
+.episodeInfo { flex: 1; min-width: 0; }
+.episodeCode { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.dialog .episodeTitle { display: block; padding: 0; text-align: left; color: var(--text); background: transparent; font-size: 15px; font-weight: 700; line-height: 1.4; }
+.episodeInfo > p { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.episodeState { display: flex; gap: 5px; align-items: center; color: var(--mist); font-size: 12px; margin-top: 8px; }
+@media (max-width: 600px) {
+  .collectionHeading { flex-wrap: wrap; }
+  .collectionHeading input { width: 100%; }
+  .backdrop { padding: 10px; }
+  .dialog { max-height: calc(100dvh - 20px); border-radius: 14px; }
+  .heroTitle { left: 18px; right: 18px; }
+  .detailBody { padding: 20px 18px; }
+  .pickerBar { flex-wrap: wrap; }
+  .pickerBar input { width: 100%; }
+  .episodeRow { gap: 10px; align-items: start; }
+  .dialog .episodeArt { flex-basis: 104px; margin-top: 4px; }
+  .episodeInfo > p { display: none; }
+  .dialog .iconButton { width: 36px; height: 36px; }
+  .transfer { gap: 8px; }
+}
+
+@media (pointer: coarse) {
+  .viewer .iconButton, .dialog .iconButton { width: 44px; height: 44px; }
+  .viewer .playOverlay, .viewer .cardTitle, .dialog .episodeTitle { min-height: 44px; }
+}

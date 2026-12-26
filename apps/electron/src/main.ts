@@ -27,7 +27,7 @@ if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store')
 
 let mainWindow: BrowserWindow | null = null;
 let windowLoaded = Promise.resolve();
-let closeDownloads: (() => void) | undefined;
+let closeDownloads: (() => Promise<void>) | undefined;
 let desktopProxy: Awaited<ReturnType<typeof startDesktopProxy>>;
 
 function resolveWebIndexPath(): string {
@@ -167,7 +167,19 @@ app.whenReady().then(async () => {
   app.quit();
 });
 
-app.on('before-quit', () => { closeDownloads?.(); desktopProxy?.close(); });
+let shutdownStarted = false, shutdownReady = false;
+app.on('before-quit', event => {
+  if (closeDownloads && !shutdownReady) {
+    event.preventDefault();
+    if (shutdownStarted) return;
+    shutdownStarted = true;
+    void closeDownloads().catch(error => console.error('Could not finish download shutdown:', error)).finally(() => {
+      shutdownReady = true;
+      desktopProxy?.close();
+      app.quit();
+    });
+  } else desktopProxy?.close();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

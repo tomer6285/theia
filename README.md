@@ -153,3 +153,22 @@ In the desktop app, open a movie or select a show episode and choose **Download 
 Under **Settings → Downloads**, choose a download folder or enable **Offline mode**. Changing the folder affects new downloads; existing downloads keep their original locations. Offline mode pauses active downloads, opens the saved library, and blocks remote playback, proxy, sync, and update requests. Watch progress stays local and pending Trakt changes sync after offline mode is disabled.
 
 Downloads support MP4 and on-demand HLS (unencrypted or AES-128 with identity keys stored alongside the encrypted segments), including local subtitles and optional poster artwork. Embedded players, live streams, and byte-range HLS downloads are unavailable. HLS master playlists save one video quality and their audio/subtitle renditions. Retrying a paused or failed download starts that episode again; expired source links may require deleting the entry and downloading again from the show page. Download storage is available only in the desktop app.
+
+
+### Download files
+
+Finished movies are saved under `Movies/Title (year).mp4` in the chosen download folder.
+Episodes are saved under `Show/Season 03/Show - S03E04 - Episode title.mp4`.
+Segments and resume checkpoints stay in the application data directory while downloading.
+Theia combines the selected tracks without re-encoding video or audio, checks the resulting
+MP4, and records it before removing staged files. Captions are embedded in the MP4; the player
+also keeps private WebVTT copies for offline caption controls.
+
+Existing completed segment folders are converted locally when the updated app starts.
+If conversion fails, the original files stay available and Library offers **Retry saving**.
+Changing the download directory applies to future downloads.
+
+The desktop build and test commands prepare pinned, checksum-verified FFmpeg/FFprobe tools.
+Packaged apps include their target-platform tools and license/source notices; users do not
+need a separate media-tool installation. macOS packages include both architectures' notices
+so universal packaging can merge the executable files.
