@@ -3,6 +3,7 @@ import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { DownloadButtons, DownloadSettings } from '../src/components/Downloads';
+import { MediaDetailModal } from '../src/components/MediaDetailModal';
 import { DownloadManager } from '../src/components/DownloadManager';
 import { BottomNav } from '../src/components/BottomNav';
 import { LibraryView } from '../src/components/LibraryView';
@@ -31,6 +32,7 @@ it('queues only the selected season and continues after an unavailable episode',
   const api = bridge();
   vi.spyOn(providerManager, 'resolveStreams').mockResolvedValueOnce([]).mockResolvedValueOnce([source]);
   render(<DownloadButtons media={media} episode={media.episodes[0]} source={source} />);
+  fireEvent.click(screen.getByText('Download', { selector: 'summary' }));
   fireEvent.click(screen.getByRole('button', { name: 'Download season 1' }));
   await waitFor(() => expect(api.enqueue).toHaveBeenCalledTimes(1));
   expect(api.enqueue).toHaveBeenCalledWith(media, media.episodes[1], source, {
@@ -142,6 +144,7 @@ it('passes explicit HLS quality and language preferences without changing the pl
   const hls = { ...source, format: 'hls' as const, quality: 'auto' };
   theiaStore.getState().updateSettings({ preferredLanguages: ['es'], preferredSubtitles: ['en'] });
   render(<DownloadButtons media={media} episode={media.episodes[0]} source={hls} />);
+  fireEvent.click(screen.getByText('Download', { selector: 'summary' }));
   expect((screen.getByRole('combobox', { name: 'Download quality' }) as HTMLSelectElement).value).toBe('720p');
   fireEvent.change(screen.getByRole('combobox', { name: 'Download quality' }), { target: { value: 'best' } });
   fireEvent.click(screen.getByRole('button', { name: 'Download episode' }));
@@ -198,4 +201,38 @@ it('shows indeterminate progress and no fabricated ETA when the total or speed i
   expect(progress.hasAttribute('value')).toBe(false);
   expect(screen.getByText('Estimating time…')).toBeTruthy();
   expect(screen.queryByText('Estimated total')).toBeNull();
+});
+
+it('keeps download choices collapsed and dismisses them without losing quality', () => {
+  bridge();
+  render(<DownloadButtons media={media} episode={media.episodes[0]} source={{ ...source, format: 'hls' }} />);
+  const trigger = screen.getByText('Download', { selector: 'summary' });
+  const disclosure = trigger.closest('details')!;
+  expect(disclosure.open).toBe(false);
+  fireEvent.click(trigger);
+  expect(disclosure.open).toBe(true);
+  const quality = screen.getByRole('combobox', { name: 'Download quality' });
+  fireEvent.change(quality, { target: { value: '1080p' } });
+  fireEvent.keyDown(quality, { key: 'Escape' });
+  expect(disclosure.open).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  fireEvent.click(trigger);
+  expect((quality as HTMLSelectElement).value).toBe('1080p');
+  fireEvent.pointerDown(document.body);
+  expect(disclosure.open).toBe(false);
+});
+
+it('closes download choices before the title dialog on Escape', async () => {
+  bridge();
+  vi.spyOn(providerManager, 'resolveStreams').mockResolvedValue([source]);
+  const onClose = vi.fn();
+  render(<MediaDetailModal media={{ ...media, tmdbId: '1' }} isOpen onClose={onClose} onPlay={vi.fn()} />);
+  const trigger = await screen.findByText('Download', { selector: 'summary' });
+  fireEvent.click(trigger);
+  expect(trigger.closest('details')!.open).toBe(true);
+  fireEvent.keyDown(trigger, { key: 'Escape' });
+  expect(trigger.closest('details')!.open).toBe(false);
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.keyDown(trigger, { key: 'Escape' });
+  expect(onClose).toHaveBeenCalledOnce();
 });

@@ -136,3 +136,18 @@
 .progressBar:indeterminate { opacity: .5; }
 .transferMeta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 7px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .estimateNote { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+
+.downloadDisclosure { position: relative; flex: none; color: var(--text); }
+.downloadTrigger { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 8px; background: transparent; color: var(--mist); font-size: 13px; font-weight: 600; cursor: pointer; list-style: none; }
+.downloadTrigger::-webkit-details-marker { display: none; }
+.downloadTrigger:hover, .downloadDisclosure[open] > .downloadTrigger { background: var(--raised); color: var(--text); }
+.downloadTrigger:focus-visible { outline: 2px solid var(--iris); outline-offset: 3px; }
+.downloadDisclosure[open] > .downloadTrigger > svg:last-child { transform: rotate(180deg); }
+.downloadPanel { position: absolute; top: calc(100% + 8px); left: 0; z-index: 20; width: min(320px, calc(100vw - 80px)); padding: 18px; border: 1px solid var(--edge); border-radius: 12px; background: var(--slate); box-shadow: 0 12px 32px #0005; }
+.downloadPanelHeading { margin-bottom: 16px; color: var(--text); font-size: 14px; font-weight: 700; }
+.downloadChoices { display: flex; flex-direction: column; gap: 8px; }
+.downloadChoices .qualitySetting { justify-content: space-between; margin-bottom: 8px; }
+.downloadChoices .qualitySetting select { min-width: 0; max-width: 190px; min-height: 40px; border-radius: 7px; font-size: 13px; }
+.downloadChoices > .button { justify-content: flex-start; width: 100%; border-color: var(--line); border-radius: 8px; font-size: 13px; }
+.downloadHint { margin-top: 12px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.downloadPanel > .help { margin-top: 12px; overflow-wrap: anywhere; }

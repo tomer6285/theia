@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { providerManager, theiaStore, type DownloadOptions, type DownloadSnapshot, type Episode, type MediaItem, type StreamSource } from '@theia/core';
 import { TouchSwitch } from '@theia/ui';
-import { Download, FolderOpen, HardDriveDownload, WifiOff } from 'lucide-react';
+import { Download, FolderOpen, HardDriveDownload, WifiOff, ChevronDown } from 'lucide-react';
 import styles from './Downloads.module.css';
 import { downloadSize } from './DownloadTransfer';
 import { DownloadedLibrary } from './DownloadedLibrary';
@@ -80,6 +80,14 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [quality, setQuality] = useState<NonNullable<DownloadOptions['quality']>>('720p');
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const dismiss = (event: PointerEvent) => {
+      if (disclosure.current && !disclosure.current.contains(event.target as Node)) disclosure.current.open = false;
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, []);
   if (!api()) return null;
   const enqueue = async (season: boolean) => {
     setBusy(true); setStatus('');
@@ -110,11 +118,20 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
     } catch (error) { setStatus(message(error)); }
     finally { setBusy(false); }
   };
-  return <div className={styles.episodeDownloads}>
-    <div className={styles.actions}>
+  return <details ref={disclosure} data-download-options className={styles.downloadDisclosure} onKeyDown={event => {
+    if (event.key === 'Escape') {
+      event.currentTarget.open = false;
+      event.currentTarget.querySelector('summary')?.focus();
+      event.stopPropagation();
+    }
+  }}>
+    <summary className={styles.downloadTrigger}><Download size={16} aria-hidden="true" />Download<ChevronDown size={14} aria-hidden="true" /></summary>
+    <div className={styles.downloadPanel}>
+    <div className={styles.downloadPanelHeading}>Save for offline</div>
+    <div className={styles.downloadChoices}>
     {(!source || source.format === 'hls') && <label className={styles.qualitySetting}>
-      <span>Download quality</span>
-      <select value={quality} disabled={busy || state?.offline}
+      <span>Quality</span>
+      <select aria-label="Download quality" value={quality} disabled={busy || state?.offline}
         onChange={event => setQuality(event.target.value as NonNullable<DownloadOptions['quality']>)}>
         <option value="720p">Up to 720p</option>
         <option value="1080p">Up to 1080p</option>
@@ -130,10 +147,12 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
       <HardDriveDownload size={16} aria-hidden="true" />Download season {episode.season}
     </button>}
     </div>
-    {source?.format === 'hls' && <p className={styles.help}>Uses the highest quality within your limit, or the lowest offered. Audio and subtitles follow your language preferences.</p>}
+    {source?.format === 'hls' && <p className={styles.downloadHint}>Saves the best available quality up to your limit.</p>}
+    {state?.offline && <p className={styles.downloadHint}>Turn off offline mode to download.</p>}
     {busy && <p className={styles.help} role="status">Finding downloads…</p>}
     {status && <p className={styles.help} role="status">{status}</p>}
-  </div>;
+    </div>
+  </details>;
 }
 export { downloadSize, downloadSpeed, statusLabels, downloadStatus, DownloadTransferProgress } from './DownloadTransfer';
 
