@@ -33,11 +33,11 @@ export interface DownloadItem {
   entry?: string;
   posterFile?: string;
 }
-export interface DownloadSnapshot { directory: string; offline: boolean; savedOffline?: boolean; items: DownloadItem[]; concurrency?: 8 | 12 | 16; }
+export interface DownloadSnapshot { directory: string; offline: boolean; savedOffline?: boolean; items: DownloadItem[]; concurrency?: 1 | 8 | 12 | 16; }
 export interface DownloadsApi {
   readonly initialOffline?: boolean;
   state(): Promise<DownloadSnapshot>;
-  setConcurrency(value: 8 | 12 | 16): Promise<void>;
+  setConcurrency(value: 1 | 8 | 12 | 16): Promise<void>;
   chooseDirectory(): Promise<void>;
   enqueue(media: MediaItem, episode: Episode | undefined, source: StreamSource, options?: DownloadOptions): Promise<void>;
   pause(id: string): Promise<void>;

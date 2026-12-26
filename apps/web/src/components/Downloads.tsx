@@ -63,7 +63,8 @@ export function DownloadSettings({ embedded = false }: { embedded?: boolean } = 
       <label className={styles.qualitySetting}>
         <span>Shows and movies</span>
         <select value={state?.concurrency ?? 8} disabled={!state || Boolean(pending)}
-          onChange={event => void run('concurrency', () => api()!.setConcurrency(Number(event.target.value) as 8 | 12 | 16))}>
+          onChange={event => void run('concurrency', () => api()!.setConcurrency(Number(event.target.value) as 1 | 8 | 12 | 16))}>
+          <option value={1}>1</option>
           <option value={8}>8 (default)</option>
           <option value={12}>12</option>
           <option value={16}>16 (experimental)</option>

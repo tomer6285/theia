@@ -185,13 +185,16 @@ it('offers eight requests by default and saves the twelve-request setting', asyn
   const select = screen.getByRole('combobox', { name: 'Shows and movies' }) as HTMLSelectElement;
   await waitFor(() => expect(select.disabled).toBe(false));
   expect(select.value).toBe('8');
+  fireEvent.change(select, { target: { value: '1' } });
+  expect(api.setConcurrency).toHaveBeenCalledWith(1);
+  await waitFor(() => expect(select.disabled).toBe(false));
   fireEvent.change(select, { target: { value: '12' } });
   expect(api.setConcurrency).toHaveBeenCalledWith(12);
   await waitFor(() => expect(select.disabled).toBe(false));
   expect(screen.getByRole('option', { name: '16 (experimental)' })).toBeTruthy();
   fireEvent.change(select, { target: { value: '16' } });
   expect(api.setConcurrency).toHaveBeenCalledWith(16);
-  expect(within(select).getAllByRole('option').map(option => option.getAttribute('value'))).toEqual(['8', '12', '16']);
+  expect(within(select).getAllByRole('option').map(option => option.getAttribute('value'))).toEqual(['1', '8', '12', '16']);
 });
 it('labels estimated totals and remaining time and displays a determinate progress bar', async () => {
   const api = bridge();

@@ -152,6 +152,7 @@ describe('desktop downloads', () => {
 });
 
 it.each([
+  ['vidlink', 1, 1],
   ['vidlink', 8, 8],
   ['vidlink', 12, 12],
   ['vidlink', 16, 16],
@@ -294,10 +295,10 @@ it('rejects malformed download options', async () => {
     { audioLanguages: 'en' })).rejects.toThrow('Invalid download options');
 });
 
-it.each([12, 16])('defaults to eight requests, validates the setting, and persists %i across restarts', async concurrency => {
+it.each([1, 12, 16])('defaults to eight requests, validates the setting, and persists %i across restarts', async concurrency => {
   expect((await request('state')).concurrency).toBe(8);
-  await expect(request('concurrency', 4)).rejects.toThrow('must be 8, 12, or 16');
-  await expect(request('concurrency', '12')).rejects.toThrow('must be 8, 12, or 16');
+  await expect(request('concurrency', 4)).rejects.toThrow('must be 1, 8, 12, or 16');
+  await expect(request('concurrency', '12')).rejects.toThrow('must be 1, 8, 12, or 16');
   await request('concurrency', concurrency);
   expect(JSON.parse(await readFile(path.join(root, 'downloads.json'), 'utf8')).concurrency).toBe(concurrency);
   await close!();
@@ -461,5 +462,5 @@ it.each([24, 36])('resets a previously saved %i request setting to eight and rej
   close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html', async () => undefined);
   expect((await request('state')).concurrency).toBe(8);
   expect(JSON.parse(await readFile(manifest, 'utf8')).concurrency).toBe(8);
-  await expect(request('concurrency', value)).rejects.toThrow('must be 8, 12, or 16');
+  await expect(request('concurrency', value)).rejects.toThrow('must be 1, 8, 12, or 16');
 });
