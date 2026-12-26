@@ -145,8 +145,9 @@ it('passes explicit HLS quality and language preferences without changing the pl
   theiaStore.getState().updateSettings({ preferredLanguages: ['es'], preferredSubtitles: ['en'] });
   render(<DownloadButtons media={media} episode={media.episodes[0]} source={hls} />);
   fireEvent.click(screen.getByText('Download', { selector: 'summary' }));
-  expect((screen.getByRole('combobox', { name: 'Download quality' }) as HTMLSelectElement).value).toBe('720p');
-  fireEvent.change(screen.getByRole('combobox', { name: 'Download quality' }), { target: { value: 'best' } });
+  const quality = screen.getByRole('combobox', { name: 'Download quality' }) as HTMLSelectElement;
+  expect(quality.value).toBe('best');
+  expect(Array.from(quality.options, option => option.value)).toEqual(['best', '1080p', '720p', '480p', '360p']);
   fireEvent.click(screen.getByRole('button', { name: 'Download episode' }));
   await waitFor(() => expect(api.enqueue).toHaveBeenCalledWith(media, media.episodes[0], hls,
     { quality: 'best', audioLanguages: ['es'], subtitleLanguages: ['en'] }));

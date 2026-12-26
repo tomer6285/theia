@@ -79,7 +79,7 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
   const state = useDownloads();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
-  const [quality, setQuality] = useState<NonNullable<DownloadOptions['quality']>>('720p');
+  const [quality, setQuality] = useState<NonNullable<DownloadOptions['quality']>>('best');
   const disclosure = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const dismiss = (event: PointerEvent) => {
@@ -133,11 +133,11 @@ export function DownloadButtons({ media, episode, source }: { media: MediaItem; 
       <span>Quality</span>
       <select aria-label="Download quality" value={quality} disabled={busy || state?.offline}
         onChange={event => setQuality(event.target.value as NonNullable<DownloadOptions['quality']>)}>
-        <option value="720p">Up to 720p</option>
+        <option value="best">Best available</option>
         <option value="1080p">Up to 1080p</option>
+        <option value="720p">Up to 720p</option>
         <option value="480p">Up to 480p</option>
         <option value="360p">Up to 360p</option>
-        <option value="best">Best available</option>
       </select>
     </label>}
     <button type="button" className={styles.button} disabled={busy || state?.offline || !source || source.format === 'embed'} onClick={() => void enqueue(false)}>
