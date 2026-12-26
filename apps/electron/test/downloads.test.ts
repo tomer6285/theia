@@ -10,10 +10,12 @@ const mock = vi.hoisted(() => ({
   handler: undefined as any,
   filter: undefined as any,
   picker: vi.fn(),
+  online: true,
 }));
 vi.mock('electron', () => ({
   app: { getPath: (name: string) => mock.paths[name], isPackaged: true },
   BrowserWindow: class {},
+  net: { isOnline: () => mock.online },
   dialog: { showOpenDialog: (...args: any[]) => mock.picker(...args) },
   ipcMain: { handle: (_name: string, handler: any) => { mock.handler = handler; } },
   session: { defaultSession: { webRequest: { onBeforeRequest: (_filter: any, handler: any) => { mock.filter = handler; } } } },
@@ -32,6 +34,7 @@ async function settled(status = 'completed') {
   return (await request('state')).items[0];
 }
 beforeEach(async () => {
+  mock.online = true;
   root = await mkdtemp(path.join(tmpdir(), 'theia-downloads-'));
   mock.paths = { userData: root, downloads: root };
   server = createServer((req, res) => {
@@ -65,6 +68,24 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 describe('desktop downloads', () => {
+  it('keeps a disconnected launch offline only for that session', async () => {
+    const restart = async (online: boolean) => {
+      close?.();
+      mock.online = online;
+      close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html');
+    };
+    await restart(false);
+    expect(await request('state')).toMatchObject({ offline: true, savedOffline: false });
+    await expect(request('enqueue')).rejects.toThrow('Turn off offline mode');
+    mock.picker.mockResolvedValueOnce({ canceled: false, filePaths: [root] });
+    await request('directory');
+    await restart(true);
+    expect((await request('state')).offline).toBe(false);
+    await request('offline', true);
+    await restart(true);
+    expect((await request('state')).offline).toBe(true);
+  });
+
   it('saves video and subtitles, serves byte ranges, retains old folder, and restores offline playback', async () => {
     await request('enqueue', media, episode, { id: 'source', format: 'mp4', url: `${origin}/video.mp4`, subtitles: [{ id: 'en', language: 'en', label: 'English', format: 'vtt', url: `${origin}/sub.vtt` }] });
     const item = await settled();

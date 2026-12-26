@@ -14,7 +14,10 @@ export function useDownloads() {
     if (!bridge) return;
     let live = true;
     const refresh = () => { void bridge.state().then(value => {
-      if (live) { setState(value); if (theiaStore.getState().settings.offlineMode !== value.offline) theiaStore.getState().updateSettings({ offlineMode: value.offline }); }
+      if (!live) return;
+      setState(value);
+      const offlineMode = value.savedOffline ?? value.offline;
+      if (theiaStore.getState().settings.offlineMode !== offlineMode) theiaStore.getState().updateSettings({ offlineMode });
     }).catch(() => {}); };
     refresh();
     const unsubscribe = bridge.subscribe(refresh);

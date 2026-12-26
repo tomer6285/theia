@@ -51,6 +51,16 @@ it('uses the desktop picker and offline preference', async () => {
   expect(api.offline).toHaveBeenCalledWith(true);
 });
 
+it('shows automatic offline mode without saving it', async () => {
+  const { theiaStore } = await import('@theia/core');
+  theiaStore.getState().updateSettings({ offlineMode: false });
+  bridge().state.mockResolvedValue({ directory: '/downloads', offline: true, savedOffline: false, items: [] });
+  render(<DownloadSettings />);
+  await screen.findByText('/downloads');
+  expect(screen.getByRole('switch', { name: 'Offline mode' }).getAttribute('aria-checked')).toBe('true');
+  expect(theiaStore.getState().settings.offlineMode).toBe(false);
+});
+
 it('hides Live TV when the desktop goes offline', async () => {
   const { App } = await import('../src/App');
   const { theiaStore } = await import('@theia/core');

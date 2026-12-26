@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, session } from 'electron';
 import { promises as fs, createReadStream, createWriteStream } from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -28,7 +28,8 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   const resetConcurrency = ![8, 12, 16].includes(state.concurrency ?? 0);
   if (resetConcurrency) state.concurrency = 8;
   const token = randomBytes(32).toString('hex');
-  desktopOffline = state.offline;
+  // Keep the launch override out of the manifest, even when other changes are saved.
+  desktopOffline = state.offline || !net.isOnline();
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
     const url = new URL(details.url);
     const localMedia = url.hostname === '127.0.0.1' && url.pathname.startsWith(`/${token}/`);
@@ -130,7 +131,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
     try {
       await reconcile(true);
       while (!closed) {
-        const item = (!state.offline ? state.items.find(i => i.status === 'queued') : undefined)
+        const item = (!desktopOffline ? state.items.find(i => i.status === 'queued') : undefined)
           ?? state.items.find(i => i.status === 'completed' && !i.file && i.storageVersion !== 2 && !attemptedMigration.has(i.id));
         if (!item) break;
         const migrating = item.status === 'completed';
@@ -424,9 +425,9 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   };
   ipcMain.handle('downloads:request', async (event, action: string, ...args: any[]) => {
     if (event.sender !== getWindow()?.webContents || event.senderFrame !== event.sender.mainFrame || !(event.senderFrame.url.split(/[?#]/)[0] === trustedUrl || (!app.isPackaged && new URL(event.senderFrame.url).origin === 'http://localhost:3000'))) throw new Error('Untrusted download request');
-    if (action === 'state') { await reconcile(); return { ...state, items: state.items.map(item => ({ ...item, media: { ...item.media, poster: item.status === 'completed' && item.posterFile ? `${base}/${item.id}/${item.posterFile}` : undefined,
-        background: item.backgroundFile ? `${base}/${item.id}/${item.backgroundFile}` : state.offline ? undefined : item.media.background,
-      }, episode: item.episode ? { ...item.episode, thumbnail: item.thumbnailFile ? `${base}/${item.id}/${item.thumbnailFile}` : state.offline ? undefined : item.episode.thumbnail } : undefined })) }; }
+    if (action === 'state') { await reconcile(); return { ...state, offline: desktopOffline, savedOffline: state.offline, items: state.items.map(item => ({ ...item, media: { ...item.media, poster: item.status === 'completed' && item.posterFile ? `${base}/${item.id}/${item.posterFile}` : undefined,
+        background: item.backgroundFile ? `${base}/${item.id}/${item.backgroundFile}` : desktopOffline ? undefined : item.media.background,
+      }, episode: item.episode ? { ...item.episode, thumbnail: item.thumbnailFile ? `${base}/${item.id}/${item.thumbnailFile}` : desktopOffline ? undefined : item.episode.thumbnail } : undefined })) }; }
     if (action === 'concurrency') {
       if (![8, 12, 16].includes(args[0])) throw new Error('Concurrent requests must be 8, 12, or 16');
       state.concurrency = args[0]; await changed();
@@ -442,7 +443,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
       if (state.offline) active?.controller.abort();
       await changed(); void run().catch(error => console.error('Download queue failed:', error));
     } else if (action === 'enqueue') {
-      if (state.offline) throw new Error('Turn off offline mode to download');
+      if (desktopOffline) throw new Error('Turn off offline mode to download');
       const [media, episode, source, options] = args as [MediaItem, Episode | undefined, StreamSource, DownloadOptions | undefined];
       if (options !== undefined && (!options || typeof options !== 'object' ||
         (options.quality !== undefined && !['best', '1080p', '720p', '480p', '360p'].includes(options.quality)) ||

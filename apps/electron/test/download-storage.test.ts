@@ -6,6 +6,7 @@ import { createServer, type Server } from 'node:http';
 const mock = vi.hoisted(() => ({ root: '', handler: undefined as any }));
 vi.mock('electron', () => ({
   app: { isPackaged: false, getAppPath: () => path.resolve('apps/electron'), getPath: () => mock.root },
+  net: { isOnline: () => true },
   dialog: {}, BrowserWindow: class {},
   ipcMain: { handle: (_name: string, handler: any) => { mock.handler = handler; } },
   session: { defaultSession: { webRequest: { onBeforeRequest: () => {} } } },
