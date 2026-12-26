@@ -14,7 +14,7 @@ export class ProviderManager {
   private timeoutMs: number;
 
   constructor(options?: ProviderManagerOptions) {
-    this.timeoutMs = options?.timeoutMs ?? 10000;
+    this.timeoutMs = options?.timeoutMs ?? 25000;
 
     const defaultProviders = options?.providers || [
       new VidLinkProvider(),
