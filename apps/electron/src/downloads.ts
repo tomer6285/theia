@@ -25,7 +25,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   let state: DownloadSnapshot = { directory: path.join(app.getPath('downloads'), 'Theia'), offline: false, items: [] };
   try { state = JSON.parse(await fs.readFile(manifest, 'utf8')); }
   catch (error: any) { if (error.code !== 'ENOENT') throw error; }
-  const resetConcurrency = ![8, 12, 16].includes(state.concurrency ?? 0);
+  const resetConcurrency = ![1, 8, 12, 16].includes(state.concurrency ?? 0);
   if (resetConcurrency) state.concurrency = 8;
   const token = randomBytes(32).toString('hex');
   // Keep the launch override out of the manifest, even when other changes are saved.
@@ -139,7 +139,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
         const controller = new AbortController(); active = { id: item.id, controller };
         const transferController = new AbortController();
         const signal = AbortSignal.any([controller.signal, transferController.signal]);
-        const concurrency = state.concurrency ?? 8;
+        const concurrency = item.source.provider === 'miruro' ? 1 : (state.concurrency ?? 8);
         const forecast = new DownloadProgress();
         const publishProgress = () => {
           item.totalBytes = undefined; item.totalBytesEstimated = undefined;
@@ -429,7 +429,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
         background: item.backgroundFile ? `${base}/${item.id}/${item.backgroundFile}` : desktopOffline ? undefined : item.media.background,
       }, episode: item.episode ? { ...item.episode, thumbnail: item.thumbnailFile ? `${base}/${item.id}/${item.thumbnailFile}` : desktopOffline ? undefined : item.episode.thumbnail } : undefined })) }; }
     if (action === 'concurrency') {
-      if (![8, 12, 16].includes(args[0])) throw new Error('Concurrent requests must be 8, 12, or 16');
+      if (![1, 8, 12, 16].includes(args[0])) throw new Error('Concurrent requests must be 1, 8, 12, or 16');
       state.concurrency = args[0]; await changed();
     } else if (action === 'directory') {
       const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] });

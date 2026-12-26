@@ -59,16 +59,24 @@ export function DownloadSettings({ embedded = false }: { embedded?: boolean } = 
       <p className={styles.help}>Finished videos are organized here by title and season. Partial downloads stay in app storage. Folder changes apply to future downloads.</p>
     </div>
     <div className={styles.concurrencySetting}>
+      <strong>Concurrent requests</strong>
       <label className={styles.qualitySetting}>
-        <span>Concurrent requests</span>
+        <span>Shows and movies</span>
         <select value={state?.concurrency ?? 8} disabled={!state || Boolean(pending)}
-          onChange={event => void run('concurrency', () => api()!.setConcurrency(Number(event.target.value) as 8 | 12 | 16))}>
+          onChange={event => void run('concurrency', () => api()!.setConcurrency(Number(event.target.value) as 1 | 8 | 12 | 16))}>
+          <option value={1}>1</option>
           <option value={8}>8 (default)</option>
           <option value={12}>12</option>
           <option value={16}>16 (experimental)</option>
         </select>
       </label>
-      <p className={styles.help}>Connections per HLS download. Applies to the next download.</p>
+      <label className={styles.qualitySetting}>
+        <span>Anime</span>
+        <select disabled value={1}>
+          <option value={1}>1</option>
+        </select>
+      </label>
+      <p className={styles.help}>Concurrent requests per download. Changes apply to the next download.</p>
     </div>
     <div className={styles.offlineSetting}>
       <TouchSwitch label="Offline mode" description="Play saved episodes without connecting. Active downloads pause."

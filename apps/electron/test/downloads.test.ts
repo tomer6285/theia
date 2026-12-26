@@ -151,7 +151,13 @@ describe('desktop downloads', () => {
   });
 });
 
-it.each([8, 12, 16] as const)('fetches %i segments concurrently and preserves playlist order when they finish out of order', async concurrency => {
+it.each([
+  ['vidlink', 1, 1],
+  ['vidlink', 8, 8],
+  ['vidlink', 12, 12],
+  ['vidlink', 16, 16],
+  ['miruro', 16, 1],
+] as const)('%s with setting %i uses %i concurrent requests and preserves playlist order', async (provider, setting, concurrency) => {
   server.removeAllListeners('request');
   const waiting = new Map<number, import('node:http').ServerResponse>();
   let current = 0, maximum = 0, released = false;
@@ -167,8 +173,8 @@ it.each([8, 12, 16] as const)('fetches %i segments concurrently and preserves pl
     if (released) res.end('segment ' + index);
     else waiting.set(index, res);
   });
-  if (concurrency !== 8) await request('concurrency', concurrency);
-  await request('enqueue', media, episode, { format: 'hls', url: origin + '/parallel.m3u8' });
+  if (setting !== 8) await request('concurrency', setting);
+  await request('enqueue', media, episode, { provider, format: 'hls', url: origin + '/parallel.m3u8' });
   await vi.waitFor(() => expect(waiting.size).toBe(concurrency));
   released = true;
   [...waiting].reverse().forEach(([index, res]) => res.end('segment ' + index));
@@ -289,10 +295,10 @@ it('rejects malformed download options', async () => {
     { audioLanguages: 'en' })).rejects.toThrow('Invalid download options');
 });
 
-it.each([12, 16])('defaults to eight requests, validates the setting, and persists %i across restarts', async concurrency => {
+it.each([1, 12, 16])('defaults to eight requests, validates the setting, and persists %i across restarts', async concurrency => {
   expect((await request('state')).concurrency).toBe(8);
-  await expect(request('concurrency', 4)).rejects.toThrow('must be 8, 12, or 16');
-  await expect(request('concurrency', '12')).rejects.toThrow('must be 8, 12, or 16');
+  await expect(request('concurrency', 4)).rejects.toThrow('must be 1, 8, 12, or 16');
+  await expect(request('concurrency', '12')).rejects.toThrow('must be 1, 8, 12, or 16');
   await request('concurrency', concurrency);
   expect(JSON.parse(await readFile(path.join(root, 'downloads.json'), 'utf8')).concurrency).toBe(concurrency);
   await close!();
@@ -456,5 +462,5 @@ it.each([24, 36])('resets a previously saved %i request setting to eight and rej
   close = await startDownloads(() => ({ webContents: contents }) as any, 'file:///app/index.html', async () => undefined);
   expect((await request('state')).concurrency).toBe(8);
   expect(JSON.parse(await readFile(manifest, 'utf8')).concurrency).toBe(8);
-  await expect(request('concurrency', value)).rejects.toThrow('must be 8, 12, or 16');
+  await expect(request('concurrency', value)).rejects.toThrow('must be 1, 8, 12, or 16');
 });
