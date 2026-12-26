@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, session } from 'electron';
 import { promises as fs, createReadStream, createWriteStream } from 'node:fs';
 import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -16,7 +16,8 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   try { state = JSON.parse(await fs.readFile(manifest, 'utf8')); }
   catch (error: any) { if (error.code !== 'ENOENT') throw error; }
   const token = randomBytes(32).toString('hex');
-  desktopOffline = state.offline;
+  // Keep the launch override out of the manifest, even when other changes are saved.
+  desktopOffline = state.offline || !net.isOnline();
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
     const url = new URL(details.url);
     const localMedia = url.hostname === '127.0.0.1' && url.pathname.startsWith(`/${token}/`);
@@ -74,10 +75,10 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
     return response;
   };
   const run = async () => {
-    if (running || state.offline) return;
+    if (running || desktopOffline) return;
     running = true;
     try {
-      while (!state.offline) {
+      while (!desktopOffline) {
         const item = state.items.find(i => i.status === 'queued');
         if (!item) break;
         const controller = new AbortController(); active = { id: item.id, controller };
@@ -194,7 +195,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
   };
   ipcMain.handle('downloads:request', async (event, action: string, ...args: any[]) => {
     if (event.sender !== getWindow()?.webContents || event.senderFrame !== event.sender.mainFrame || !(event.senderFrame.url.split(/[?#]/)[0] === trustedUrl || (!app.isPackaged && new URL(event.senderFrame.url).origin === 'http://localhost:3000'))) throw new Error('Untrusted download request');
-    if (action === 'state') return { ...state, items: state.items.map(item => ({ ...item, media: { ...item.media, poster: item.status === 'completed' && item.posterFile ? `${base}/${item.id}/${item.posterFile}` : undefined } })) };
+    if (action === 'state') return { ...state, offline: desktopOffline, savedOffline: state.offline, items: state.items.map(item => ({ ...item, media: { ...item.media, poster: item.status === 'completed' && item.posterFile ? `${base}/${item.id}/${item.posterFile}` : undefined } })) };
     if (action === 'directory') {
       const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] });
       if (!result.canceled) {
@@ -207,7 +208,7 @@ export async function startDownloads(getWindow: () => BrowserWindow | null, trus
       if (state.offline) active?.controller.abort();
       await changed(); void run().catch(error => console.error('Download queue failed:', error));
     } else if (action === 'enqueue') {
-      if (state.offline) throw new Error('Turn off offline mode to download');
+      if (desktopOffline) throw new Error('Turn off offline mode to download');
       const [media, episode, source] = args as [MediaItem, Episode | undefined, StreamSource];
       if (!media?.id || !media.title || !['mp4', 'hls'].includes(source?.format) || !['http:', 'https:'].includes(new URL(source.url).protocol)) throw new Error('This source cannot be downloaded');
       if (!state.items.some(i => i.media.id === media.id && i.episode?.id === episode?.id)) {

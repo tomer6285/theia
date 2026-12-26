@@ -6,7 +6,7 @@ import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import { startDesktopProxy } from './proxy';
-import { startDownloads } from './downloads';
+import { desktopOffline, startDownloads } from './downloads';
 import { allowPlayerPermission } from './permissions';
 import { signalDesktopUpdateReady, signalDesktopUpdateStarted } from './appimage-relaunch';
 import { startDesktopUpdates } from './desktop-update-ipc';
@@ -66,7 +66,7 @@ function createWindow() {
       contextIsolation: true,
       webSecurity: true,
       sandbox: true,
-      additionalArguments: [`--theia-proxy=${desktopProxy.url}`],
+      additionalArguments: [`--theia-proxy=${desktopProxy.url}`, `--theia-offline=${desktopOffline}`],
     },
   });
 

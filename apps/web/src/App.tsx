@@ -33,13 +33,13 @@ const ViewerApp: React.FC = () => {
   const { settings } = useWatchState();
 
   const downloads = useDownloads();
-  const offline = window.theiaElectron?.downloads ? downloads?.offline ?? theiaStore.getState().settings.offlineMode : false;
+  const offline = window.theiaElectron?.downloads ? downloads?.offline ?? window.theiaElectron.downloads.initialOffline ?? theiaStore.getState().settings.offlineMode : false;
   const [nextLoading, setNextLoading] = useState(false);
   const [nextError, setNextError] = useState('');
   const nextController = useRef<AbortController | null>(null);
   const playbackRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => nextController.current?.abort(), []);
-  const [activeTab, setActiveTab] = useState<TabType>(window.theiaElectron?.downloads && theiaStore.getState().settings.offlineMode ? 'downloads' : 'home');
+  const [activeTab, setActiveTab] = useState<TabType>(offline ? 'downloads' : 'home');
   useEffect(() => {
     if (offline) setActiveTab(current => current === 'settings' ? current : 'downloads');
   }, [offline]);

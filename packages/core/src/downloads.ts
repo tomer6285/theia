@@ -12,8 +12,9 @@ export interface DownloadItem {
   entry?: string;
   posterFile?: string;
 }
-export interface DownloadSnapshot { directory: string; offline: boolean; items: DownloadItem[]; }
+export interface DownloadSnapshot { directory: string; offline: boolean; savedOffline?: boolean; items: DownloadItem[]; }
 export interface DownloadsApi {
+  readonly initialOffline?: boolean;
   state(): Promise<DownloadSnapshot>;
   chooseDirectory(): Promise<void>;
   enqueue(media: MediaItem, episode: Episode | undefined, source: StreamSource): Promise<void>;

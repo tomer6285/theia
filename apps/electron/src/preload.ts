@@ -22,6 +22,7 @@ const electronApi = {
     cancel: (id: string) => ipcRenderer.invoke('sports:cancel', id),
   },
   downloads: {
+    initialOffline: process.argv.includes('--theia-offline=true'),
     state: () => ipcRenderer.invoke('downloads:request', 'state'),
     chooseDirectory: () => ipcRenderer.invoke('downloads:request', 'directory'),
     enqueue: (media: unknown, episode: unknown, source: unknown) => ipcRenderer.invoke('downloads:request', 'enqueue', media, episode, source),
